@@ -64,3 +64,26 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("zero date should be omitted, got:\n%s", out)
 	}
 }
+
+func TestDocumentationRoundTrip(t *testing.T) {
+	doc, err := Parse([]byte("---\ntype: documentation\ndocs: {slug: '', since: '1.2', order: 2, removed: true}\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty := ""
+	want := &DocsConfig{Slug: &empty, Since: "1.2", Order: 2, Removed: true}
+	if !reflect.DeepEqual(doc.Frontmatter.Docs, want) {
+		t.Fatalf("docs = %+v", doc.Frontmatter.Docs)
+	}
+	out, err := doc.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(again.Frontmatter.Docs, want) {
+		t.Fatalf("after round trip: %+v", again.Frontmatter.Docs)
+	}
+}

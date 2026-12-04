@@ -33,6 +33,9 @@ type Frontmatter struct {
 	// distinct from seo.type (the schema.org type).
 	Type string `yaml:"type,omitempty"`
 
+	// Docs identifies a page revision in a site's versioned documentation collection.
+	Docs *DocsConfig `yaml:"docs,omitempty"`
+
 	// Predecessor pins the slug (or bare filename, resolved like a wikilink) of the post that
 	// immediately precedes this one in a series — a single backward link. The engine walks these
 	// edges to reconstruct the whole ordered chain and regenerate every member with series nav, so
@@ -235,6 +238,15 @@ type PublicationSpec struct {
 type Document struct {
 	Frontmatter Frontmatter
 	Body        string
+}
+
+// DocsConfig controls the first release and placement of a manual page. An
+// explicitly empty Slug addresses the manual's landing page.
+type DocsConfig struct {
+	Slug    *string `yaml:"slug,omitempty"`
+	Since   string  `yaml:"since,omitempty"`
+	Order   int     `yaml:"order,omitempty"`
+	Removed bool    `yaml:"removed,omitempty"`
 }
 
 var (
