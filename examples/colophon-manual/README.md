@@ -29,6 +29,10 @@ Include `json` among the site's `federation.feeds` for the live feed example. En
 
 The sample posts, authors, targets and publishers serve the walkthrough locally. Installing the `manual/` directory is sufficient to publish its pages on an existing site.
 
+## Publish docs from application tags and branches
+
+This example curates three historical editions from source files. For an application that keeps its manual alongside its code, use the hosting engine's Git mode. Read [Publish a manual from Git](manual/hosting/git-releases.md) for a complete configuration and [copy the GitHub Actions workflow](manual/hosting/ci/manual.yml) into your site's workflow directory. The [manual authoring guide](../../docs/manual-authoring.md) describes both source layouts.
+
 ## Reproduce the historical builds
 
 From a clone with the three release tags, run the verifier with Python 3.12 or newer, Git, a Go toolchain compatible with the tagged releases, and their Go dependencies available. The script checks the full commit behind each tag, builds its CLI, runs the fixed bilingual site through it in a temporary directory, then checks the generated files and command output.

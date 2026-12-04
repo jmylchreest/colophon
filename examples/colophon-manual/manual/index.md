@@ -19,3 +19,8 @@ Start with `colophon --version` and select the matching release of this manual. 
 ## Inspect the output
 
 [Read the JSON Feed](reference/feed/) from the site serving this manual. The operation works against the site's published file. You can also [check fenced code in Press](build/code/) against the output from your release.
+
+
+## Maintain the documentation site
+
+[Publish release and development manuals from Git](hosting/git-releases/). This guide uses the newer publishing engine that hosts all three historical editions.

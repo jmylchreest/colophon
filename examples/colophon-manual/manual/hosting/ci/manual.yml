@@ -1,0 +1,61 @@
+name: Build the application manual
+
+on:
+  push:
+    branches: [main, maintenance/1.x]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each run resolves the complete ref set after taking this site's lock.
+concurrency:
+  group: application-manual
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the pinned publishing engine
+        env:
+          ENGINE_COMMIT: ${{ vars.COLOPHON_ENGINE_COMMIT }}
+        run: '[[ "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]]'
+
+      - name: Check out the current trusted site, tags and branches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: site
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the publishing engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jmylchreest/colophon
+          ref: ${{ vars.COLOPHON_ENGINE_COMMIT }}
+          path: engine
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+
+      - name: Build Colophon
+        working-directory: engine
+        run: go build -trimpath -o "$RUNNER_TEMP/colophon" ./cmd/colophon
+
+      - name: Inspect editions and render the site
+        working-directory: site
+        run: |
+          "$RUNNER_TEMP/colophon" docs plan > "$RUNNER_TEMP/manual-plan.json"
+          jq -e '{default, editions: [.editions[] | {version, kind, ref, commit}]}' "$RUNNER_TEMP/manual-plan.json"
+          "$RUNNER_TEMP/colophon" build
+          test -s public/docs/manifest.json
