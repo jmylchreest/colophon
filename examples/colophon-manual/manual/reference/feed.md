@@ -1,0 +1,25 @@
+---
+type: documentation
+title: "Read the JSON Feed"
+description: "Request the published feed and inspect the titles, canonical URLs and rendered content."
+docs:
+  order: 30
+---
+
+Enable the JSON format under the site's federation settings and build the site.
+
+```yaml
+federation:
+  feeds: [rss, atom, json]
+```
+
+## Request the published file
+
+`GET /feed.json` reads the current site's feed. Its contents change when the site publishes. In the bilingual example the response includes both translations. Look for `items[].url` to see each translation's canonical address and `items[].content_html` to read its rendered body.
+
+```openapi
+spec: ./feed.yaml
+operationId: getFeed
+```
+
+You can [open the feed directly](../../../../../feed.json) or inspect `public/feed.json` after a local build.

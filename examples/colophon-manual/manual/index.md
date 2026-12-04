@@ -1,0 +1,21 @@
+---
+type: documentation
+title: "Colophon manual"
+description: "Build a Markdown publication, inspect its feeds and check what each release sends."
+docs:
+  order: 1
+---
+
+Start with `colophon --version` and select the matching release of this manual. The walkthroughs use the same two Markdown posts and Press theme across all three releases. The posts are English and Spanish editions of a single build note.
+
+## Build the example
+
+[Build and search a site](build/) from its project directory. The guide shows the output files to open and a query that finds the English edition.
+
+## Prepare a publication
+
+[Check syndication targets](publishing/syndication/) before sending translated posts to another service. The dry run shows which post would go to which destination. Its results depend on your Colophon version.
+
+## Inspect the output
+
+[Read the JSON Feed](reference/feed/) from the site serving this manual. The operation works against the site's published file. You can also [check fenced code in Press](build/code/) against the output from your release.
