@@ -45,6 +45,8 @@ colophon build
 
 The plan records the resolved ref and commit for each edition, where a page revision starts, and the SHA-256 of its Markdown body. You can compare two page hashes to see whether the body changed. A code reference or OpenAPI schema can change separately from that body. Inspect the built page and its published section hashes to check resolved reference content.
 
+Choose tags and branches whose authors you trust to publish on this website. Manual Markdown supports the same raw HTML as a blog post. Protect the release tags to keep published versions reproducible.
+
 A build discovers existing release tags in one pass. Tags from before the configured manual directory existed are skipped. To backfill an application that already shipped docs under `docs/docs/`, point `directory` at that historical path if it contains compatible Markdown. A new `manual/` directory added today first appears in commits that contain it. Where old tags shipped no usable manual, Colophon's explicit-version mode can publish a curated historical collection from a verified source.
 
 ## Run on release and branch pushes

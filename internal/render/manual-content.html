@@ -1,7 +1,7 @@
 <div class="manual-layout" data-site-base="{{ base_path }}">
   <aside class="manual-rail">
-    <details><summary>Version {{ manual_version }}</summary>
-      <ul>{% for v in manual_versions %}<li><a href="{{ v.url }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}{% if v.overview %} (overview){% endif %}</a></li>{% endfor %}</ul>
+    <details><summary>{% if manual_branch %}Branch{% else %}Version{% endif %} {{ manual_version }}</summary>
+      <ul>{% for v in manual_versions %}<li><a href="{{ v.url }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}{% if v.branch %} (development){% endif %}{% if v.overview %} (overview){% endif %}</a></li>{% endfor %}</ul>
     </details>
     <nav aria-label="Manual contents"><h2>Manual contents</h2>{{ manual_tree|safe }}</nav>
   </aside>

@@ -3,6 +3,7 @@ package build
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -248,5 +249,103 @@ func TestManualAlongsideObsidianBlog(t *testing.T) {
 	src.Settings["path"] = []string{"Blog", "manual"}
 	if _, err := Run(cfg, opts); err == nil || !strings.Contains(err.Error(), "overlaps blog source") {
 		t.Fatalf("overlap in second folder: %v", err)
+	}
+}
+
+func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
+	root := t.TempDir()
+	// The publishing site owns the theme and config. Application refs live in a nested repository.
+	app := filepath.Join(root, "app")
+	manualFixture(t, filepath.Join(app, "manual/index.md"), "# Guide\n\nSee [reference](reference.md).\n")
+	manualFixture(t, filepath.Join(app, "manual/reference.md"), "# Reference\n\nShipped command.\n")
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = app
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=Author", "GIT_AUTHOR_EMAIL=author@example.org", "GIT_COMMITTER_NAME=CI", "GIT_COMMITTER_EMAIL=ci@example.org", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s (%v)", args, output, err)
+		}
+	}
+	git("init", "-qb", "main")
+	git("add", "manual")
+	git("commit", "-qm", "Document first release")
+	git("tag", "v1.0.0")
+	git("tag", "v1.1.0")
+	manualFixture(t, filepath.Join(app, "manual/reference.md"), "# Reference\n\nUnreleased command.\n")
+	git("commit", "-qam", "Document development command")
+	git("branch", "maintenance")
+	manualFixture(t, filepath.Join(app, "manual/reference.md"), "# Uncommitted\n")
+	doc := &core.DocumentationConfig{Directory: "app/manual", Git: &core.DocumentationGit{Branches: []core.DocumentationBranch{{Name: "dev", Ref: "main"}, {Name: "lts-next", Ref: "maintenance"}}}}
+	cfg := &config.Config{Root: root, Sites: []core.Site{{ID: "site", Title: "Manual", BaseURL: "https://example.org/prefix", Search: core.SearchConfig{Mode: "lexical"}, Documentation: doc}}}
+	opts := Options{OutDir: filepath.Join(root, "public")}
+	plan, err := PlanDocumentation(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Default != "1.1.0" || len(plan.Editions) != 4 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if _, err = Run(cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(opts.OutDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	for _, ed := range plan.Editions {
+		if len(ed.Commit) != 40 || ed.Ref == "" {
+			t.Fatalf("missing Git provenance in %+v", ed)
+		}
+		body := read(ed.Path + "reference/index.html")
+		var published []manualManifestPage
+		if err = json.Unmarshal([]byte(read(ed.Path+"manifest.json")), &published); err != nil {
+			t.Fatal(err)
+		}
+		for i, p := range ed.Pages {
+			if p.Slug != published[i].Slug || p.Since != published[i].Since || p.BodyHash != published[i].BodyHash {
+				t.Fatalf("plan and manifest disagree: %+v, %+v", p, published[i])
+			}
+			want := "1.0.0"
+			if p.Slug == "reference" && ed.Kind == "branch" {
+				want = ed.Version
+			}
+			if p.Since != want {
+				t.Errorf("%s %q since %s, want %s", ed.Version, p.Slug, p.Since, want)
+			}
+		}
+		want := "Shipped command."
+		if ed.Kind == "branch" {
+			want = "Unreleased command."
+		}
+		if strings.Contains(body, "Uncommitted") || !strings.Contains(body, want) || !strings.Contains(read(ed.Path+"index.html"), `href="/prefix/`+ed.Path+`reference/"`) {
+			t.Errorf("wrong snapshot or link for %s", ed.Version)
+		}
+	}
+	for _, tc := range []struct{ version, want string }{{"", ""}, {"1.0.0", ""}, {"dev", "/prefix/docs/branches/dev/reference/"}} {
+		ix, err := SearchIndexForVersion(cfg, opts, tc.version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ix.Search("unreleased", 10)
+		if (tc.want == "" && len(got) != 0) || (tc.want != "" && (len(got) != 1 || got[0].URL != tc.want)) {
+			t.Errorf("search %s = %v", tc.version, got)
+		}
+	}
+	if !strings.Contains(read("docs/index.html"), "/prefix/docs/v/1.1.0/") {
+		t.Error("wrong stable redirect")
+	}
+	doc.Git.TagPrefix = "app-v"
+	plan, err = PlanDocumentation(cfg)
+	if err != nil || plan.Default != "dev" {
+		t.Fatalf("branch-only plan = %+v, %v", plan, err)
+	}
+	doc.Versions = []string{"1"}
+	if _, err = PlanDocumentation(cfg); err == nil {
+		t.Fatal("accepted both version sources")
 	}
 }

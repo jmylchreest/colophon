@@ -36,10 +36,10 @@ type manualCollection struct {
 }
 
 type manualRelease struct {
-	version    string
-	pages      []manualPage
-	slugs      map[string]bool
-	searchDocs []search.Doc
+	version, branch, ref, commit string
+	pages                        []manualPage
+	slugs                        map[string]bool
+	searchDocs                   []search.Doc
 }
 
 type manualPage struct {
@@ -61,6 +61,13 @@ func digest(data []byte) string {
 }
 
 func manualRoute(version, slug string) string { return path.Join("docs/v", version, slug) + "/" }
+
+func (r manualRelease) route(slug string) string {
+	if r.branch != "" {
+		return path.Join("docs/branches", r.version, slug) + "/"
+	}
+	return manualRoute(r.version, slug)
+}
 
 // Resolve the existing prefix before checking ancestry. A configured directory itself
 // might not have been created yet, while one of its parents is a symlink.
@@ -88,13 +95,40 @@ func loadManual(cfg *config.Config, site core.Site, base, outDir string) (*manua
 	if site.Documentation == nil {
 		return nil, nil
 	}
-	root, err := cfg.DocumentationRoot(site)
+	releases, cleanup, err := manualSources(cfg, site, outDir)
 	if err != nil {
 		return nil, err
 	}
+	defer cleanup()
+	m := &manualCollection{objects: make(map[string][]byte)}
+	// Sparse editions share a directory and may link to an earlier revision's filename.
+	// A Git edition can only resolve files from its own committed tree.
+	slugs := make(map[string]map[string]string)
+	for _, r := range releases {
+		if slugs[r.Root] == nil {
+			slugs[r.Root] = make(map[string]string)
+		}
+		for _, p := range r.Pages {
+			slugs[r.Root][p.File] = p.Slug
+		}
+	}
+	expanded := make(map[string]string)
+	for _, r := range releases {
+		if err := m.compileRelease(r, base, slugs[r.Root], expanded); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
+}
+
+func manualSources(cfg *config.Config, site core.Site, outDir string) ([]manual.Release, func(), error) {
+	root, err := cfg.DocumentationRoot(site)
+	if err != nil {
+		return nil, nil, err
+	}
 	sources, err := resolveSources(cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, src := range sources {
 		local, ok := src.(interface{ ScanDirectories() []string })
@@ -104,102 +138,108 @@ func loadManual(cfg *config.Config, site core.Site, base, outDir string) (*manua
 		for _, dir := range local.ScanDirectories() {
 			real, err := canonicalDirectory(dir)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if config.OverlappingDirectories(root, real) {
-				return nil, fmt.Errorf("documentation.directory overlaps blog source %q in %s", src.ID(), dir)
+				return nil, nil, fmt.Errorf("documentation.directory overlaps blog source %q in %s", src.ID(), dir)
 			}
 		}
 	}
 	if outDir != "" {
 		dest, err := canonicalDirectory(outDir)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if config.OverlappingDirectories(root, dest) {
-			return nil, fmt.Errorf("output directory overlaps documentation source")
+			return nil, nil, fmt.Errorf("output directory overlaps documentation source")
 		}
 	}
-	releases, err := manual.Load(root, site.Documentation.Versions)
-	if err != nil {
-		return nil, fmt.Errorf("documentation: %w", err)
+	docs := site.Documentation
+	if git := docs.Git; git != nil {
+		if len(docs.Versions) != 0 {
+			return nil, nil, fmt.Errorf("documentation.git and documentation.versions cannot both be set")
+		}
+		branches := make([]manual.Branch, 0, len(git.Branches))
+		for _, b := range git.Branches {
+			branches = append(branches, manual.Branch{Name: b.Name, Ref: b.Ref})
+		}
+		return manual.LoadGit(root, git.TagPrefix, branches)
 	}
-	if len(releases) == 0 {
-		return nil, fmt.Errorf("documentation requires at least one release")
-	}
-	files, err := os.OpenRoot(root)
+	releases, err := manual.Load(root, docs.Versions)
 	if err != nil {
-		return nil, err
+		return nil, nil, fmt.Errorf("documentation: %w", err)
+	}
+	for i := range releases {
+		releases[i].Root = root
+	}
+	return releases, func() {}, nil
+}
+
+func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlugs, expanded map[string]string) error {
+	files, err := os.OpenRoot(r.Root)
+	if err != nil {
+		return err
 	}
 	defer func() { _ = files.Close() }()
-	m := &manualCollection{objects: make(map[string][]byte)}
-	fileSlugs := make(map[string]string)
-	for _, r := range releases {
-		for _, p := range r.Pages {
-			fileSlugs[p.File] = p.Slug
-		}
+	v := edition(r)
+	v.slugs = make(map[string]bool)
+	for _, p := range r.Pages {
+		v.slugs[p.Slug] = true
 	}
-	// Expand a shared revision once. Dependency bytes are re-read on each build.
-	expanded := make(map[string]string)
-	for _, r := range releases {
-		v := manualRelease{version: r.Version, slugs: make(map[string]bool)}
-		for _, p := range r.Pages {
-			v.slugs[p.Slug] = true
-		}
-		if !v.slugs[""] {
-			r.Pages = append([]manual.Page{{Title: "Documentation", Hash: digest(nil)}}, r.Pages...)
-			v.slugs[""] = true
-		}
-		for _, p := range r.Pages {
-			body, ok := expanded[p.File]
-			if !ok {
-				body, err = docref.Expand(root, p.File, p.Body)
-				if err != nil {
-					return nil, fmt.Errorf("documentation %s, %s: %w", r.Version, p.File, err)
-				}
-				expanded[p.File] = body
-			}
-			src := []byte(preprocessCallouts(body))
-			node := sharedMarkdown.Parser().Parse(text.NewReader(src))
-			// The template supplies the page title. A leading Markdown H1 serves the same role.
-			if h, ok := node.FirstChild().(*ast.Heading); ok && h.Level == 1 {
-				node.RemoveChild(node, h)
-			}
-			err = ast.Walk(node, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-				if !entering {
-					return ast.WalkContinue, nil
-				}
-				var dest *[]byte
-				switch a := n.(type) {
-				case *ast.Link:
-					dest = &a.Destination
-				case *ast.Image:
-					dest = &a.Destination
-				default:
-					return ast.WalkContinue, nil
-				}
-				target, e := m.resolveLink(files, base, v, fileSlugs, p.File, string(*dest))
-				if e != nil {
-					return ast.WalkStop, e
-				}
-				*dest = []byte(target)
-				return ast.WalkContinue, nil
-			})
+	if !v.slugs[""] {
+		r.Pages = append([]manual.Page{{Title: "Documentation", Hash: digest(nil)}}, r.Pages...)
+		v.slugs[""] = true
+	}
+	for _, p := range r.Pages {
+		file := filepath.Join(r.Root, p.File)
+		body, ok := expanded[file]
+		if !ok {
+			body, err = docref.Expand(r.Root, p.File, p.Body)
 			if err != nil {
-				return nil, fmt.Errorf("documentation %s, %s: %w", r.Version, p.File, err)
+				return fmt.Errorf("documentation %s, %s: %w", r.Version, p.File, err)
 			}
-			var buf bytes.Buffer
-			if err := sharedMarkdown.Renderer().Render(&buf, src, node); err != nil {
-				return nil, err
-			}
-			page := manualPage{Page: p, route: manualRoute(r.Version, p.Slug), content: buf.String()}
-			m.indexPage(&v, &page, base)
-			m.objects["docs/objects/"+p.Hash+".md"] = []byte(p.Body)
-			v.pages = append(v.pages, page)
+			expanded[file] = body
 		}
-		m.releases = append(m.releases, v)
+		src := []byte(preprocessCallouts(body))
+		node := sharedMarkdown.Parser().Parse(text.NewReader(src))
+		// The template supplies the page title. A leading Markdown H1 serves the same role.
+		if h, ok := node.FirstChild().(*ast.Heading); ok && h.Level == 1 {
+			node.RemoveChild(node, h)
+		}
+		err = ast.Walk(node, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+			if !entering {
+				return ast.WalkContinue, nil
+			}
+			var dest *[]byte
+			switch a := n.(type) {
+			case *ast.Link:
+				dest = &a.Destination
+			case *ast.Image:
+				dest = &a.Destination
+			default:
+				return ast.WalkContinue, nil
+			}
+			target, e := m.resolveLink(files, base, v, fileSlugs, p.File, string(*dest))
+			if e != nil {
+				return ast.WalkStop, e
+			}
+			*dest = []byte(target)
+			return ast.WalkContinue, nil
+		})
+		if err != nil {
+			return fmt.Errorf("documentation %s, %s: %w", r.Version, p.File, err)
+		}
+		var buf bytes.Buffer
+		if err := sharedMarkdown.Renderer().Render(&buf, src, node); err != nil {
+			return err
+		}
+		page := manualPage{Page: p, route: v.route(p.Slug), content: buf.String()}
+		m.indexPage(&v, &page, base)
+		m.objects["docs/objects/"+p.Hash+".md"] = []byte(p.Body)
+		v.pages = append(v.pages, page)
 	}
-	return m, nil
+	m.releases = append(m.releases, v)
+	return nil
 }
 
 func (m *manualCollection) resolveLink(root *os.Root, base string, r manualRelease, slugs map[string]string, file, raw string) (string, error) {
@@ -217,7 +257,7 @@ func (m *manualCollection) resolveLink(root *os.Root, base string, r manualRelea
 		if !ok || !r.slugs[slug] {
 			return "", fmt.Errorf("documentation link %q is unavailable in %s", raw, r.version)
 		}
-		u.Path = base + manualRoute(r.version, slug)
+		u.Path = base + r.route(slug)
 	} else if isManualAsset(ext) {
 		if !filepath.IsLocal(rel) || strings.Contains(rel, "\\") {
 			return "", fmt.Errorf("asset %q leaves the manual", raw)
@@ -303,7 +343,15 @@ func (m *manualCollection) indexPage(r *manualRelease, p *manualPage, base strin
 	}
 }
 
-func (m *manualCollection) latest() *manualRelease { return &m.releases[len(m.releases)-1] }
+func (m *manualCollection) latest() *manualRelease {
+	for i := len(m.releases) - 1; i >= 0; i-- {
+		if m.releases[i].branch == "" {
+			return &m.releases[i]
+		}
+	}
+	return &m.releases[0]
+}
+
 func (m *manualCollection) sitePages() []page {
 	var pages []page
 	for _, r := range m.releases {
@@ -318,6 +366,7 @@ type manualManifestPage struct {
 	Slug     string          `json:"slug"`
 	Title    string          `json:"title"`
 	BodyHash string          `json:"body_sha256"`
+	Since    string          `json:"since,omitempty"`
 	Sections []manualSection `json:"sections"`
 }
 
@@ -335,9 +384,13 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 	if err := write("docs/client.js", docref.Script); err != nil {
 		return err
 	}
+	cssVersion := digest(manualCSS)[:16]
+	clientVersion := digest(docref.Script)[:16]
 	versions := make([]string, 0, len(m.releases))
 	for _, r := range m.releases {
-		versions = append(versions, r.version)
+		if r.branch == "" {
+			versions = append(versions, r.version)
+		}
 		searchName := "manual-" + r.version + "-" + searchManifestName(c.site.ID, env)
 		if c.search {
 			if _, err := search.Build(r.searchDocs, searchWriter{write}, search.BuildOptions{ManifestName: searchName, Fuzzy: c.site.Search.FuzzyEnabled()}); err != nil {
@@ -349,31 +402,35 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		for _, p := range r.pages {
 			card := page{Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
 			ctx := map[string]any{
-				"site_title":      c.siteTitle,
-				"nav_pages":       c.navPages,
-				"base_path":       c.basePath,
-				"base_url":        c.baseURL,
-				"lang":            c.lang,
-				"feed_head":       c.feedHead,
-				"analytics_head":  c.analyticsHead,
-				"favicon":         c.favicon,
-				"title":           p.Title,
-				"meta_title":      p.Title + " · " + r.version,
-				"description":     p.Description,
-				"content":         p.content,
-				"seo_head":        seoHead(c.site, card, core.Author{}),
-				"permalink":       absURL(c.baseURL, p.route),
-				"page_type":       "documentation",
-				"search":          c.search,
-				"search_base":     c.searchBase,
-				"search_manifest": searchName,
-				"toc":             tableOfContents(p.content),
-				"manual_version":  r.version,
-				"manual_tree":     tree.html(c.basePath+manualRoute(r.version, ""), p.Slug),
-				"manual_versions": m.versionsFor(c.basePath, p.Slug, r.version),
-				"has_code":        codeBlockRE.MatchString(p.content),
-				"has_mermaid":     strings.Contains(p.content, `class="mermaid"`),
-				"has_math":        strings.Contains(p.content, `class="math`),
+				"site_title":            c.siteTitle,
+				"nav_pages":             c.navPages,
+				"base_path":             c.basePath,
+				"base_url":              c.baseURL,
+				"lang":                  c.lang,
+				"feed_head":             c.feedHead,
+				"analytics_head":        c.analyticsHead,
+				"favicon":               c.favicon,
+				"title":                 p.Title,
+				"meta_title":            p.Title + " · " + r.version,
+				"description":           p.Description,
+				"content":               p.content,
+				"seo_head":              seoHead(c.site, card, core.Author{}),
+				"permalink":             absURL(c.baseURL, p.route),
+				"page_type":             "documentation",
+				"search":                c.search,
+				"search_base":           c.searchBase,
+				"search_manifest":       searchName,
+				"toc":                   tableOfContents(p.content),
+				"manual_version":        r.version,
+				"manual_css_version":    cssVersion,
+				"manual_client_version": clientVersion,
+				"manual_branch":         r.branch,
+				"has_api_tester":        strings.Contains(p.content, "data-docref-try"),
+				"manual_tree":           tree.html(c.basePath+r.route(""), p.Slug),
+				"manual_versions":       m.versionsFor(c.basePath, p.Slug, r.version),
+				"has_code":              codeBlockRE.MatchString(p.content),
+				"has_mermaid":           strings.Contains(p.content, `class="mermaid"`),
+				"has_math":              strings.Contains(p.content, `class="math`),
 			}
 			out, err := eng.Render("layouts/manual.html", ctx)
 			if err != nil {
@@ -382,27 +439,28 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 			if err = write(p.route+"index.html", []byte(out)); err != nil {
 				return err
 			}
-			manifest = append(manifest, manualManifestPage{p.Slug, p.Title, p.Hash, p.sections})
+			manifest = append(manifest, manualManifestPage{Slug: p.Slug, Title: p.Title, BodyHash: p.Hash, Since: p.Since, Sections: p.sections})
 		}
 		data, err := json.Marshal(manifest)
 		if err != nil {
 			return err
 		}
-		if err = write(manualRoute(r.version, "")+"manifest.json", data); err != nil {
+		if err = write(r.route("")+"manifest.json", data); err != nil {
 			return err
 		}
 	}
 	data, err := json.Marshal(struct {
-		Versions []string `json:"versions"`
-		Latest   string   `json:"latest"`
-	}{versions, m.latest().version})
+		Versions []string      `json:"versions"`
+		Latest   string        `json:"latest"`
+		Editions []editionInfo `json:"editions"`
+	}{versions, m.latest().version, m.editions()})
 	if err != nil {
 		return err
 	}
 	if err = write("docs/manifest.json", data); err != nil {
 		return err
 	}
-	dest := manualRoute(m.latest().version, "")
+	dest := m.latest().route("")
 	return write("docs/index.html", redirectStub(absURL(c.baseURL, dest), c.basePath+dest))
 }
 
@@ -414,7 +472,7 @@ func (m *manualCollection) versionsFor(base, slug, current string) []map[string]
 		if !r.slugs[slug] {
 			dest = ""
 		}
-		versions = append(versions, map[string]any{"label": r.version, "url": base + manualRoute(r.version, dest), "current": current == r.version, "overview": dest != slug})
+		versions = append(versions, map[string]any{"label": r.version, "branch": r.branch, "url": base + r.route(dest), "current": current == r.version, "overview": dest != slug})
 	}
 	return versions
 }

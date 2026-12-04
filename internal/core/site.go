@@ -53,8 +53,20 @@ type Site struct {
 
 // DocumentationConfig identifies a manual and its releases in publication order.
 type DocumentationConfig struct {
-	Directory string   `yaml:"directory"`
-	Versions  []string `yaml:"versions"`
+	Directory string            `yaml:"directory"`
+	Versions  []string          `yaml:"versions,omitempty"`
+	Git       *DocumentationGit `yaml:"git,omitempty"`
+}
+
+// DocumentationGit selects local release tags and named development branches.
+type DocumentationGit struct {
+	TagPrefix string                `yaml:"tag_prefix,omitempty"`
+	Branches  []DocumentationBranch `yaml:"branches,omitempty"`
+}
+
+type DocumentationBranch struct {
+	Name string `yaml:"name"`
+	Ref  string `yaml:"ref"`
 }
 
 // SlidesConfig is the `slides:` stanza — the deck defaults at the site scope. Enabled gates deck
