@@ -801,6 +801,9 @@ func referencedStems(gr *genResolver, ar *audioResolver) []string {
 		for _, j := range ar.jobs {
 			if j.kind == "tts" {
 				out = append(out, strings.TrimSuffix(path.Base(j.outPath), path.Ext(j.outPath)))
+				if j.publishedPath != "" && j.publishedPath != j.outPath {
+					out = append(out, strings.TrimSuffix(path.Base(j.publishedPath), path.Ext(j.publishedPath)))
+				}
 			}
 		}
 	}

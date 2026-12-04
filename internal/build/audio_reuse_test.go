@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -121,6 +122,10 @@ func TestThrottledSpeechKeepsUntimedReading(t *testing.T) {
 	out := ar.produce(j, time.Now())
 	if string(out.bytes) != "previous reading" || j.publishedPath != genOutDir+"/untimed.wav" || j.size != 16 || fileExists(j.cache) {
 		t.Fatalf("fallback: %+v, job: %+v", out, j)
+	}
+	ar.jobs = map[string]*audioJob{j.outPath: j}
+	if !slices.Contains(referencedStems(nil, ar), "untimed") {
+		t.Fatal("doctor would prune the fallback recording")
 	}
 	mustWrite(t, j.untimedCache+".json", `{"provider":"other"}`)
 	if out := ar.produce(j, time.Now()); out.bytes != nil {
