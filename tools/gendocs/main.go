@@ -95,6 +95,7 @@ type page struct {
 	desc    string
 	body    string
 	src     string // repo-relative source, for the header comment ("" = synthetic)
+	command string // CLI help invocation used as the source credit
 	navPage bool   // type: page (nav menu) instead of type: doc (listed)
 }
 
@@ -255,6 +256,11 @@ func render(p page, date string) string {
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.
 		fmt.Fprintf(&b, "date: %s\n", date)
 	}
+	if p.src != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n  url: %s\n", yamlString(p.src), yamlString(repoURL+"/blob/main/"+p.src))
+	} else if p.command != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n", yamlString(p.command))
+	}
 	b.WriteString("---\n")
 	src := "the colophon CLI"
 	if p.src != "" {
@@ -291,7 +297,6 @@ func guidePage(g guide, links map[string]string) (page, error) {
 		body = "> [!note] Internal design note\n" +
 			"> This is an engineering design document — it describes how colophon works inside, and may run ahead of (or behind) the shipped code. The user-facing guides are the source of truth for behaviour.\n\n" + body
 	}
-	body += fmt.Sprintf("\n\n---\n\n*Generated from [`docs/%s`](%s/blob/main/docs/%s) — edit it there.*\n", g.src, repoURL, g.src)
 	return page{
 		out:     g.out,
 		section: g.section,
@@ -681,19 +686,15 @@ func cliCommandPage(bin, top string, cmds []cliCmd) (page, error) {
 		}
 		fmt.Fprintf(&b, "\n## colophon %s\n\n```text\n%s```\n", strings.Join(c.path, " "), sub)
 	}
-	b.WriteString(cliFooter())
 
 	return page{
 		out:     "cli/" + top + ".md",
+		command: "colophon " + top + " --help",
 		section: secCLI,
 		title:   "colophon " + top,
 		desc:    desc,
 		body:    b.String(),
 	}, nil
-}
-
-func cliFooter() string {
-	return "\n---\n\n*Generated from the binary's `--help` output by `tools/gendocs`.*\n"
 }
 
 // ---------------------------------------------------------------------------
@@ -707,8 +708,7 @@ func configReferencePage() (page, error) {
 	}
 	body := "Every `colophon.yaml` option in one annotated file. It is **not** a starter config — `colophon init` writes a lean one — but the single place where every knob, default and shape is written down. Copy the bits you need.\n\n" +
 		"Any string value may interpolate the environment with `{env:VAR}` or `{env:VAR:-fallback}`; deploy secrets are always read from the environment and never stored in the file.\n\n" +
-		"```yaml\n" + strings.TrimRight(string(raw), "\n") + "\n```\n" +
-		fmt.Sprintf("\n---\n\n*Generated from [`docs/colophon.reference.yaml`](%s/blob/main/docs/colophon.reference.yaml) — edit it there.*\n", repoURL)
+		"```yaml\n" + strings.TrimRight(string(raw), "\n") + "\n```\n"
 	return page{
 		out:     "reference/config.md",
 		section: secReference,

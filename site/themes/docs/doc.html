@@ -74,6 +74,7 @@
 
     <article class="prose e-content">{{ content|safe }}</article>
 
+    {% include "layouts/source-credit.html" %}
     <footer class="post-foot">
       {% if tags %}<div class="tags">{% for tg in tags %}<a class="chip" href="{{ tg.url }}">{{ tg.name }}</a>{% endfor %}</div>{% endif %}
     </footer>

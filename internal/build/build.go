@@ -120,6 +120,7 @@ func resolveBasePath(explicit, baseURL string) string {
 }
 
 type page struct {
+	SourceCredit markdown.SourceCredit
 	Title        string
 	Date         string
 	Published    time.Time // raw frontmatter date, for feeds/sitemap
@@ -542,6 +543,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			"date":             p.Date,
 			"description":      p.Description,
 			"content":          p.HTML,
+			"source_credit":    map[string]string{"label": p.SourceCredit.Label, "url": webmention.SafeURL(p.SourceCredit.URL)},
 			"draft":            p.Draft,
 			"embargoed":        p.Embargoed,
 			"embargo_until":    p.EmbargoUntil,
@@ -1002,19 +1004,20 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 		}
 		pageType := resolvePageType(fm)
 		p := page{
-			Title:       title,
-			Date:        formatDate(fm.Date),
-			Published:   fm.Date,
-			Description: desc,
-			URL:         it.slug + "/", // base_path-relative; templates prepend base_path
-			Slug:        it.slug,
-			Out:         filepath.Join(filepath.FromSlash(it.slug), "index.html"),
-			SourcePath:  it.c.SourcePath,
-			HTML:        html,
-			Draft:       fm.Draft,
-			Embargoed:   it.embargoed,
-			Type:        pageType,
-			Static:      standingType(pageType), // standing types (page) → nav; posts/custom → list
+			Title:        title,
+			Date:         formatDate(fm.Date),
+			Published:    fm.Date,
+			Description:  desc,
+			URL:          it.slug + "/", // base_path-relative; templates prepend base_path
+			Slug:         it.slug,
+			Out:          filepath.Join(filepath.FromSlash(it.slug), "index.html"),
+			SourcePath:   it.c.SourcePath,
+			SourceCredit: fm.SourceCredit,
+			HTML:         html,
+			Draft:        fm.Draft,
+			Embargoed:    it.embargoed,
+			Type:         pageType,
+			Static:       standingType(pageType), // standing types (page) → nav; posts/custom → list
 		}
 		if it.embargoed {
 			p.EmbargoUntil = fm.PublishAfter.Format("2006-01-02 15:04 MST")

@@ -596,3 +596,20 @@ colophon build --env production    # writes public/ with your theme
 Checklist: every internal `href`/`src` starts with `{{ base_path }}`; `content`, `feed_head`
 and `seo_head` use `|safe`; `{# comments #}` stay on one line. To contribute a theme back, drop
 it in [`contrib/themes/`](#community-themes-contribthemes) following the existing ones.
+
+## Source credits
+
+Generated guides and references can supply a source label and an optional HTTP or HTTPS
+link in frontmatter. The article body, feeds and search excerpts contain the article text.
+
+```yaml
+source_credit:
+  label: docs/image-generation.md
+  url: https://github.com/jmylchreest/colophon/blob/main/docs/image-generation.md
+```
+
+Place `{% include "layouts/source-credit.html" %}` where the credit belongs in the page
+template. The docs theme places it between the article and the section tags. To change
+the wording or markup, add `layouts/source-credit.html` to your theme and use
+`source_credit.label` and `source_credit.url`. To omit the credit, leave out the include
+or provide an empty partial. Style the inherited markup with `.doc-source`.
