@@ -86,7 +86,7 @@
         mode: 'same-origin', referrerPolicy: 'no-referrer', cache: 'no-store', signal: controller.signal,
       });
       const {text, truncated} = await responseText(response);
-      status.textContent = `${response.status} ${response.statusText}${truncated ? ' (first 64 KiB shown)' : ''}`;
+      status.textContent = `HTTP ${response.status} ${response.statusText}${truncated ? ' (first 64 KiB shown)' : ''}`;
       code.textContent = text;
       pre.hidden = !text;
     } catch (error) {

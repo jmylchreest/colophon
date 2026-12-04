@@ -386,7 +386,7 @@ func (d specDoc) operation(out *strings.Builder, route, method string, item, op 
 		return err
 	}
 	if len(params) > 0 {
-		out.WriteString(`<table><caption>Parameters</caption><thead><tr><th scope="col">Name</th><th scope="col">Location</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead><tbody>`)
+		out.WriteString(`<div class="table-scroll" tabindex="0"><table><caption>Parameters</caption><thead><tr><th scope="col">Name</th><th scope="col">Location</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead><tbody>`)
 		for _, p := range params {
 			if err := checkSize(out); err != nil {
 				return err
@@ -397,7 +397,7 @@ func (d specDoc) operation(out *strings.Builder, route, method string, item, op 
 			}
 			fmt.Fprintf(out, `<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>`, name, escape(p.location), escape(p.kind), escape(p.description))
 		}
-		out.WriteString("</tbody></table>")
+		out.WriteString("</tbody></table></div>")
 	}
 	if raw, ok := op["requestBody"]; ok {
 		request, err := d.resolve(raw)
@@ -411,7 +411,7 @@ func (d specDoc) operation(out *strings.Builder, route, method string, item, op 
 	}
 	responses := obj(op["responses"])
 	if len(responses) > 0 {
-		out.WriteString(`<table><caption>Responses</caption><thead><tr><th scope="col">Status</th><th scope="col">Description</th><th scope="col">Content</th></tr></thead><tbody>`)
+		out.WriteString(`<div class="table-scroll" tabindex="0"><table><caption>Documented responses</caption><thead><tr><th scope="col">Status</th><th scope="col">Description</th><th scope="col">Content</th></tr></thead><tbody>`)
 		for _, status := range slices.Sorted(maps.Keys(responses)) {
 			if err := checkSize(out); err != nil {
 				return err
@@ -426,7 +426,7 @@ func (d specDoc) operation(out *strings.Builder, route, method string, item, op 
 			}
 			out.WriteString("</td></tr>")
 		}
-		out.WriteString("</tbody></table>")
+		out.WriteString("</tbody></table></div>")
 	}
 	server, ok := tryServer(inherited("servers", op, item, d.root))
 	if ok && (method == "head" || method == "get") && op["requestBody"] == nil && anonymous(inherited("security", op, d.root)) && tryRoute(route, params) {
@@ -463,13 +463,15 @@ func (d specDoc) content(out *strings.Builder, v object) error {
 }
 
 func writeForm(out *strings.Builder, server, route, method string, params []parameter) {
-	fmt.Fprintf(out, `<details hidden data-docref-try><summary>Try this operation</summary><form data-docref-form data-server="%s" data-route="%s" data-method="%s"><p>Send an anonymous %s request to this site.</p>`, escape(server), escape(route), strings.ToUpper(method), strings.ToUpper(method))
+	verb := strings.ToUpper(method)
+	fmt.Fprintf(out, `<details hidden data-docref-try><summary>Try this operation <code>%s %s</code></summary><form data-docref-form data-server="%s" data-route="%s" data-method="%s"><p>Requests are sent without credentials.</p>`, verb, escape(route), escape(server), escape(route), verb)
 	for _, p := range params {
-		required := ""
+		required, hint := "", p.location
 		if p.required {
 			required = " required"
+			hint += ", required"
 		}
-		fmt.Fprintf(out, `<p><label>%s (%s) <input type="text" data-name="%s" data-location="%s" maxlength="2048"%s></label></p>`, escape(p.name), escape(p.location), escape(p.name), escape(p.location), required)
+		fmt.Fprintf(out, `<label>%s (%s)<input type="text" data-name="%s" data-location="%s" maxlength="2048"%s></label>`, escape(p.name), escape(hint), escape(p.name), escape(p.location), required)
 	}
-	out.WriteString(`<button type="submit">Send request</button><p><output aria-live="polite"></output></p><pre hidden><code></code></pre></form></details>`)
+	out.WriteString(`<div class="docref-actions"><button type="submit">Send request</button><output aria-live="polite"></output></div><pre hidden tabindex="0" role="region" aria-label="Response body"><code></code></pre></form></details>`)
 }

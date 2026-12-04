@@ -71,6 +71,21 @@ func TestExpand(t *testing.T) {
 		}
 	}
 }
+
+// The live controls sit outside both horizontally scrollable reference tables.
+func TestOperationPanelMarkup(t *testing.T) {
+	root := t.TempDir()
+	fixture(t, root, "spec.yaml", spec)
+	page, err := Expand(root, "index.md", "```openapi\nspec: spec.yaml\noperationId: getItem\n```\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{`<caption>Documented responses</caption>`, `</table></div><details hidden data-docref-try>`, `<summary>Try this operation <code>GET /items/{name}</code></summary>`, `<output aria-live="polite"></output>`, `aria-label="Response body"`} {
+		if !strings.Contains(page, part) {
+			t.Errorf("missing panel markup %q", part)
+		}
+	}
+}
 func TestReferenceErrors(t *testing.T) {
 	root := t.TempDir()
 	fixture(t, root, "spec.yaml", spec)

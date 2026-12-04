@@ -40,7 +40,7 @@ test('a release-scoped page sends anonymous read requests and displays the decod
       return new Response('<entry>Read me</entry>', {status: 200, statusText: 'OK'});
     });
   await page.run();
-  assert.equal(page.status.textContent, '200 OK');
+  assert.equal(page.status.textContent, 'HTTP 200 OK');
   assert.equal(page.code.textContent, '<entry>Read me</entry>');
   assert.equal(page.button.disabled, false);
 });
@@ -49,7 +49,7 @@ test('readable HTTP errors and bounded streamed responses', async () => {
   const page = mount({server: '/', route: '/feed.json', method: 'GET'}, [], async () =>
     new Response('x'.repeat(100000), {status:404,statusText:'Not Found'}));
   await page.run();
-  assert.equal(page.status.textContent, '404 Not Found (first 64 KiB shown)');
+  assert.equal(page.status.textContent, 'HTTP 404 Not Found (first 64 KiB shown)');
   assert.equal(page.code.textContent.length, 65536);
 });
 

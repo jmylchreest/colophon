@@ -21,7 +21,7 @@
 .manual-layout .prose { overflow-wrap: anywhere; }
 .manual-layout pre { overflow-x: auto; }
 .manual-rail a,.manual-rail summary,.manual-outline a { min-height: 44px; align-content: center; }
-.manual-layout table { display: block; max-width: 100%; overflow-x: auto; }
+.manual-layout .table-scroll { max-width: 100%; overflow-x: auto; }
 .manual-rail nav > span,.manual-rail li > span { text-transform: capitalize; }
 .manual-layout :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .manual-rail nav li { margin: 0; }
@@ -29,3 +29,93 @@
 body.manual-minimal { max-width: 88rem; }
 .manual-minimal .manual-outline a { display: block; }
 .manual-minimal .manual-rail h2, .manual-minimal .manual-outline h2 { font-family: system-ui, sans-serif; }
+
+/* The reference tables describe possible outcomes. Only the request panel is interactive. */
+.manual-layout .api-operation caption {
+  padding-block-end: .5rem;
+  color: var(--text, CanvasText);
+  font-weight: 600;
+  text-align: start;
+}
+.manual-layout .api-operation tbody tr:hover { background: transparent; }
+.manual-layout .api-operation td > p { margin: 0; }
+.manual-layout .api-operation td > p + p { margin-block-start: .4rem; }
+
+.manual-layout [data-docref-try] {
+  margin-block: 1.5rem;
+  color: var(--text, CanvasText);
+  background: var(--surface, Canvas);
+  border: 1px solid var(--border, GrayText);
+  border-radius: .6rem;
+}
+[data-docref-try] > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  min-height: 44px;
+  padding: .8rem 1rem;
+  border-radius: inherit;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+[data-docref-try] > summary::-webkit-details-marker { display: none; }
+[data-docref-try] > summary::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+[data-docref-try][open] > summary::before { transform: rotate(45deg); }
+[data-docref-try] > summary:hover { background: var(--accent-soft, transparent); }
+.manual-layout [data-docref-try] > summary code {
+  margin-inline-start: auto;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted, CanvasText);
+  font-weight: normal;
+}
+[data-docref-form] {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border-top: 1px solid var(--border, GrayText);
+}
+.manual-layout [data-docref-form] p, .manual-layout [data-docref-form] pre { margin: 0; }
+[data-docref-form] label { display: grid; gap: .35rem; }
+[data-docref-form] input {
+  box-sizing: border-box;
+  width: min(100%, 32rem);
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid var(--muted, GrayText);
+  border-radius: .3rem;
+  background: var(--bg, Canvas);
+  color: inherit;
+  font: inherit;
+}
+.docref-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.docref-actions button {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  background: var(--text, ButtonText);
+  color: var(--bg, ButtonFace);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.manual-layout .docref-actions button:focus-visible { outline-color: var(--link, Highlight); }
+.docref-actions button:hover { text-decoration: underline; }
+.docref-actions button:disabled { cursor: wait; }
+.manual-layout [data-docref-form] pre {
+  min-width: 0;
+  max-height: 22rem;
+  overflow: auto;
+}
