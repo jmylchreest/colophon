@@ -210,9 +210,23 @@ profiles:
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	for _, invalid := range []string{"-1s", "1ms", "4s", "slow"} {
+	for _, invalid := range []string{"-1s", "4s", "slow"} {
 		if err := yaml.Unmarshal([]byte("transcript: {pauses: {title: "+invalid+"}}"), &cfg); err == nil {
 			t.Errorf("accepted invalid duration %s", invalid)
 		}
+	}
+}
+
+func TestDirectionalPauseSettingsAndCueUnits(t *testing.T) {
+	var cfg core.SpeechTranscript
+	if err := yaml.Unmarshal([]byte(`pauses: {title_before: 101, title_after: 205ms, paragraph_before: 37, paragraph_after: 73, list_item_before: 81, list_item_after: 94}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	html := "A<h2>Heading</h2>B<p>Paragraph</p>C<ul><li>Item</li></ul>D <!-- tts:pause 73 --> E <!-- tts:pause 0.073s --> F"
+	got := generate.NormalizeSpeechPauses(speechText(html, cfg, enTTS, nil), "minimax", "speech-2.8-hd")
+	mark := generate.PauseToken
+	want := "A" + mark(100) + "Heading." + mark(210) + "B" + mark(40) + "Paragraph" + mark(70) + "C" + mark(80) + "Item" + mark(90) + "D" + mark(70) + "E" + mark(70) + "F"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

@@ -203,10 +203,12 @@ generation:
       wrap_up: true                            # [optional] default true; append a closing "visit the post" note
       structural_pauses: true                  # [optional] default true; add timed pauses between paragraphs, around headings and between list items
       pauses:
-        before_title: 850ms   # before a Markdown heading
-        title: 650ms          # after a Markdown heading
-        paragraph_end: 450ms  # between consecutive prose paragraphs
-        list_item: 350ms      # between sibling list items
+        title_before: 850ms
+        title_after: 650ms
+        paragraph_before: 0
+        paragraph_after: 450ms
+        list_item_before: 0
+        list_item_after: 350ms
       expand_acronyms: true                    # [optional] default true; read SSH as "Secure Shell"
       blocks:                                  # [optional] per block-type handling: cue|drop|keep|spell
         code: cue                              #   (defaults: code/table/diagram/math_display→cue,

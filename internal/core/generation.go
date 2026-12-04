@@ -98,6 +98,13 @@ type SpeechTranscript struct {
 
 // SpeechPauses holds optional overrides so profiles can inherit individual timings.
 type SpeechPauses struct {
+	TitleBefore     *PauseDuration `yaml:"title_before,omitempty"`
+	TitleAfter      *PauseDuration `yaml:"title_after,omitempty"`
+	ParagraphBefore *PauseDuration `yaml:"paragraph_before,omitempty"`
+	ParagraphAfter  *PauseDuration `yaml:"paragraph_after,omitempty"`
+	ListItemBefore  *PauseDuration `yaml:"list_item_before,omitempty"`
+	ListItemAfter   *PauseDuration `yaml:"list_item_after,omitempty"`
+	// Older snapshots exposed these names. The last two apply only between siblings.
 	BeforeTitle  *PauseDuration `yaml:"before_title,omitempty"`
 	Title        *PauseDuration `yaml:"title,omitempty"`
 	ParagraphEnd *PauseDuration `yaml:"paragraph_end,omitempty"`
@@ -108,12 +115,27 @@ type SpeechPauses struct {
 type PauseDuration int
 
 func (d *PauseDuration) UnmarshalText(text []byte) error {
-	v, err := time.ParseDuration(string(text))
-	if err != nil || v < 0 || v > 3*time.Second || v%(10*time.Millisecond) != 0 {
-		return fmt.Errorf("invalid narration pause %q: use 0 or a duration up to 3s in 10ms steps", text)
+	value, err := ParsePauseDuration(string(text))
+	if err == nil {
+		*d = value
 	}
-	*d = PauseDuration(v.Milliseconds())
-	return nil
+	return err
+}
+
+// ParsePauseDuration accepts unitless milliseconds and rounds once for all providers.
+func ParsePauseDuration(text string) (PauseDuration, error) {
+	raw := strings.TrimSpace(text)
+	if strings.Trim(raw, "0123456789.") == "" {
+		raw += "ms"
+	}
+	v, err := time.ParseDuration(raw)
+	if err != nil || v < 0 || v > 3*time.Second {
+		return 0, fmt.Errorf("invalid narration pause %q: use milliseconds or a duration from 0 to 3s", text)
+	}
+	if v == 0 {
+		return 0, nil
+	}
+	return PauseDuration(max(10, v.Round(10*time.Millisecond).Milliseconds())), nil
 }
 
 func (d PauseDuration) MarshalText() ([]byte, error) { return []byte(fmt.Sprintf("%dms", d)), nil }
@@ -292,19 +314,7 @@ func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 		out.StructuralPauses = ov.StructuralPauses
 	}
 	out.Blocks = mergeStrMap(base.Blocks, ov.Blocks)
-	if ov.Pauses.BeforeTitle != nil {
-		out.Pauses.BeforeTitle = ov.Pauses.BeforeTitle
-	}
-	if ov.Pauses.Title != nil {
-		out.Pauses.Title = ov.Pauses.Title
-	}
-	if ov.Pauses.ParagraphEnd != nil {
-		out.Pauses.ParagraphEnd = ov.Pauses.ParagraphEnd
-	}
-	if ov.Pauses.ListItem != nil {
-		out.Pauses.ListItem = ov.Pauses.ListItem
-	}
-
+	out.Pauses = mergeSpeechPauses(base.Pauses, ov.Pauses)
 	if ov.WrapUp != nil {
 		out.WrapUp = ov.WrapUp
 	}
@@ -312,6 +322,30 @@ func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 		out.ExpandAcronyms = ov.ExpandAcronyms
 	}
 	return out
+}
+
+// mergeSpeechPauses resolves aliases within each profile so a child can override
+// a parent regardless of which spelling the parent used.
+func mergeSpeechPauses(base, ov SpeechPauses) SpeechPauses {
+	if ov.TitleBefore != nil || ov.BeforeTitle != nil {
+		base.TitleBefore, base.BeforeTitle = ov.TitleBefore, ov.BeforeTitle
+	}
+	if ov.TitleAfter != nil || ov.Title != nil {
+		base.TitleAfter, base.Title = ov.TitleAfter, ov.Title
+	}
+	if ov.ParagraphAfter != nil || ov.ParagraphEnd != nil {
+		base.ParagraphAfter, base.ParagraphEnd = ov.ParagraphAfter, ov.ParagraphEnd
+	}
+	if ov.ListItemAfter != nil || ov.ListItem != nil {
+		base.ListItemAfter, base.ListItem = ov.ListItemAfter, ov.ListItem
+	}
+	if ov.ParagraphBefore != nil {
+		base.ParagraphBefore = ov.ParagraphBefore
+	}
+	if ov.ListItemBefore != nil {
+		base.ListItemBefore = ov.ListItemBefore
+	}
+	return base
 }
 
 // mergeImageGen layers a profile (ov) over the default image block (base), mirroring

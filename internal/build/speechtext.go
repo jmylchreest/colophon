@@ -5,7 +5,6 @@ import (
 	"html"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
@@ -17,6 +16,7 @@ import (
 var reSpeechBlocks = regexp.MustCompile(`(?is)(<pre[^>]*class="[^"]*mermaid[^"]*"[^>]*>.*?</pre>)|(<pre[^>]*>.*?</pre>)|(<table[^>]*>.*?</table>)|(<div[^>]*class="[^"]*math[^"]*"[^>]*>.*?</div>)|(<span[^>]*class="[^"]*math[^"]*"[^>]*>.*?</span>)`)
 
 var rePauseComment = regexp.MustCompile(`<!--\s*tts:pause\s+([^\s<>]+)\s*-->`)
+var reTimedElement = regexp.MustCompile(`(?i)<(/?)(p|li)(?:\s[^>]*)?>`)
 var reParagraphBoundary = regexp.MustCompile(`(?i)</p>((?:\s|\x00[0-9]+\x00)*)<p(?:\s[^>]*)?>`)
 var reListBoundary = regexp.MustCompile(`(?i)</li>\s*<li(?:\s[^>]*)?>`)
 
@@ -39,7 +39,8 @@ var (
 )
 
 type speechTiming struct {
-	beforeHeading, afterHeading, paragraph, listItem int
+	beforeHeading, afterHeading, paragraph, listItem       int
+	paragraphBefore, paragraphAfter, itemBefore, itemAfter int
 }
 
 var previousNarrationTiming = speechTiming{beforeHeading: 700, afterHeading: 500, listItem: 350}
@@ -52,10 +53,27 @@ var previousNarrationTiming = speechTiming{beforeHeading: 700, afterHeading: 500
 // so editing a cued block (e.g. code) no longer regenerates the audio — only prose changes do.
 func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *acronymReplacer) string {
 	p := t.Pauses
-	return timedSpeechText(htmlStr, t, str, acr, speechTiming{
-		beforeHeading: p.BeforeTitle.Milliseconds(850), afterHeading: p.Title.Milliseconds(650),
-		paragraph: p.ParagraphEnd.Milliseconds(450), listItem: p.ListItem.Milliseconds(350),
-	})
+	timing := previousProfileTiming(p)
+	timing.paragraphBefore = p.ParagraphBefore.Milliseconds(0)
+	timing.itemBefore = p.ListItemBefore.Milliseconds(0)
+	if p.ParagraphAfter != nil || p.ParagraphEnd == nil {
+		timing.paragraphAfter = p.ParagraphAfter.Milliseconds(450)
+		timing.paragraph = 0
+	}
+	if p.ListItemAfter != nil || p.ListItem == nil {
+		timing.itemAfter = p.ListItemAfter.Milliseconds(350)
+		timing.listItem = 0
+	}
+	return timedSpeechText(htmlStr, t, str, acr, timing)
+}
+
+func previousProfileTiming(p core.SpeechPauses) speechTiming {
+	return speechTiming{
+		beforeHeading: p.TitleBefore.Milliseconds(p.BeforeTitle.Milliseconds(850)),
+		afterHeading:  p.TitleAfter.Milliseconds(p.Title.Milliseconds(650)),
+		paragraph:     p.ParagraphAfter.Milliseconds(p.ParagraphEnd.Milliseconds(450)),
+		listItem:      p.ListItemAfter.Milliseconds(p.ListItem.Milliseconds(350)),
+	}
 }
 
 func timedSpeechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *acronymReplacer, timing speechTiming) string {
@@ -66,11 +84,11 @@ func timedSpeechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, ac
 	// DO want spoken). Tags are stripped now but entities are decoded once at the end.
 	s = reNoTTS.ReplaceAllString(s, " ")
 	s = rePauseComment.ReplaceAllStringFunc(s, func(comment string) string {
-		duration, err := time.ParseDuration(rePauseComment.FindStringSubmatch(comment)[1])
-		if err != nil || duration < 10*time.Millisecond || duration > 3*time.Second || duration%(10*time.Millisecond) != 0 {
+		duration, err := core.ParsePauseDuration(rePauseComment.FindStringSubmatch(comment)[1])
+		if err != nil {
 			return " "
 		}
-		return generate.PauseToken(int(duration.Milliseconds()))
+		return generate.PauseToken(int(duration))
 	})
 	s = reTTS.ReplaceAllStringFunc(s, func(m string) string {
 		inner := reTTS.FindStringSubmatch(m)[1]
@@ -128,9 +146,27 @@ func timedSpeechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, ac
 	structural := t.StructuralPauses == nil || *t.StructuralPauses
 	if structural {
 		if timing.paragraph > 0 {
-			s = reParagraphBoundary.ReplaceAllString(s, "${1}"+generate.PauseToken(timing.paragraph))
+			s = reParagraphBoundary.ReplaceAllString(s, "</p>${1}"+generate.PauseToken(timing.paragraph)+"<p>")
 		}
-		s = reListBoundary.ReplaceAllString(s, generate.PauseToken(timing.listItem))
+		if timing.listItem > 0 {
+			s = reListBoundary.ReplaceAllString(s, "</li>"+generate.PauseToken(timing.listItem)+"<li>")
+		}
+		// Keep adjacent tags intact until both element edges have been marked.
+		s = reTimedElement.ReplaceAllStringFunc(s, func(tag string) string {
+			parts := reTimedElement.FindStringSubmatch(tag)
+			before, after := timing.paragraphBefore, timing.paragraphAfter
+			if strings.EqualFold(parts[2], "li") {
+				before, after = timing.itemBefore, timing.itemAfter
+			}
+			if parts[1] == "/" && after > 0 {
+				return tag + generate.PauseToken(after)
+			}
+			if parts[1] == "" && before > 0 {
+				return generate.PauseToken(before) + tag
+			}
+			return tag
+		})
+
 	}
 	// End every heading on a sentence boundary so the reading pauses between a heading and the
 	// text that follows (otherwise the flattened tags leave them touching). Runs after the inline

@@ -76,22 +76,22 @@ func audioVoiceFor(cfg *config.Config) func(postVoice, author, persona string) s
 // audioJob is one post's audio attachment to publish: either a pre-recorded file copied
 // from a source, or a TTS clip generated into the cache. Keyed by its output path.
 type audioJob struct {
-	kind             string // "file" | "tts"
-	outPath          string // output-relative publish path
-	mime             string
-	src              core.Source // file: source to read the recording from
-	srcPath          string      // file: path within that source
-	req              generate.SpeechRequest
-	cache            string          // tts: absolute cache path, named by content identity
-	priorTimingCache string          // same post rendered with the previous heading and paragraph timing
-	untimedCache     string          // same transcript and pronunciation, before timed pauses
-	publishedPath    string          // selected fallback URL, when different from the requested clip
-	legacy           string          // tts: pre-split single-hash cache path, adopted on migration if present
-	rs               *resolvedSpeech // tts: the resolved speech profile that renders this clip
-	dict             string          // tts: pronunciation dict ref for this post's language ("" = none)
-	force            bool            // tts: re-render even if cache exists (--regenerate)
-	size             int64           // filled after run()
-	peaks            []float64       // waveform amplitude peaks (0–1), when computed
+	kind              string // "file" | "tts"
+	outPath           string // output-relative publish path
+	mime              string
+	src               core.Source // file: source to read the recording from
+	srcPath           string      // file: path within that source
+	req               generate.SpeechRequest
+	cache             string          // tts: absolute cache path, named by content identity
+	priorTimingCaches []string        // same post rendered with the previous heading and paragraph timing
+	untimedCache      string          // same transcript and pronunciation, before timed pauses
+	publishedPath     string          // selected fallback URL, when different from the requested clip
+	legacy            string          // tts: pre-split single-hash cache path, adopted on migration if present
+	rs                *resolvedSpeech // tts: the resolved speech profile that renders this clip
+	dict              string          // tts: pronunciation dict ref for this post's language ("" = none)
+	force             bool            // tts: re-render even if cache exists (--regenerate)
+	size              int64           // filled after run()
+	peaks             []float64       // waveform amplitude peaks (0–1), when computed
 }
 
 // audioResolver maps a post's audio (recorded audio_file or generated audio:true) to a
@@ -328,11 +328,13 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 			force:  ar.regenerate,
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
-			prior := timedSpeechText(htmlBody, rs.settings.Transcript, ar.i18n.For(lang), ar.acronyms, previousNarrationTiming)
-			prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
-			if prior != plain && prior != text {
-				priorStem := generate.SpeechContentStem(label, prior, pron)
-				ar.jobs[outPath].priorTimingCache = filepath.Join(rs.cacheDir, priorStem+ttsOutputExt)
+			for _, timing := range []speechTiming{previousProfileTiming(rs.settings.Transcript.Pauses), previousNarrationTiming} {
+				prior := timedSpeechText(htmlBody, rs.settings.Transcript, ar.i18n.For(lang), ar.acronyms, timing)
+				prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
+				if prior != plain && prior != text {
+					priorStem := generate.SpeechContentStem(label, prior, pron)
+					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt))
+				}
 			}
 			stem := generate.SpeechContentStem(label, plain, pron)
 			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt)
@@ -612,7 +614,8 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 // cachedFallback publishes only a known recording of the requested words. Keeping
 // its original URL leaves the new cache key available on the next generation run.
 func (j *audioJob) cachedFallback() (audioOutcome, bool) {
-	for _, candidate := range []string{j.cache, j.priorTimingCache, j.untimedCache} {
+	candidates := append([]string{j.cache}, j.priorTimingCaches...)
+	for _, candidate := range append(candidates, j.untimedCache) {
 		if candidate == "" || (!j.rs.reuseContent && !sidecarRenderMatches(candidate, j.rs.provider, j.req.Model, j.req.Voice)) {
 			continue
 		}

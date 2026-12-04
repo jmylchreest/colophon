@@ -226,22 +226,31 @@ generation:
   speech:
     transcript:
       pauses:
-        before_title: 850ms   # before a Markdown heading
-        title: 650ms          # after a Markdown heading
-        paragraph_end: 450ms  # between consecutive prose paragraphs
-        list_item: 350ms      # between sibling list items
+        title_before: 850ms
+        title_after: 650ms
+        paragraph_before: 0
+        paragraph_after: 450ms
+        list_item_before: 0
+        list_item_after: 350ms
 ```
 
-For example, set `paragraph_end: 600ms` for a longer breath between paragraphs, or
-`list_item: 0ms` to leave list pacing to the voice. A single line break within a Markdown
-paragraph uses the voice's normal pacing. Durations accept zero or 10 ms to 3 s in 10 ms
-steps. Named speech profiles inherit each omitted timing from the site's speech settings.
+The `title` settings apply to Markdown headings in the spoken body. Each pair controls
+entry to and exit from its element. Where boundaries meet, Colophon uses the longest
+pause once. For example, a paragraph followed by a heading gets 850 ms with these defaults.
+A single line break within a paragraph uses the voice's normal pacing.
+
+Bare numbers mean milliseconds. `73`, `73ms`, and `0.073s` all round to 70 ms.
+Times round to the nearest 10 ms, with ties rounding up (`75` gives 80 ms).
+Zero disables that cue, positive values below 10 ms give 10 ms, and the maximum is 3 s.
+Earlier configurations using `before_title`, `title`, `paragraph_end`, or `list_item`
+still work. The last two legacy keys keep their between-siblings behaviour.
+Named speech profiles inherit each omitted timing from the site's speech settings.
 Set `structural_pauses: false` alongside `pauses` to keep only author-specified cues.
 Changing a timing can regenerate readings that use it on the next audio generation build.
 
 To request a pause anywhere between spoken words, write a hidden Markdown comment,
 for example `Unlock the vault. <!-- tts:pause 750ms --> Then sign in.`
-Use 10 ms to 3 s in 10 ms steps. When pauses coincide, the longest wins.
+Markdown cues use the same units and rounding as the YAML settings.
 Colophon chooses the pause syntax from the configured driver and model. MiniMax speech-01,
 speech-02, speech-2.6 and speech-2.8 HD and Turbo use native pause tags. ElevenLabs
 Multilingual v2, Flash v2 and Flash v2.5 use timed breaks. Other models receive ordinary
