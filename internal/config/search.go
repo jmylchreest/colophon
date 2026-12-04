@@ -24,7 +24,7 @@ func ValidateSearchSources(site core.Site) error {
 	for i, src := range site.Search.Sources {
 		where := fmt.Sprintf("%s[%d]", field, i)
 		if len(src.Unknown) > 0 {
-			return &core.ValidationError{Field: where, Msg: "unknown source option; expected name, url or site_url"}
+			return &core.ValidationError{Field: where, Msg: "unknown source option; expected name, url, discover or site_url"}
 		}
 		if src.Name == "" || strings.TrimSpace(src.Name) != src.Name || strings.ContainsFunc(src.Name, unicode.IsControl) {
 			return &core.ValidationError{Field: where + ".name", Msg: "expected a nonempty display name without surrounding whitespace or controls"}
@@ -34,7 +34,13 @@ func ValidateSearchSources(site core.Site) error {
 			return &core.ValidationError{Field: where + ".name", Msg: "duplicate search source label: " + src.Name}
 		}
 		labels[key] = true
-		if !publicSearchURL(src.URL) {
+		if (src.URL == "") == (src.Discover == "") {
+			return &core.ValidationError{Field: where, Msg: "specify exactly one of url and discover"}
+		}
+		if src.Discover != "" && (!publicSearchURL(src.Discover) || strings.Contains(src.Discover, "?")) {
+			return &core.ValidationError{Field: where + ".discover", Msg: "expected an absolute HTTP(S) site directory URL without credentials, query or fragment"}
+		}
+		if src.URL != "" && !publicSearchURL(src.URL) {
 			return &core.ValidationError{Field: where + ".url", Msg: "expected an absolute HTTP(S) manifest URL without credentials or fragment"}
 		}
 		if src.SiteURL != "" && !publicSearchURL(src.SiteURL) {

@@ -54,16 +54,13 @@ via `DecompressionStream`), scores BM25, and fetches only the fragments it shows
 ### Search multiple sites
 
 Import the reader module from the site hosting the search form. Each source supplies its own
-manifest, shards and fragments. For a published Colophon site, open `search-index.json` at
-the site root. Pass the descriptor’s `url` to `createReader` and its public `site_url` as
-`siteURL`. If the descriptor gives a relative manifest URL, resolve it against the site’s
-public URL first. To use the stock search box, see [Search across two Colophon sites](../docs/publishing.md#search-across-two-colophon-sites).
+manifest, shards and fragments. Pass `discover` with a site's public directory URL to resolve its `search-index.json` automatically, or pass `url` to pin a manifest. To use the stock search box, see [Search across two Colophon sites](../docs/publishing.md#search-across-two-colophon-sites).
 
 ```js
 import { createReader, createMultiReader } from "/_search/search.js";
 
 const search = createMultiReader([
-  { name: "Blog", reader: createReader({ url: "https://blog.example/_search/manifest.json" }) },
+  { name: "Blog", reader: createReader({ discover: "https://blog.example/" }) },
   { name: "Manual", reader: createReader({
     url: "https://cdn.example/manual-index/manifest-prod.json",
     siteURL: "https://docs.example/product/",
@@ -87,8 +84,17 @@ Yes. The built-in `createReader` searches a static BM25 index. The browser’s
 ranked results (or a promise for them). For example, you can supply your own semantic
 reader alongside the blog reader. Have it return hits with public page URLs and titles
 in display order. The merger adds the source name and interleaves by position, so BM25
-scores and vector similarities can stay on their own scales. Building or querying an
-embedding index requires your own reader today.
+scores and vector similarities can stay on their own scales. To combine both rankings **within one site**, supply a semantic reader and wrap it with the site's lexical reader:
+
+```js
+import { createHybridReader, createReader } from "/_search/search.js";
+
+const lexical = createReader({ discover: "https://docs.example/manual/" });
+const hybrid = createHybridReader({ lexical, semantic: mySemanticReader });
+const hits = await hybrid.query("put draft posts online", 8);
+```
+
+Both readers should return the same document ID for the same page or section. Hybrid search uses reciprocal rank fusion with a constant of 60 and requests at least 50 candidates per reader for bounded queries. A result receives one contribution per reader. Equal scores retain lexical order first. Use the hybrid reader as a source in `createMultiReader` for cross-site results. A failed child query rejects the hybrid query and federation reports that site as unavailable. Colophon currently ships a lexical index. Applications supply their own semantic reader and embeddings.
 
 ### Remote index URLs
 

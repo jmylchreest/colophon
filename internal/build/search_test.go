@@ -112,7 +112,7 @@ func TestPublishSearchDiscovery(t *testing.T) {
 			write := func(name string, data []byte) error { files[name] = data; return nil }
 			site.Search.Sources = nil
 			if tc.federation {
-				site.Search.Sources = []core.SearchSource{remote}
+				site.Search.Sources = []core.SearchSource{remote, {Name: "Discovered", Discover: "https://manual.example/app/"}}
 			}
 			if err := writeSearchUI(write, site, tc.base, searchManifestName(site.ID, "production")); err != nil {
 				t.Fatal(err)
@@ -126,7 +126,7 @@ func TestPublishSearchDiscovery(t *testing.T) {
 			}
 			js := string(files["search-ui.js"])
 			if tc.federation {
-				if !bytes.Equal(files["search-reader.js"], readerJS) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
+				if !bytes.Equal(files["search-reader.js"], readerJS) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
 					t.Error("unexpected federation bootstrap or missing local reader")
 				}
 			} else if files["search-reader.js"] != nil || !strings.Contains(js, "attachSearch(null)") {

@@ -31,7 +31,7 @@ test('the emitted search UI labels hits, retains available matches and distingui
   globalThis.readerFixture = {create: opts => { readers.push(opts); return {}; }, batches: {
     partial: {results:[{title:'A handbook', url:'https://docs.example/guide/', source:'Handbook'}], unavailable:['Journal']},
     empty: {results: [], unavailable: []},
-    offline: {results: [], unavailable: ['Handbook', 'Journal']},
+    offline: {results: [], unavailable: ['Handbook', 'Journal', 'Manual']},
   }};
   t.after(() => {delete globalThis.document; delete globalThis.location; delete globalThis.readerFixture;});
   await writeFile(join(dir, 'package.json'), '{"type":"module"}');
@@ -39,7 +39,7 @@ test('the emitted search UI labels hits, retains available matches and distingui
     export const createMultiReader = () => ({queryWithStatus: async q => globalThis.readerFixture.batches[q]});
     export const highlight = text => [{text}]; export const snippet = highlight;`);
   const source = await readFile(new URL('./search-ui.js', import.meta.url), 'utf8');
-  await writeFile(join(dir, 'ui.mjs'), source + '\nattachSearch({name:"Journal",manifest:"manifest-local.json",sources:[{name:"Handbook",url:"https://store.example/handbook.json",site_url:"https://docs.example/"}]});');
+  await writeFile(join(dir, 'ui.mjs'), source + '\nattachSearch({name:"Journal",manifest:"manifest-local.json",sources:[{name:"Handbook",url:"https://store.example/handbook.json",site_url:"https://docs.example/"},{name:"Manual",discover:"https://manual.example/"}]});');
   await import(pathToFileURL(join(dir, 'ui.mjs')).href);
   const input = controls['.search-input'], list = controls['.search-results'], status = controls['.search-empty'];
   assert.equal(status.attrs.role, 'status');
@@ -52,9 +52,9 @@ test('the emitted search UI labels hits, retains available matches and distingui
   const link = list.children[0].children[0];
   assert.equal(link.href, 'https://docs.example/guide/');
   assert.equal(link.children.find(el=>el.className==='search-hit-source').textContent,'Handbook');
-  assert.deepEqual(readers,[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',siteURL:'https://docs.example/'}]);
+  assert.deepEqual(readers,[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',discover:undefined,siteURL:'https://docs.example/'},{url:undefined,discover:'https://manual.example/',siteURL:undefined}]);
   await query('empty','No results.'); assert.equal(list.children.length, 0);
-  await query('offline','Search unavailable for Handbook, Journal.');
+  await query('offline','Search unavailable for Handbook, Journal, Manual.');
 
   // A release-scoped page uses the same UI script and selects a separate local manifest.
   root.dataset.searchBase = pathToFileURL(dir).href + '/';
@@ -64,5 +64,5 @@ test('the emitted search UI labels hits, retains available matches and distingui
   }});`);
   await import(pathToFileURL(join(dir, 'ui.mjs')).href + '?scoped');
   await query('offline','No results.');
-  assert.equal(readers.length, 2);
+  assert.equal(readers.length, 3);
 });

@@ -40,7 +40,7 @@ function attachSearch(federation) {
           url: new URL(base + manifest, location.href).href, siteURL: location.origin,
         })};
         const peers = federation.sources.map(src => ({name: src.name, reader: lib.createReader({
-          url: src.url, siteURL: src.site_url || undefined,
+          url: src.url, discover: src.discover, siteURL: src.site_url || undefined,
         })}));
         reader = lib.createMultiReader([local, ...peers]);
       } else {

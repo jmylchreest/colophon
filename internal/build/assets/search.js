@@ -220,27 +220,74 @@ async function readRemoteJSON(body) {
   return new Response(bounded).json();
 }
 
-// Pass {base, manifest?} for a local index, or {url, siteURL?} for an absolute manifest URL.
+async function requestRemote(fetch, url, signal) {
+  const response = await fetch(url, {
+    credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal,
+  });
+  if (!response.ok || response.redirected) throw new Error('Search index request failed');
+  return response;
+}
+
+// A discovered site supplies data only. The application owns all executable readers.
 export function createReader(opts) {
+  const fetch = opts.fetch || ((url, init) => globalThis.fetch(url, init));
+  const discovery = opts.discover === undefined ? null : httpURL(opts.discover);
+  if (discovery && (opts.url !== undefined || opts.base !== undefined || /[?#]/u.test(discovery.href))) {
+    throw new TypeError('discover requires a site directory and excludes url and base');
+  }
+  if (discovery && !discovery.pathname.endsWith('/')) discovery.pathname += '/';
   const remote = opts.url === undefined ? null : httpURL(opts.url);
+  const timeout = opts.timeoutMs ?? 5000;
+  if ((remote || discovery) && (!Number.isInteger(timeout) || timeout <= 0 || timeout > 2147483647)) {
+    throw new RangeError('timeoutMs must be a positive timer duration');
+  }
+  let index = discovery ? null : openIndex(opts, remote, fetch);
+  async function resolve(signal) {
+    if (index) return index;
+    const response = await requestRemote(fetch, new URL('search-index.json', discovery).href, signal);
+    const descriptor = await readRemoteJSON(response.body);
+    const site = httpURL(opts.siteURL ?? (descriptor.site_url || discovery.href));
+    if (!opts.siteURL && site.origin !== discovery.origin) {
+      throw new TypeError('Discovered result site must share the configured origin');
+    }
+    const manifest = httpURL(descriptor.url, discovery);
+    index ??= openIndex({siteURL: site.href}, manifest, fetch);
+    return index;
+  }
+  function run(operation) {
+    if (!remote && !discovery) return operation(index);
+    return withDeadline(async signal => {
+      const current = await resolve(signal);
+      try {
+        return await operation(current, signal);
+      } catch (error) {
+        // Allow moved deployments and transient failures to recover on the next query.
+        if (discovery && current === index) index = null;
+        else current.resetManifest();
+        throw error;
+      }
+    }, timeout);
+  }
+  return {
+    query: (q, limit = 10) => run((current, signal) => current.query(q, limit, signal)),
+    loadManifest: () => run((current, signal) => current.loadManifest(signal)),
+    analyze,
+  };
+}
+
+function openIndex(opts, remote, fetch) {
   const base = remote ? new URL('.', remote) : opts.base.replace(/\/?$/, '/');
   const manifestURL = remote ? remote.href : base + (opts.manifest || 'manifest.json');
   const site = remote ? httpURL(opts.siteURL ?? remote.origin) : null;
   if (site && !site.pathname.endsWith('/')) site.pathname += '/';
-  const timeout = opts.timeoutMs ?? 5000;
-  if (remote && (!Number.isInteger(timeout) || timeout <= 0 || timeout > 2147483647)) {
-    throw new RangeError('timeoutMs must be a positive timer duration');
-  }
-  const doFetch = opts.fetch || ((url, init) => globalThis.fetch(url, init));
   const shardCache = new Map();
   const fragCache = new Map();
   let manifest = null;
 
   async function request(url, signal) {
-    const res = remote ? await doFetch(url, {
-      credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal,
-    }) : await doFetch(url);
-    if (res.ok === false || (remote && res.redirected)) throw new Error('Search index request failed');
+    if (remote) return requestRemote(fetch, url, signal);
+    const res = await fetch(url);
+    if (res.ok === false) throw new Error('Search index request failed');
     return res;
   }
 
@@ -381,20 +428,34 @@ export function createReader(opts) {
     return results;
   }
 
-  function query(q, limit = 10) {
-    if (!remote) return runQuery(q, limit);
-    return withDeadline(signal => runQuery(q, limit, signal), timeout).catch(error => {
-      // A deployment may have replaced a bad manifest. Keep successful immutable resources.
-      manifest = null;
-      throw error;
-    });
-  }
+  return {query: runQuery, loadManifest: getManifest, resetManifest() { manifest = null; }};
+}
 
-  function loadManifest() {
-    return remote ? withDeadline(getManifest, timeout) : getManifest();
+// Fuse ranked candidates from two readers of the same corpus using reciprocal rank fusion.
+export function createHybridReader({lexical, semantic}) {
+  const readers = [lexical, semantic];
+  if (readers.some(reader => typeof reader?.query !== 'function')) {
+    throw new TypeError('Hybrid search requires lexical and semantic readers');
   }
-
-  return { query, analyze, loadManifest };
+  async function query(text, limit = 10) {
+    // Retrieve a wider window so an agreement just below the cutoff can surface.
+    const window = limit > 0 ? Math.max(50, limit) : limit;
+    const lists = await Promise.all(readers.map(reader => reader.query(text, window)));
+    const hits = new Map();
+    for (const list of lists) {
+      const seen = new Set();
+      for (const [rank, hit] of list.entries()) {
+        const key = hit.id ?? hit.url;
+        if (typeof key !== 'string' || !key || seen.has(key)) continue;
+        seen.add(key);
+        if (!hits.has(key)) hits.set(key, {...hit, score: 0});
+        hits.get(key).score += 1 / (60 + rank + 1);
+      }
+    }
+    const ranked = [...hits.values()].sort((a, b) => b.score - a.score);
+    return limit > 0 ? ranked.slice(0, limit) : ranked;
+  }
+  return {query};
 }
 
 // BM25 scores reflect a single corpus. Merge by ordinal rank within each source, with

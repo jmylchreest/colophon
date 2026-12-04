@@ -189,3 +189,48 @@ test('URL readers backfill unsafe result links and reject invalid configurations
   const reader = createReader({url});
   assert.throws(() => createMultiReader([{name: 'a', reader}, {name: 'a', reader}]));
 });
+
+test('discovery follows a subpath descriptor to a CDN, retries failures and caches success', async () => {
+  const cdn = fixtureSite('https://cdn.example/i/manifest.json');
+  let requests = 0;
+  const reader = createReader({discover: 'https://docs.example/manual', fetch: async (url, init) => {
+    if (url !== 'https://docs.example/manual/search-index.json') return cdn.fetch(url, init);
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'error');
+    requests++;
+    if (requests === 1) return new Response(null, {status: 503});
+    return Response.json({url: 'https://cdn.example/i/manifest.json', site_url: 'https://docs.example/manual/'});
+  }});
+  await assert.rejects(reader.query('go'));
+  assert.equal((await reader.query('go', 1))[0].url, 'https://docs.example/go/');
+  await reader.query('bread', 1);
+  assert.equal(requests, 2);
+});
+
+test('discovery resolves relative manifests and rejects unsafe descriptors', async () => {
+  const root = 'https://docs.example/manual/';
+  const site = fixtureSite(root + '_search/manifest.json');
+  for (const url of ['_search/manifest.json', 'file:///index', 'https://user:pw@example.org/']) {
+    const reader = createReader({discover: root, fetch: (path, init) =>
+      path === root + 'search-index.json' ? Response.json({url}) : site.fetch(path, init)});
+    if (url.startsWith('_')) assert.equal((await reader.query('bread'))[0].url, 'https://docs.example/bread/');
+    else await assert.rejects(reader.query('bread'));
+  }
+});
+
+test('hybrid fuses source-local ranks once per ID and preserves section hits and limits', async () => {
+  const {createHybridReader} = await import('./search.js');
+  const ranked = ids => ({query: async () => ids.map(id => ({id, url: id, title: id}))});
+  const hybrid = createHybridReader({
+    lexical: ranked(['/flag', '/publish#a', '/flag']),
+    semantic: ranked(['/publish#b', '/publish#a']),
+  });
+  assert.deepEqual((await hybrid.query('publish', 0)).map(r => r.id), ['/publish#a', '/flag', '/publish#b']);
+  assert.equal((await hybrid.query('publish', 1))[0].id, '/publish#a');
+});
+
+test('a discovered descriptor cannot change the trusted result origin', async () => {
+  const reader = createReader({discover: 'https://docs.example/', fetch: () =>
+    Response.json({url: 'https://cdn.example/manifest', site_url: 'https://other.example/'})});
+  await assert.rejects(reader.loadManifest(), /origin/);
+});
