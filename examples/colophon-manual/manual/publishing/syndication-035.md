@@ -33,6 +33,7 @@ A target for `es` accepts a post tagged `es-MX`. The following function implemen
 
 ```coderef
 file: ./testdata/lang.go
+sha256: 46273593754a14b64a5b04720ec3dfa610e222376bf90c3f103f1a611f432a33
 symbol: LangMatches
 source: https://github.com/jmylchreest/colophon/blob/3bd18e869de21c70a2b1cc9aa30a27e8b89233ee/internal/core/lang.go
 ```

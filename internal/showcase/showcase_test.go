@@ -3,11 +3,12 @@ package showcase
 import (
 	"context"
 	"io"
+	"strings"
 	"testing"
 )
 
 func TestDocument(t *testing.T) {
-	c, src, err := Document()
+	c, src, err := Document("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,5 +43,20 @@ func TestDocument(t *testing.T) {
 	}
 	if _, ok := src.Resolve(context.Background(), "assets/does-not-exist"); ok {
 		t.Error("a missing asset must not resolve")
+	}
+}
+
+func TestShowcaseManualLink(t *testing.T) {
+	for _, manualPath := range []string{"", "/team preview/docs/"} {
+		c, _, err := Document(manualPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(c.Body, "<!-- installed-manual-link -->") {
+			t.Error("unexpected showcase placeholder")
+		}
+		if linked := strings.Contains(c.Body, "[Explore this site's documentation](</team%20preview/docs/>)"); linked != (manualPath != "") {
+			t.Errorf("manualPath %q produced link = %t", manualPath, linked)
+		}
 	}
 }

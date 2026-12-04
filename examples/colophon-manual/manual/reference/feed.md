@@ -19,6 +19,7 @@ federation:
 
 ```openapi
 spec: ./feed.yaml
+sha256: 4a3d4cd1011fa629fbfd6a76aad4e70b95071e8830e8e37d9121b8946d6ce96d
 operationId: getFeed
 ```
 

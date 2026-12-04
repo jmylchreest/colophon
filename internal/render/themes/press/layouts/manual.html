@@ -1,0 +1,4 @@
+{% extends "layouts/press.html" %}
+{% block extra_head %}<link rel="stylesheet" href="{{ base_path }}docs/manual.css">
+<script defer src="{{ base_path }}docs/client.js"></script>{% endblock %}
+{% block page_body %}{% include "manual-content.html" %}{% endblock %}

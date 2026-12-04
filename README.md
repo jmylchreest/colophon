@@ -8,6 +8,8 @@ of **freedom**: own your words, host them anywhere (Cloudflare Pages, an S3/R2 b
 branch, or any command), and federate them (RSS/Atom/JSON feeds, IndieWeb microformats) so your
 writing is never tied to a platform.
 
+Publish a versioned software manual alongside your blog using the [documentation authoring guide](docs/manual-authoring.md). The [runnable Colophon manual](examples/colophon-manual/) covers three tagged releases.
+
 ## Features
 
 - **Markdown in, static site out** — `md-dir` and Obsidian-vault sources; code highlighting,

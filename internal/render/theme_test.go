@@ -78,11 +78,15 @@ func TestBaseThemeInheritsAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Its own page template renders, not a fallback.
-	body, err := press.read("page.html")
+	eng, err := New("", "press")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := eng.Render("page.html", nil)
 	if err != nil {
 		t.Fatalf("press page.html: %v", err)
 	}
-	if !strings.Contains(string(body), "topbar") {
+	if !strings.Contains(body, "topbar") {
 		t.Error("press should serve its own page.html (expected its topbar markup)")
 	}
 	assets, err := press.staticAssets()

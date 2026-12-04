@@ -17,7 +17,7 @@ Open the preview index at `http://127.0.0.1:8080/` and select the `colophon / pr
 
 ## Add the manual to colophon.blog
 
-Copy `manual/` beside the website's `colophon.yaml`. Add these fields to the existing site entry, preserving the site's title, URLs, theme, sources, and publishers.
+For the main site, copy `manual/` to `www/manual/` in the colophon.blog repository and edit `www/colophon.yaml`. For docs.colophon.blog use its sibling `docs/` project instead. If a custom header hardcodes its links, add a link to `{{ base_path }}docs/` there. Add these fields to the existing site entry, preserving the site's title, URLs, theme, sources, and publishers.
 
 ```yaml
 documentation:

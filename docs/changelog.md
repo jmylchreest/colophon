@@ -3,6 +3,10 @@
 User-facing changes by release. Each entry points at the guide where the feature is documented
 in full (or where it should be, when end-user docs catch up).
 
+## Unreleased
+
+- Sites can publish a [versioned software manual](manual-authoring.md) alongside their blog. Releases share Markdown revisions and searchable section text. [Reference fences](manual-references.md) render pinned source declarations and OpenAPI operations, with an anonymous same-origin tester for supported read operations.
+
 ## v0.0.36
 
 - **Diagrams follow theme changes.** Pages and slide decks re-render Mermaid diagrams from their

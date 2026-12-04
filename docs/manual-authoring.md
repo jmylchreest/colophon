@@ -2,6 +2,19 @@
 
 Keep the manual in its own source directory alongside the blog content. Each Markdown file in that directory defines one page, or one revision of a page. A site lists its supported documentation versions in release order, oldest first. Quote the identifiers in YAML so values such as `"1.10"` retain their spelling.
 
+Add the collection to a site in `colophon.yaml`. The source directory is relative to the project root.
+
+```yaml
+sites:
+  - id: main
+    title: My project
+    theme: press
+    search: lexical
+    documentation:
+      directory: manual
+      versions: ["1.0", "1.1", "2.0"]
+```
+
 ## Add a page
 
 For example, `guides/build.md` supplies the `guides/build` page. This version is available from the first configured release.
@@ -48,3 +61,25 @@ To retire a page, add a revision for its slug with `docs.since` and `docs.remove
 The body identifier is the lowercase hexadecimal SHA-256 of the exact input bytes following the closing frontmatter line. An extra blank line, a changed line ending or a trailing newline changes the digest. For a file without frontmatter, the digest covers the whole file. Two revisions with identical prose can share the body even when their titles, order or URLs differ. Derived references, search text and HTML can depend on additional inputs.
 
 Only regular Markdown files under the configured manual directory become pages. Hidden files and directories are skipped. A Markdown source symlink fails the build. Use `draft: true` or `publish: false` to withhold a revision. Earlier published revisions of the same page remain available until their replacement or removal. Use `docs.since` for release changes. Date-based embargoes and per-persona publications belong to the blog content pipeline.
+
+## Navigation and search
+
+Link to another source page with a relative Markdown link such as `[Build](guides/build.md#install)`. Colophon resolves the logical page for the selected release. Regular web links work as written. Relative PNG, JPEG, WebP, AVIF, GIF and PDF assets are copied under a content hash. The build reserves `/docs/` for the collection, and keeps the original blog indexes, feeds, author pages and syndication inputs. A documentation-only site opens the latest manual from its home page.
+
+Press and its variants use the active site's colours, typography, header and theme switch. The left navigation follows slash-separated page slugs. The right outline uses level-two and level-three headings. The version menu links to the same page when available and labels the overview when a page is absent in another release. Minimal serves the manual without client scripts. Override the theme's `layouts/manual.html` or the shared `manual-content.html` partial to customise the layout.
+
+With visitor search enabled, a manual page searches headings and content in its release. The site-wide index includes blog content and the latest manual. The CLI can query a historical release even when visitor search is disabled.
+
+```sh
+colophon search getFeed --docs-version 0.0.35 --json
+```
+
+The search reader uses Colophon's existing BM25 index and optional fuzzy matching. Each release has its own manifest in the same shard store. Unchanged postings share their content-addressed filenames. A heading result leads to the section in the selected release, including generated HTTP operations.
+
+## Published manifests and embedding inputs
+
+Applications can read `docs/manifest.json` to discover releases, or open `docs/v/<version>/` directly. Each release's `manifest.json` lists logical page slugs, titles, body hashes and section anchors. The exact public Markdown body is available at `docs/objects/<body_sha256>.md`. Treat everything in published bodies, including Markdown comments, as public.
+
+The release manifest also associates each section with a `text_sha256`. The corresponding `docs/objects/<text_sha256>.txt` holds the section title and its resolved searchable text, including expanded code or OpenAPI material. A vector indexer can cache each embedding by that digest plus its model, tokenizer and preprocessing versions. Select the release manifest before ranking and resolve the matching section's URL through that release. This branch publishes the inputs and implements lexical search. It does not run a model or send text to an embedding service.
+
+See the [reference fence guide](manual-references.md) for local code and OpenAPI blocks and the [runnable example](../examples/colophon-manual/) for regression data collected from three releases.
