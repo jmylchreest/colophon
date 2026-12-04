@@ -66,10 +66,10 @@ gh workflow run manual.yml --ref main
 
 In a clean-checkout test, the fixture had a tag `v0.9.0` before its first manual, a tag `v1.0.0` with a manual, and two branches with further edits. The workflow reported three editions and `default: 1.0.0`. The maintenance branch existed only as `refs/remotes/origin/maintenance/1.x` in the runner. The built maintenance URL still contained its own instructions.
 
-The concurrency group is shared across branches, tags and manual runs. Each job reads the latest available refs after acquiring that group. A delayed tag event therefore builds a complete current site. If your production job deploys this output, hold the same lock through deployment. Keep deployment credentials in the website's protected environment. In an approved production job with a configured publisher, use the existing publishing command.
+The concurrency group is shared across branches, tags and manual runs. Each job reads the latest available refs after acquiring that group. A delayed tag event therefore builds a complete current site. If your production job deploys this output, hold the same lock through deployment. Keep deployment credentials in the website's protected environment. In an approved production job with the same engine build step and a configured publisher, run the existing publishing command from the site directory.
 
 ```sh
-colophon publish --env production --allow-publish
+"$RUNNER_TEMP/colophon" publish --env production --allow-publish
 ```
 
 ## Host the website in a separate repository
