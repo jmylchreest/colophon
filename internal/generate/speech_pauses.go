@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// A neutral token keeps the content hash independent of the provider's markup.
+// PauseToken encodes a duration independently of provider markup for content hashing.
 func PauseToken(ms int) string { return fmt.Sprintf(" \x00%d\x00 ", ms) }
 
 var pausePattern = regexp.MustCompile("\x00([0-9]{1,4})\x00")
