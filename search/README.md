@@ -54,7 +54,10 @@ via `DecompressionStream`), scores BM25, and fetches only the fragments it shows
 ### Search multiple sites
 
 Import the reader module from the site hosting the search form. Each source supplies its own
-manifest, shards and fragments. The browser fetches JSON and gzip data from those locations.
+manifest, shards and fragments. For a published Colophon site, open `search-index.json` at
+the site root. Pass the descriptor’s `url` to `createReader` and its public `site_url` as
+`siteURL`. If the descriptor gives a relative manifest URL, resolve it against the site’s
+public URL first. To use the stock search box, see [Search across two Colophon sites](../docs/publishing.md#search-across-two-colophon-sites).
 
 ```js
 import { createReader, createMultiReader } from "/_search/search.js";
@@ -76,6 +79,18 @@ method the default limit is ten, and a nonpositive limit returns all matches. Si
 be unique. To combine corpora with different BM25 statistics, the reader interleaves their
 first-ranked hits in configuration order, followed by their second-ranked hits, and so on.
 A document ID belongs to its source, so different sites can both publish `/install/`.
+
+### Can a source use semantic search?
+
+Yes. The built-in `createReader` searches a static BM25 index. The browser’s
+`createMultiReader` accepts any reader with a `query(text, limit)` method that returns
+ranked results (or a promise for them). For example, you can supply your own semantic
+reader alongside the blog reader. Have it return hits with public page URLs and titles
+in display order. The merger adds the source name and interleaves by position, so BM25
+scores and vector similarities can stay on their own scales. Building or querying an
+embedding index requires your own reader today.
+
+### Remote index URLs
 
 In URL mode, `url` is the absolute manifest URL. Data files resolve within its directory.
 Relative result links resolve against `siteURL` as a directory, and root-relative result
