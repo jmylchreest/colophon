@@ -40,6 +40,7 @@ All fields are optional unless noted.
 | `group` | One named group to join, such as `building-the-blog`. Members share a page and feeds. |
 | `position` | Integer menu and group position. Lower numbers appear first. |
 | `static` | Set to `true` for standing-page placement with a custom type. An ordinary `type: page` already has this placement. |
+| `source_credit.label`, `source_credit.url` | Name the input used to generate the page and optionally link to it. See [Source credits](themes.md#source-credits). |
 | `theme.hints` | Optional mapping of presentation choices for the active theme. See [Theme hints in Markdown](#theme-hints-in-markdown). |
 | `nav_hidden` | Set to `true` to omit this entry from all navigation groups while keeping its own page published. |
 | `slug` | Overrides the final URL segment (otherwise derived from the file path). |

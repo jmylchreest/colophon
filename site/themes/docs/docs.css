@@ -284,3 +284,7 @@ body .post-wrap .rail { display: block; grid-column: 2; top: 2rem; max-height: c
   overflow-wrap: anywhere;
 }
 .prose td > img { display: block; margin: 0; }
+
+.doc-source { margin-block: 1.5rem; text-align: end; color: var(--text);
+  font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; scroll-margin: 6rem; }
+.doc-source a { color: inherit; text-decoration: underline; text-underline-offset: .15em; }

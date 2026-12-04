@@ -7,5 +7,6 @@
       {% if manual_version and description %}<p class="dek">{{ description }}</p>{% endif %}
     </header>
     <article class="prose e-content">{{ content|safe }}</article>
+    {% include "layouts/source-credit.html" %}
   </main>
 </div>

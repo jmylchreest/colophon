@@ -135,7 +135,8 @@ type page struct {
 	Slug         string    // resolved slug (URL without the trailing slash), the series/wikilink key
 	Aliases      []string  // extra URL paths (normalised, base_path-relative) that redirect here
 	Out          string    // path under public/, e.g. posts/hello/index.html
-	SourcePath   string    // origin file (for diagnostics, e.g. slug-collision warnings)
+	SourceCredit markdown.SourceCredit
+	SourcePath   string // origin file (for diagnostics, e.g. slug-collision warnings)
 	HTML         string
 	Draft        bool   // included only because this is a preview build
 	Embargoed    bool   // included only because this is a preview build
@@ -636,6 +637,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			"date":             p.Date,
 			"description":      p.Description,
 			"content":          p.HTML,
+			"source_credit":    map[string]string{"label": p.SourceCredit.Label, "url": webmention.SafeURL(p.SourceCredit.URL)},
 			"draft":            p.Draft,
 			"embargoed":        p.Embargoed,
 			"embargo_until":    p.EmbargoUntil,
@@ -1264,17 +1266,18 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 			Title:     title,
 			Date:      formatDate(fm.Date),
 			Published: fm.Date, Position: fm.Position, NavHidden: fm.NavHidden, ThemeHints: fm.Theme.Hints,
-			Group:       strings.ToLower(strings.TrimSpace(fm.Group)),
-			Description: desc,
-			URL:         it.slug + "/", // base_path-relative; templates prepend base_path
-			Slug:        it.slug,
-			Out:         filepath.Join(filepath.FromSlash(it.slug), "index.html"),
-			SourcePath:  it.c.SourcePath,
-			HTML:        html,
-			Draft:       fm.Draft,
-			Embargoed:   it.embargoed,
-			Type:        pageType,
-			Static:      static,
+			Group:        strings.ToLower(strings.TrimSpace(fm.Group)),
+			Description:  desc,
+			URL:          it.slug + "/", // base_path-relative; templates prepend base_path
+			Slug:         it.slug,
+			Out:          filepath.Join(filepath.FromSlash(it.slug), "index.html"),
+			SourcePath:   it.c.SourcePath,
+			SourceCredit: fm.SourceCredit,
+			HTML:         html,
+			Draft:        fm.Draft,
+			Embargoed:    it.embargoed,
+			Type:         pageType,
+			Static:       static,
 		}
 		if it.embargoed {
 			p.EmbargoUntil = fm.PublishAfter.Format("2006-01-02 15:04 MST")

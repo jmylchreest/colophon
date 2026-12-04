@@ -24,13 +24,20 @@ func (o *ThemeOptions) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(o))
 }
 
+// SourceCredit identifies the input used to generate a page. URL is optional.
+type SourceCredit struct {
+	Label string `yaml:"label"`
+	URL   string `yaml:"url,omitempty"`
+}
+
 // Frontmatter is the typed YAML block at the top of a content file. Unknown keys are
 // ignored so authors can carry source-specific metadata (e.g. Obsidian fields).
 type Frontmatter struct {
-	Theme ThemeOptions `yaml:"theme,omitempty"`
-	Title string       `yaml:"title"`
-	Date  time.Time    `yaml:"date,omitempty"`
-	Slug  string       `yaml:"slug,omitempty"`
+	SourceCredit SourceCredit `yaml:"source_credit,omitempty"`
+	Theme        ThemeOptions `yaml:"theme,omitempty"`
+	Title        string       `yaml:"title"`
+	Date         time.Time    `yaml:"date,omitempty"`
+	Slug         string       `yaml:"slug,omitempty"`
 	// Aliases are extra URL paths that redirect to this entry — old slugs after a rename, or
 	// short links. Each becomes a redirect stub (meta-refresh, works on any static host) plus a
 	// `_redirects` entry; hosts that read `_redirects` (Cloudflare Pages, Netlify, GitLab Pages)

@@ -130,6 +130,7 @@ type page struct {
 	title       string
 	desc        string
 	body        string
+	command     string // CLI help invocation for generated command pages
 	src         string // repo-relative source, for the header comment ("" = synthetic)
 	releaseDate string
 	position    int
@@ -343,6 +344,11 @@ func render(p page, date string) string {
 		fmt.Fprintf(&b, "tags: [%s]\n", yamlString(p.section))
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.
 		fmt.Fprintf(&b, "date: %s\n", date)
+	}
+	if p.src != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n  url: %s\n", yamlString(p.src), yamlString(repoURL+"/blob/main/"+p.src))
+	} else if p.command != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n", yamlString(p.command))
 	}
 	b.WriteString("---\n")
 	src := "the colophon CLI"
@@ -793,6 +799,7 @@ func cliCommandPage(bin, top string, cmds []cliCmd) (page, error) {
 
 	return page{
 		out: "cli/" + top + ".md", metadata: commandNav(top),
+		command: "colophon " + top + " --help",
 		section: secCLI,
 		title:   "colophon " + top,
 		desc:    desc,
