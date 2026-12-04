@@ -62,9 +62,9 @@ func digest(data []byte) string {
 
 func manualRoute(version, slug string) string { return path.Join("docs/v", version, slug) + "/" }
 
-// Resolve the existing prefix before checking ancestry. The output directory itself
+// Resolve the existing prefix before checking ancestry. A configured directory itself
 // might not have been created yet, while one of its parents is a symlink.
-func canonicalOutputPath(directory string) (string, error) {
+func canonicalDirectory(directory string) (string, error) {
 	dir, err := filepath.Abs(directory)
 	if err != nil {
 		return "", err
@@ -92,8 +92,27 @@ func loadManual(cfg *config.Config, site core.Site, base, outDir string) (*manua
 	if err != nil {
 		return nil, err
 	}
+	sources, err := resolveSources(cfg)
+	if err != nil {
+		return nil, err
+	}
+	for _, src := range sources {
+		local, ok := src.(interface{ ScanDirectories() []string })
+		if !ok {
+			continue
+		}
+		for _, dir := range local.ScanDirectories() {
+			real, err := canonicalDirectory(dir)
+			if err != nil {
+				return nil, err
+			}
+			if config.OverlappingDirectories(root, real) {
+				return nil, fmt.Errorf("documentation.directory overlaps blog source %q in %s", src.ID(), dir)
+			}
+		}
+	}
 	if outDir != "" {
-		dest, err := canonicalOutputPath(outDir)
+		dest, err := canonicalDirectory(outDir)
 		if err != nil {
 			return nil, err
 		}

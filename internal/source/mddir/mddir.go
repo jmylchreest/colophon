@@ -40,6 +40,9 @@ type Source struct {
 func (s *Source) ID() string     { return s.id }
 func (s *Source) Driver() string { return "md-dir" }
 
+// ScanDirectories returns the Markdown collection roots used by Documents.
+func (s *Source) ScanDirectories() []string { return []string{s.dir} }
+
 // Resolve finds a source-relative ref under the source dir (plain dir-relative), returning its
 // path if it stats as a file — without reading it.
 func (s *Source) Resolve(ctx context.Context, ref string) (string, bool) {

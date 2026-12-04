@@ -37,36 +37,6 @@ func (c *Config) DocumentationRoot(site core.Site) (string, error) {
 	if root != resolved {
 		return "", fmt.Errorf("documentation.directory must not cross a symbolic link")
 	}
-	sources := c.Sources
-	if len(sources) == 0 {
-		sources = []SourceConfig{{Driver: "md-dir"}}
-	}
-	for _, s := range sources {
-		var src string
-		switch s.Driver {
-		case "md-dir":
-			src, _ = s.Settings["path"].(string)
-			if src == "" {
-				src = "content"
-			}
-		case "obsidian":
-			src, _ = s.Settings["vault"].(string)
-			if src == "" {
-				continue
-			}
-		default:
-			continue
-		}
-		if !filepath.IsAbs(src) {
-			src = filepath.Join(base, src)
-		}
-		if real, err := filepath.EvalSymlinks(src); err == nil {
-			src = real
-		}
-		if OverlappingDirectories(root, src) {
-			return "", fmt.Errorf("documentation.directory %q overlaps blog source %q", dir, src)
-		}
-	}
 	return root, nil
 }
 

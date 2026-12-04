@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
+	_ "github.com/jmylchreest/colophon/internal/source/obsidian"
 )
 
 func manualFixture(t *testing.T, name, content string) {
@@ -232,5 +233,20 @@ func TestColophonManualExample(t *testing.T) {
 	toc := tableOfContents(`<h3 id="api">Routes &amp; responses</h3>`)
 	if len(toc) != 1 || toc[0]["text"] != "Routes & responses" {
 		t.Errorf("outline = %v", toc)
+	}
+}
+
+func TestManualAlongsideObsidianBlog(t *testing.T) {
+	root := t.TempDir()
+	manualFixture(t, filepath.Join(root, "manual/index.md"), "# Guide")
+	src := config.SourceConfig{ID: "blog", Driver: "obsidian", Settings: map[string]any{"vault": ".", "path": "Blog"}}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{src}, Sites: []core.Site{{Title: "Test", Documentation: &core.DocumentationConfig{Directory: "manual", Versions: []string{"1"}}}}}
+	opts := Options{OutDir: filepath.Join(root, "public")}
+	if _, err := Run(cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	src.Settings["path"] = []string{"Blog", "manual"}
+	if _, err := Run(cfg, opts); err == nil || !strings.Contains(err.Error(), "overlaps blog source") {
+		t.Fatalf("overlap in second folder: %v", err)
 	}
 }
