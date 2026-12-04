@@ -297,6 +297,23 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 		}
 		return string(data)
 	}
+	var discovery struct {
+		Editions []editionInfo `json:"editions"`
+	}
+	if err = json.Unmarshal([]byte(read("docs/manifest.json")), &discovery); err != nil {
+		t.Fatal(err)
+	}
+	if len(discovery.Editions) != len(plan.Editions) {
+		t.Fatalf("discovery editions = %+v", discovery.Editions)
+	}
+	for _, ed := range discovery.Editions {
+		if !strings.HasPrefix(ed.SearchManifest, "/prefix/_search/manual-"+ed.Version+"-") {
+			t.Fatalf("wrong document search URL: %+v", ed)
+		}
+		if len(read(strings.TrimPrefix(ed.SearchManifest, "/prefix/"))) == 0 {
+			t.Fatalf("empty search index for %s", ed.Version)
+		}
+	}
 	for _, ed := range plan.Editions {
 		if len(ed.Commit) != 40 || ed.Ref == "" {
 			t.Fatalf("missing Git provenance in %+v", ed)

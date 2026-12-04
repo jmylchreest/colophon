@@ -386,17 +386,21 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 	}
 	cssVersion := digest(manualCSS)[:16]
 	clientVersion := digest(docref.Script)[:16]
+	editions := make([]editionInfo, 0, len(m.releases))
 	versions := make([]string, 0, len(m.releases))
 	for _, r := range m.releases {
 		if r.branch == "" {
 			versions = append(versions, r.version)
 		}
 		searchName := "manual-" + r.version + "-" + searchManifestName(c.site.ID, env)
+		ed := r.info()
 		if c.search {
+			ed.SearchManifest = c.searchBase + searchName
 			if _, err := search.Build(r.searchDocs, searchWriter{write}, search.BuildOptions{ManifestName: searchName, Fuzzy: c.site.Search.FuzzyEnabled()}); err != nil {
 				return err
 			}
 		}
+		editions = append(editions, ed)
 		manifest := make([]manualManifestPage, 0, len(r.pages))
 		tree := manualTree(r.pages)
 		for _, p := range r.pages {
@@ -453,7 +457,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		Versions []string      `json:"versions"`
 		Latest   string        `json:"latest"`
 		Editions []editionInfo `json:"editions"`
-	}{versions, m.latest().version, m.editions()})
+	}{versions, m.latest().version, editions})
 	if err != nil {
 		return err
 	}

@@ -9,11 +9,12 @@ import (
 
 // The edition path is relative to the publication root, including for routed deployments.
 type editionInfo struct {
-	Version string `json:"version"`
-	Kind    string `json:"kind"`
-	Path    string `json:"path"`
-	Ref     string `json:"ref,omitempty"`
-	Commit  string `json:"commit,omitempty"`
+	Version        string `json:"version"`
+	Kind           string `json:"kind"`
+	Path           string `json:"path"`
+	Ref            string `json:"ref,omitempty"`
+	Commit         string `json:"commit,omitempty"`
+	SearchManifest string `json:"search_manifest,omitempty"`
 }
 
 func (r manualRelease) info() editionInfo {
@@ -22,14 +23,6 @@ func (r manualRelease) info() editionInfo {
 		kind = "branch"
 	}
 	return editionInfo{Version: r.version, Kind: kind, Path: r.route(""), Ref: r.ref, Commit: r.commit}
-}
-
-func (m *manualCollection) editions() []editionInfo {
-	out := make([]editionInfo, 0, len(m.releases))
-	for _, r := range m.releases {
-		out = append(out, r.info())
-	}
-	return out
 }
 
 type planPage struct {
