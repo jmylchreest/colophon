@@ -3,9 +3,14 @@
 // query, and supports keyboarding: "/" focuses search from anywhere, Up/Down move through results,
 // Enter opens the active (or first) hit, Escape closes. Progressive enhancement: it does nothing
 // without JS, and the toggle is .js-gated in CSS.
-const root = document.querySelector('[data-search]');
-if (root) {
+// The build appends attachSearch(null) or the site's public source configuration.
+function attachSearch(federation) {
+  const root = document.querySelector('[data-search]');
+  if (!root) return;
   const base = root.dataset.searchBase;
+  const manifest = root.dataset.searchManifest || 'manifest.json';
+  // A release or collection can select its own index without inheriting site-wide peers.
+  if (federation && federation.manifest !== manifest) federation = null;
   const toggle = root.querySelector('.search-toggle');
   const panel = root.querySelector('.search-panel');
   const input = root.querySelector('.search-input');
@@ -17,7 +22,10 @@ if (root) {
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-expanded', 'false');
   list.setAttribute('role', 'listbox');
+  if (!list.id) list.id = 'search-results';
+  input.setAttribute('aria-controls', list.id);
 
+  empty.setAttribute('role', 'status');
   let reader = null;
   let lib = null; // the reader module, also exposing highlight()/snippet()/countMatches()
   let hits = [];
@@ -25,8 +33,19 @@ if (root) {
 
   async function ensureReader() {
     if (!reader) {
-      lib = await import(base + 'search.js');
-      reader = lib.createReader({ base, manifest: root.dataset.searchManifest || undefined });
+      // Only the publisher's own code is executable. Remote source URLs are passed to its data reader.
+      lib = await import(federation ? new URL('search-reader.js', import.meta.url) : base + 'search.js');
+      if (federation) {
+        const local = {name: federation.name, reader: lib.createReader({
+          url: new URL(base + manifest, location.href).href, siteURL: location.origin,
+        })};
+        const peers = federation.sources.map(src => ({name: src.name, reader: lib.createReader({
+          url: src.url, siteURL: src.site_url || undefined,
+        })}));
+        reader = lib.createMultiReader([local, ...peers]);
+      } else {
+        reader = lib.createReader({base, manifest});
+      }
     }
     return reader;
   }
@@ -36,7 +55,6 @@ if (root) {
     toggle.setAttribute('aria-expanded', 'true');
     input.setAttribute('aria-expanded', 'true');
     input.focus();
-    ensureReader();
   }
   function close() {
     panel.hidden = true;
@@ -67,7 +85,10 @@ if (root) {
   function setActive(i) {
     if (!hits.length) { active = -1; return; }
     active = (i + hits.length) % hits.length; // wrap around
-    hits.forEach((a, n) => a.classList.toggle('is-active', n === active));
+    hits.forEach((a, n) => {
+      a.classList.toggle('is-active', n === active);
+      a.setAttribute('aria-selected', String(n === active));
+    });
     const el = hits[active];
     el.scrollIntoView({ block: 'nearest' });
     input.setAttribute('aria-activedescendant', el.id);
@@ -90,16 +111,28 @@ if (root) {
   let seq = 0;
   input.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(run, 120);
+    const mine = ++seq;
+    render([], '');
+    timer = setTimeout(() => run(mine), 120);
   });
 
-  async function run() {
+  async function run(mine) {
     const q = input.value.trim();
-    const mine = ++seq;
-    if (!q) { render([], ''); return; }
-    const r = await ensureReader();
-    const results = await r.query(q, 8);
-    if (mine === seq) render(results, q); // ignore a stale response that resolved out of order
+    if (!q) return;
+    if (federation) render([], q, 'Searching…');
+    try {
+      const r = await ensureReader();
+      const {results, unavailable} = federation ? await r.queryWithStatus(q, 8) : {results: await r.query(q, 8), unavailable: []};
+      if (mine !== seq) return;
+      let status = '';
+      if (unavailable.length) {
+        status = 'Search unavailable for ' + unavailable.join(', ') + '.';
+        if (!results.length && unavailable.length < 1 + federation.sources.length) status = 'No results in available sources. ' + status;
+      }
+      render(results, q, status);
+    } catch {
+      if (mine === seq) render([], q, 'Search is unavailable.');
+    }
   }
 
   // appendSegments renders { text, mark } segments from the reader as text + <mark>, building DOM
@@ -116,12 +149,14 @@ if (root) {
     }
   }
 
-  function render(results, q) {
+  function render(results, q, status = '') {
     list.textContent = '';
     hits = [];
     active = -1;
     input.removeAttribute('aria-activedescendant');
-    empty.hidden = !(q && results.length === 0);
+    const message = status || (q && results.length === 0 ? 'No results.' : '');
+    empty.hidden = !message;
+    empty.textContent = message;
     results.forEach((r, i) => {
       const a = document.createElement('a');
       a.href = r.url;
@@ -138,6 +173,12 @@ if (root) {
       appendSegments(ex, lib.snippet(r.text || r.excerpt || '', q));
 
       a.append(title, ex);
+      if (federation) {
+        const source = document.createElement('span');
+        source.className = 'search-hit-source';
+        source.textContent = r.source;
+        a.append(source);
+      }
 
       // Occurrence count, shown only when a result matches more than once.
       const n = r.text ? lib.countMatches(r.text, q) : 0;

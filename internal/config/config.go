@@ -347,6 +347,9 @@ func (c *Config) Validate() error {
 	}
 
 	for _, s := range c.Sites {
+		if err := ValidateSearchSources(s); err != nil {
+			return err
+		}
 		if s.ID == "" {
 			return &core.ValidationError{Field: "sites", Msg: "site missing id"}
 		}

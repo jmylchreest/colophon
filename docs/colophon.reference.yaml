@@ -36,6 +36,12 @@ sites:
     search:
       mode: lexical                            # [optional] lexical | semantic | off (default off)
       fuzzy: true                              # [optional] default false; trigram+Levenshtein typo tolerance
+      # Optional independent Colophon indexes to include in visitor search.
+      # Copy the url and site_url from the source site's search-index.json.
+      # sources:
+      #   - name: Handbook
+      #     url: https://docs.example.org/_search/manifest-01234567.json
+      #     site_url: https://docs.example.org/
     # Derived slide decks. Site defaults; a post overrides either key in its `slides:`
     # frontmatter (shallow/by-key — a key replaces this value, omitted keys inherit).
     slides:

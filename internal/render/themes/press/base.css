@@ -496,6 +496,7 @@ html.js .search-toggle:hover { color: var(--on-accent); background: var(--accent
   background: none; color: var(--accent); font-weight: 700;
   text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 2px;
 }
+.search-hit-source { display: block; font-weight: 600; font-size: .8rem; color: var(--text); }
 .search-hit-count { display: block; margin-top: 0.25rem; font-size: 0.7rem; color: var(--accent); opacity: 0.85; }
 .search-empty { margin: 0.4rem 0.2rem 0.2rem; color: var(--muted); font-size: 0.9em; }
 @media (max-width: 600px) {

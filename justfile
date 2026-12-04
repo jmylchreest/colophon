@@ -23,6 +23,7 @@ test:
 
 # run JavaScript search parity and browser rendering tests
 test-js:
+    node --test internal/build/assets/search-ui.test.mjs
     cd search && go test ./... >/dev/null && node --test search.test.mjs
     node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs
 

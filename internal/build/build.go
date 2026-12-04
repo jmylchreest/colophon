@@ -205,6 +205,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if opts.Theme != "" {
 		site.Theme = opts.Theme
 	}
+	if err := config.ValidateSearchSources(site); err != nil {
+		return Result{}, err
+	}
 	site.Slides = opts.Slides.Apply(site.Slides)
 	outDir := opts.OutDir
 	basePath := resolveBasePath(opts.BasePath, site.BaseURL)
@@ -717,6 +720,10 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 
 	if err := writeSearchIndex(write, pages, site, basePath, opts.Env, opts.Log); err != nil {
+		return Result{}, err
+	}
+
+	if err := writeSearchUI(write, site, searchURL, searchManifest); err != nil {
 		return Result{}, err
 	}
 

@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -55,12 +57,52 @@ func writeSearchIndex(write func(string, []byte) error, pages []page, site core.
 	if err := write(searchBase+"/search.js", readerJS); err != nil {
 		return err
 	}
-	// The UI glue ships at the site root (same-origin, not routed), so a theme references it as
-	// {base_path}search-ui.js regardless of where the routed index lives.
-	if err := write("search-ui.js", searchUIJS); err != nil {
+	log.Step("BUILD", "", "search", len(docs), "shards", len(man.Shards))
+	return nil
+}
+
+// writeSearchUI publishes the discoverable descriptor and configures the visitor UI. The
+// manifest name also identifies the unscoped index on pages that share the same UI module.
+func writeSearchUI(write func(string, []byte) error, site core.Site, indexBase, manifestName string) error {
+	if !searchEnabled(site) {
+		return nil
+	}
+	// An explicit hosting prefix can differ from the canonical site's path. Resolve
+	// the descriptor exactly as a visitor resolves the search box's manifest.
+	siteURL, err := url.Parse(site.BaseURL)
+	if err != nil {
+		return fmt.Errorf("invalid base_url for search descriptor: %w", err)
+	}
+	manifest, err := siteURL.Parse(indexBase + manifestName)
+	if err != nil {
+		return fmt.Errorf("invalid index URL for search descriptor: %w", err)
+	}
+	discovery, err := json.Marshal(core.SearchSource{Name: site.SearchLabel(), URL: manifest.String(), SiteURL: site.BaseURL})
+	if err != nil {
 		return err
 	}
-	log.Step("BUILD", "", "search", len(docs), "shards", len(man.Shards))
+	if err := write("search-index.json", discovery); err != nil {
+		return err
+	}
+	configJSON := []byte("null")
+	if len(site.Search.Sources) > 0 {
+		// The reader belongs to this application. Federation never imports a script from a source's index host.
+		if err := write("search-reader.js", readerJS); err != nil {
+			return err
+		}
+		configJSON, err = json.Marshal(struct {
+			Name     string              `json:"name"`
+			Manifest string              `json:"manifest"`
+			Sources  []core.SearchSource `json:"sources"`
+		}{site.SearchLabel(), manifestName, site.Search.Sources})
+		if err != nil {
+			return err
+		}
+	}
+	ui := fmt.Appendf(nil, "%s\nattachSearch(%s);\n", searchUIJS, configJSON)
+	if err := write("search-ui.js", ui); err != nil {
+		return err
+	}
 	return nil
 }
 
