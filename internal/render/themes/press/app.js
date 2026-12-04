@@ -9,6 +9,8 @@
   // avoid a flash; this wires the switch and persists the choice.
   function initTheme() {
     var tt = document.getElementById('themeToggle'), root = document.documentElement;
+    // Older project-local templates still ship the two-state button.
+    if (document.querySelector('.appearance')) return;
     var sys = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
     function saved() { try { return localStorage.getItem('press-theme'); } catch (e) { return null; } }
     function apply(t) { root.dataset.theme = t; if (tt) tt.setAttribute('aria-checked', t === 'dark'); }

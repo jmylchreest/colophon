@@ -143,3 +143,28 @@ func TestStockThemesLoadRequestClientOnInteractiveManualPages(t *testing.T) {
 		})
 	}
 }
+
+func TestThemeSelectorInRenderedLayouts(t *testing.T) {
+	for _, tc := range []struct{ root, theme string }{
+		{"", "default"}, {"", "press-broadsheet"}, {"", "press-gazette"},
+		{"../../site", "docs"}, {"../../contrib", "signal"}, {"../../contrib", "obsidian"},
+	} {
+		t.Run(tc.theme, func(t *testing.T) {
+			engine, err := New(tc.root, tc.theme)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, layout := range []string{"index.html", "page.html", "layouts/manual.html"} {
+				page, err := engine.Render(layout, map[string]any{"base_path": "/project/"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, want := range []string{`role="radiogroup"`, `value="light"`, `value="dark"`, `value="system"`, `/project/appearance.js`, `/project/appearance.css`} {
+					if strings.Count(page, want) != 1 {
+						t.Errorf("%s should include %s once", layout, want)
+					}
+				}
+			}
+		})
+	}
+}
