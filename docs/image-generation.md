@@ -217,10 +217,27 @@ entries that *look* like acronym expansions qualify (an all-caps term with a sho
 definition whose letters spell the acronym), so an ordinary term like `Rust` is left alone.
 Turn it off with `generation.speech.transcript.expand_acronyms: false`.
 
-Supported speech models automatically pause for 700 ms before a heading, 500 ms after it
-and 350 ms between sibling list items. Set `generation.speech.transcript.structural_pauses: false`
-to use only author-specified pauses. On upgrade, a build that generates audio can regenerate
-recordings whose timing changes.
+### Narration pauses
+
+Supported models use these defaults. Set just the timings you want to change in `colophon.yaml`.
+
+```yaml
+generation:
+  speech:
+    transcript:
+      pauses:
+        before_title: 850ms   # before a Markdown heading
+        title: 650ms          # after a Markdown heading
+        paragraph_end: 450ms  # between consecutive prose paragraphs
+        list_item: 350ms      # between sibling list items
+```
+
+For example, set `paragraph_end: 600ms` for a longer breath between paragraphs, or
+`list_item: 0ms` to leave list pacing to the voice. A single line break within a Markdown
+paragraph uses the voice's normal pacing. Durations accept zero or 10 ms to 3 s in 10 ms
+steps. Named speech profiles inherit each omitted timing from the site's speech settings.
+Set `structural_pauses: false` alongside `pauses` to keep only author-specified cues.
+Changing a timing can regenerate readings that use it on the next audio generation build.
 
 To request a pause anywhere between spoken words, write a hidden Markdown comment,
 for example `Unlock the vault. <!-- tts:pause 750ms --> Then sign in.`
@@ -234,7 +251,7 @@ the structural setting.
 If the provider throttles a long reading, Colophon retries the affected chunk. If those
 retries run out or the provider refuses generation because the account has reached its
 quota, the site can still publish. When the cache contains the same words and
-pronunciations without timed pauses, the player and feed can use that recording at its
+pronunciations with the previous default timing or without timed pauses, the player and feed can use that recording at its
 original URL, subject to the configured reuse policy. A later build with `--generate-ai`
 retries the new recording. A post with no matching recording publishes without audio.
 

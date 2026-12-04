@@ -201,7 +201,12 @@ generation:
                                                #   A language with no entry gets no dictionary.
     transcript:                                # [optional] how post content becomes spoken text
       wrap_up: true                            # [optional] default true; append a closing "visit the post" note
-      structural_pauses: true                  # [optional] default true; add timed pauses around headings and between list items
+      structural_pauses: true                  # [optional] default true; add timed pauses between paragraphs, around headings and between list items
+      pauses:
+        before_title: 850ms   # before a Markdown heading
+        title: 650ms          # after a Markdown heading
+        paragraph_end: 450ms  # between consecutive prose paragraphs
+        list_item: 350ms      # between sibling list items
       expand_acronyms: true                    # [optional] default true; read SSH as "Secure Shell"
       blocks:                                  # [optional] per block-type handling: cue|drop|keep|spell
         code: cue                              #   (defaults: code/table/diagram/math_display→cue,

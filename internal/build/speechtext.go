@@ -17,6 +17,7 @@ import (
 var reSpeechBlocks = regexp.MustCompile(`(?is)(<pre[^>]*class="[^"]*mermaid[^"]*"[^>]*>.*?</pre>)|(<pre[^>]*>.*?</pre>)|(<table[^>]*>.*?</table>)|(<div[^>]*class="[^"]*math[^"]*"[^>]*>.*?</div>)|(<span[^>]*class="[^"]*math[^"]*"[^>]*>.*?</span>)`)
 
 var rePauseComment = regexp.MustCompile(`<!--\s*tts:pause\s+([^\s<>]+)\s*-->`)
+var reParagraphBoundary = regexp.MustCompile(`(?i)</p>((?:\s|\x00[0-9]+\x00)*)<p(?:\s[^>]*)?>`)
 var reListBoundary = regexp.MustCompile(`(?i)</li>\s*<li(?:\s[^>]*)?>`)
 
 var reLangClass = regexp.MustCompile(`(?i)class="language-([a-z0-9+#.-]+)"`)
@@ -37,6 +38,12 @@ var (
 	reTTS   = regexp.MustCompile(`(?is)<tts\b[^>]*>(.*?)</tts>`)
 )
 
+type speechTiming struct {
+	beforeHeading, afterHeading, paragraph, listItem int
+}
+
+var previousNarrationTiming = speechTiming{beforeHeading: 700, afterHeading: 500, listItem: 350}
+
 // speechText reduces rendered post HTML to spoken-friendly text. Prose (paragraphs, headings,
 // lists, blockquotes, callouts) is read as-is; the visual blocks are handled per the transcript
 // config: "cue" replaces them with a short spoken sentence, "drop" removes them silently,
@@ -44,6 +51,14 @@ var (
 // appended when anything was cued and wrap-up is on. Cue text is part of the audio cache key,
 // so editing a cued block (e.g. code) no longer regenerates the audio — only prose changes do.
 func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *acronymReplacer) string {
+	p := t.Pauses
+	return timedSpeechText(htmlStr, t, str, acr, speechTiming{
+		beforeHeading: p.BeforeTitle.Milliseconds(850), afterHeading: p.Title.Milliseconds(650),
+		paragraph: p.ParagraphEnd.Milliseconds(450), listItem: p.ListItem.Milliseconds(350),
+	})
+}
+
+func timedSpeechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *acronymReplacer, timing speechTiming) string {
 	s := reScriptStyle.ReplaceAllString(strings.ReplaceAll(htmlStr, "\x00", ""), " ")
 
 	// Author overrides first: drop <notts> regions entirely; reduce <tts> regions to their
@@ -112,7 +127,10 @@ func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *ac
 
 	structural := t.StructuralPauses == nil || *t.StructuralPauses
 	if structural {
-		s = reListBoundary.ReplaceAllString(s, generate.PauseToken(350))
+		if timing.paragraph > 0 {
+			s = reParagraphBoundary.ReplaceAllString(s, "${1}"+generate.PauseToken(timing.paragraph))
+		}
+		s = reListBoundary.ReplaceAllString(s, generate.PauseToken(timing.listItem))
 	}
 	// End every heading on a sentence boundary so the reading pauses between a heading and the
 	// text that follows (otherwise the flattened tags leave them touching). Runs after the inline
@@ -133,7 +151,7 @@ func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *ac
 			return " "
 		}
 		if structural {
-			return generate.PauseToken(700) + text + generate.PauseToken(500)
+			return generate.PauseToken(timing.beforeHeading) + text + generate.PauseToken(timing.afterHeading)
 		}
 		return " " + text + " "
 	})

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // defaultProfile is the implicit name of the unnamed (default) generation block, so
@@ -84,6 +85,7 @@ func (g SpeechGen) ResolveProfile(name string) (SpeechGen, error) {
 // appends a closing note when any block was cued. Recognised types: code, math_display,
 // math_inline, table, diagram, inline_code. Callouts and blockquotes are always read.
 type SpeechTranscript struct {
+	Pauses           SpeechPauses      `yaml:"pauses,omitempty"`
 	StructuralPauses *bool             `yaml:"structural_pauses,omitempty"`
 	Blocks           map[string]string `yaml:"blocks,omitempty"`
 	WrapUp           *bool             `yaml:"wrap_up,omitempty"`
@@ -92,6 +94,36 @@ type SpeechTranscript struct {
 	// look like acronym expansions are affected (an all-caps term with a short Title-Case
 	// definition whose letters spell the acronym); ordinary terms like "Rust" are left alone.
 	ExpandAcronyms *bool `yaml:"expand_acronyms,omitempty"`
+}
+
+// SpeechPauses holds optional overrides so profiles can inherit individual timings.
+type SpeechPauses struct {
+	BeforeTitle  *PauseDuration `yaml:"before_title,omitempty"`
+	Title        *PauseDuration `yaml:"title,omitempty"`
+	ParagraphEnd *PauseDuration `yaml:"paragraph_end,omitempty"`
+	ListItem     *PauseDuration `yaml:"list_item,omitempty"`
+}
+
+// PauseDuration stores milliseconds at the precision supported by speech providers.
+type PauseDuration int
+
+func (d *PauseDuration) UnmarshalText(text []byte) error {
+	v, err := time.ParseDuration(string(text))
+	if err != nil || v < 0 || v > 3*time.Second || v%(10*time.Millisecond) != 0 {
+		return fmt.Errorf("invalid narration pause %q: use 0 or a duration up to 3s in 10ms steps", text)
+	}
+	*d = PauseDuration(v.Milliseconds())
+	return nil
+}
+
+func (d PauseDuration) MarshalText() ([]byte, error) { return []byte(fmt.Sprintf("%dms", d)), nil }
+
+// Milliseconds returns the override or the caller's default.
+func (d *PauseDuration) Milliseconds(fallback int) int {
+	if d == nil {
+		return fallback
+	}
+	return int(*d)
 }
 
 // defaultSpeechBlocks: the visual blocks default to a spoken cue; inline math is dropped
@@ -260,6 +292,19 @@ func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 		out.StructuralPauses = ov.StructuralPauses
 	}
 	out.Blocks = mergeStrMap(base.Blocks, ov.Blocks)
+	if ov.Pauses.BeforeTitle != nil {
+		out.Pauses.BeforeTitle = ov.Pauses.BeforeTitle
+	}
+	if ov.Pauses.Title != nil {
+		out.Pauses.Title = ov.Pauses.Title
+	}
+	if ov.Pauses.ParagraphEnd != nil {
+		out.Pauses.ParagraphEnd = ov.Pauses.ParagraphEnd
+	}
+	if ov.Pauses.ListItem != nil {
+		out.Pauses.ListItem = ov.Pauses.ListItem
+	}
+
 	if ov.WrapUp != nil {
 		out.WrapUp = ov.WrapUp
 	}

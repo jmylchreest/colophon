@@ -216,10 +216,10 @@ Unlock the vault. <!-- tts:pause 750ms --> Then sign in.
 ```
 
 This requests three quarters of a second of silence. Use durations from 10 ms to 3 s in
-10 ms steps. Colophon also adds pauses around headings and between list items by default.
+10 ms steps. Colophon also adds pauses between paragraphs, around headings and between list items by default.
 Set `generation.speech.transcript.structural_pauses: false` to keep only the pauses you
 write yourself. Readers see ordinary prose, and speech models without timed-pause support
-receive ordinary prose too. See [Audio readings](image-generation.md#audio-readings-podcasts)
+receive ordinary prose too. Set individual defaults under `generation.speech.transcript.pauses`. See [Narration pauses](image-generation.md#narration-pauses)
 for timings, supported models and recording reuse.
 
 ### Attachments (downloads)

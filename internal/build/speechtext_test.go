@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
 )
@@ -162,22 +164,55 @@ func TestTTSTableFallback(t *testing.T) {
 }
 
 func TestMarkdownSpeechPauses(t *testing.T) {
-	const md = "Intro.\n\n## Setup <!-- tts:pause 750ms -->\n\n- First\n- Second <!-- tts:pause 10s --> step\n\n<notts>ignored <!-- tts:pause 2s --></notts>"
+	const md = "Opening line\ncontinues here.\n\nIntro.\n\n## Setup <!-- tts:pause 750ms -->\n\n- First\n- Second <!-- tts:pause 10s --> step\n\n<notts>ignored <!-- tts:pause 2s --></notts>"
 	var html bytes.Buffer
 	if err := sharedMarkdown.Convert([]byte(md), &html); err != nil {
 		t.Fatal(err)
 	}
 	off := false
 	manual := speechText(html.String(), core.SpeechTranscript{StructuralPauses: &off}, enTTS, nil)
-	if want := "Intro. Setup." + generate.PauseToken(750) + "First Second step"; manual != want {
+	if want := "Opening line continues here. Intro. Setup." + generate.PauseToken(750) + "First Second step"; manual != want {
 		t.Fatalf("manual-only transcript = %q, want %q", manual, want)
 	}
 	got := speechText(html.String(), core.SpeechTranscript{}, enTTS, nil)
-	want := "Intro." + generate.PauseToken(700) + "Setup." + generate.PauseToken(750) + "First" + generate.PauseToken(350) + "Second step"
+	want := "Opening line continues here." + generate.PauseToken(450) + "Intro." + generate.PauseToken(850) + "Setup." + generate.PauseToken(750) + "First" + generate.PauseToken(350) + "Second step"
 	if normalized := generate.NormalizeSpeechPauses(got, "minimax", "speech-2.8-hd"); normalized != want {
 		t.Errorf("%q != %q", normalized, want)
 	}
-	if normalized := generate.NormalizeSpeechPauses(got, "unknown", "unknown"); normalized != "Intro. Setup. First Second step" {
+	title := speechText("<p>Before.</p><h2>Title</h2><p>After.</p>", core.SpeechTranscript{}, enTTS, nil)
+	if want := "Before." + generate.PauseToken(850) + "Title." + generate.PauseToken(650) + "After."; generate.NormalizeSpeechPauses(title, "minimax", "speech-2.8-hd") != want {
+		t.Fatalf("heading timing: %q", title)
+	}
+	if normalized := generate.NormalizeSpeechPauses(got, "unknown", "unknown"); normalized != "Opening line continues here. Intro. Setup. First Second step" {
 		t.Fatal(normalized)
+	}
+}
+
+func TestSpeechTimingProfile(t *testing.T) {
+	var cfg core.SpeechGen
+	err := yaml.Unmarshal([]byte(`transcript:
+  pauses: {before_title: 900ms, title: 1s, paragraph_end: 600ms}
+profiles:
+  short:
+    transcript:
+      pauses: {title: 0ms}
+`), &cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := cfg.ResolveProfile("short")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := "<p>One.</p><p>Two.</p><h2>Three</h2><ul><li>Four</li><li>Five</li></ul>"
+	got := generate.NormalizeSpeechPauses(speechText(html, profile.Transcript, enTTS, nil), "minimax", "speech-2.8-hd")
+	want := "One." + generate.PauseToken(600) + "Two." + generate.PauseToken(900) + "Three. Four" + generate.PauseToken(350) + "Five"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for _, invalid := range []string{"-1s", "1ms", "4s", "slow"} {
+		if err := yaml.Unmarshal([]byte("transcript: {pauses: {title: "+invalid+"}}"), &cfg); err == nil {
+			t.Errorf("accepted invalid duration %s", invalid)
+		}
 	}
 }

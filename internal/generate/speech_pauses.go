@@ -8,7 +8,12 @@ import (
 )
 
 // PauseToken encodes a duration independently of provider markup for content hashing.
-func PauseToken(ms int) string { return fmt.Sprintf(" \x00%d\x00 ", ms) }
+func PauseToken(ms int) string {
+	if ms == 0 {
+		return " "
+	}
+	return fmt.Sprintf(" \x00%d\x00 ", ms)
+}
 
 var pausePattern = regexp.MustCompile("\x00([0-9]{1,4})\x00")
 
