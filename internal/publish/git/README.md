@@ -54,6 +54,8 @@ Authentication follows the remote scheme — secrets never live in config:
 | `git@…` / `ssh://…` | Your SSH agent. |
 | local path | None. |
 
+GitHub excludes pushes made with the default workflow token from triggering branch-based Pages builds. To publish on GitHub Pages from Actions, select the GitHub Actions source and deploy the rendered artifact. [Pages workflow example](../../../examples/colophon-manual/manual/hosting/ci/manual.yml)
+
 ## Config
 
 ```yaml

@@ -31,7 +31,7 @@ The sample posts, authors, targets and publishers serve the walkthrough locally.
 
 ## Publish docs from application tags and branches
 
-This example curates three historical editions from source files. For an application that keeps its manual alongside its code, use the hosting engine's Git mode. Read [Publish a manual from Git](manual/hosting/git-releases.md) for a complete configuration and [copy the GitHub Actions workflow](manual/hosting/ci/manual.yml) into your site's workflow directory. The [manual authoring guide](../../docs/manual-authoring.md) describes both source layouts.
+This example curates three historical editions from source files. For an application that keeps its manual alongside its code, use the hosting engine's Git mode. Read [Publish a manual from Git](manual/hosting/git-releases.md) for a complete configuration and [copy the GitHub Actions workflow](manual/hosting/ci/manual.yml) into your site's workflow directory. The [deployment guide](manual/hosting/deployment.md) covers GitHub Pages, native publishers and a split Pages/R2 deployment. The [manual authoring guide](../../docs/manual-authoring.md) describes both source layouts.
 
 ## Reproduce the historical builds
 

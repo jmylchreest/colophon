@@ -1,4 +1,4 @@
-name: Build the application manual
+name: Publish the application manual to GitHub Pages
 
 on:
   push:
@@ -6,8 +6,7 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 # Each run resolves the complete ref set after taking this site's lock.
 concurrency:
@@ -20,6 +19,9 @@ defaults:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Check the pinned publishing engine
@@ -52,10 +54,36 @@ jobs:
         working-directory: engine
         run: go build -trimpath -o "$RUNNER_TEMP/colophon" ./cmd/colophon
 
+      - name: Read the Pages URL
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+
       - name: Inspect editions and render the site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
         working-directory: site
         run: |
           "$RUNNER_TEMP/colophon" docs plan > "$RUNNER_TEMP/manual-plan.json"
           jq -e '{default, editions: [.editions[] | {version, kind, ref, commit}]}' "$RUNNER_TEMP/manual-plan.json"
           "$RUNNER_TEMP/colophon" build
           test -s public/docs/manifest.json
+
+      - name: Upload the rendered site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: site/public
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the site built by this run
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

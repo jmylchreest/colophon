@@ -16,6 +16,7 @@ In the site's `colophon.yaml`, configure the directory containing your applicati
 sites:
   - id: application
     title: Application guide
+    base_url: "{env:SITE_URL:-http://localhost:8080}"
     theme: press
     search: lexical
     documentation:
@@ -51,11 +52,11 @@ A build discovers existing release tags in one pass. Tags from before the config
 
 ## Run on release and branch pushes
 
-Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. Set the repository Actions variable `COLOPHON_ENGINE_COMMIT` to the reviewed, full 40-character Colophon commit implementing this feature. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
+Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. Set the repository Actions variable `COLOPHON_ENGINE_COMMIT` to the reviewed, full 40-character Colophon commit implementing this feature. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
 
 ```coderef
 file: ./ci/manual.yml
-sha256: 86216cf74651cd8b93c38666862d37a4713102230e88df5a487922d46d87f73f
+sha256: 0029e4a7b26bf0472cbd986209eeb85e7e5b36986a6e1b6768491b90e7e0396d
 ```
 
 For example, pushing a maintenance fix refreshes its development edition. When your release process creates a stable tag on the approved commit, pushing that tag adds the release edition. To rebuild all historical editions after changing the site theme, run the workflow manually on the trusted branch.
@@ -68,11 +69,7 @@ gh workflow run manual.yml --ref main
 
 In a clean-checkout test, the fixture had a tag `v0.9.0` before its first manual, a tag `v1.0.0` with a manual, and two branches with further edits. The workflow reported three editions and `default: 1.0.0`. The maintenance branch existed only as `refs/remotes/origin/maintenance/1.x` in the runner. The built maintenance URL still contained its own instructions.
 
-The concurrency group is shared across branches, tags and manual runs. Each job reads the latest available refs after acquiring that group. A delayed tag event therefore builds a complete current site. If your production job deploys this output, hold the same lock through deployment. Keep deployment credentials in the website's protected environment. In an approved production job with the same engine build step and a configured publisher, run the existing publishing command from the site directory.
-
-```sh
-"$RUNNER_TEMP/colophon" publish --env production --allow-publish
-```
+The site-wide concurrency group covers checkout through deployment. Each run resolves the available refs after acquiring the group, including when a delayed event triggers the build. The build job uses GitHub's Pages URL and uploads the rendered tree. Only the deploy job gets Pages write access. For Cloudflare or an existing publishing environment, see [Deploy the rendered site](deployment.md).
 
 ## Replace Docusaurus inside the application repository
 

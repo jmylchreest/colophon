@@ -214,7 +214,14 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		now = time.Now()
 	}
 
-	manuals, err := loadManual(cfg, site, basePath, outDir)
+	// Routes: publish supplies fully-resolved rules via opts.Routes; a plain build resolves
+	// an empty route base_url from the target publisher's configured public_url (no network).
+	routes := opts.Routes
+	if routes == nil {
+		routes = resolveRoutesFromConfig(site.Routing, cfg)
+	}
+	router := core.NewRouter(routes, opts.Publishers)
+	manuals, err := loadManual(cfg, site, basePath, outDir, router)
 	if err != nil {
 		return Result{}, err
 	}
@@ -233,13 +240,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			docs = append(docs, sourceDoc{doc: c, src: s})
 		}
 	}
-	// Routes: publish supplies fully-resolved rules via opts.Routes; a plain build resolves
-	// an empty route base_url from the target publisher's configured public_url (no network).
-	routes := opts.Routes
-	if routes == nil {
-		routes = resolveRoutesFromConfig(site.Routing, cfg)
-	}
-	router := core.NewRouter(routes, opts.Publishers)
 	// Where the browser reader loads the search index from: the routed object-store URL when
 	// _search/ is routed, else the local base_path. The manifest name is environment-specific so
 	// several environments can share one bucket without their roots colliding. Both are

@@ -135,7 +135,8 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	}
 	site := cfg.Sites[0]
 	basePath := resolveBasePath(opts.BasePath, site.BaseURL)
-	manuals, err := loadManual(cfg, site, basePath, "")
+	router := core.NewRouter(resolveRoutesFromConfig(site.Routing, cfg), opts.Publishers)
+	manuals, err := loadManual(cfg, site, basePath, "", router)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +160,6 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if err != nil {
 		return nil, err
 	}
-	router := core.NewRouter(resolveRoutesFromConfig(site.Routing, cfg), opts.Publishers)
 	pages, _, _, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, nil, nil, false, nil)
 	if err != nil {
 		return nil, err

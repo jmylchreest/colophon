@@ -31,6 +31,7 @@ import (
 var manualCSS []byte
 
 type manualCollection struct {
+	router   *core.Router
 	releases []manualRelease
 	objects  map[string][]byte
 }
@@ -45,8 +46,8 @@ type manualRelease struct {
 
 type manualPage struct {
 	manual.Page
-	route, content string
-	sections       []manualSection
+	route, content, bodyURL string
+	sections                []manualSection
 }
 
 // The hash identifies the exact UTF-8 input for a section embedding. URLs, release labels,
@@ -54,6 +55,7 @@ type manualPage struct {
 type manualSection struct {
 	Anchor   string `json:"anchor,omitempty"`
 	TextHash string `json:"text_sha256"`
+	TextURL  string `json:"text_url"`
 }
 
 func digest(data []byte) string {
@@ -92,7 +94,7 @@ func canonicalDirectory(directory string) (string, error) {
 	}
 }
 
-func loadManual(cfg *config.Config, site core.Site, base, outDir string) (*manualCollection, error) {
+func loadManual(cfg *config.Config, site core.Site, base, outDir string, router *core.Router) (*manualCollection, error) {
 	if site.Documentation == nil {
 		return nil, nil
 	}
@@ -101,7 +103,7 @@ func loadManual(cfg *config.Config, site core.Site, base, outDir string) (*manua
 		return nil, err
 	}
 	defer cleanup()
-	m := &manualCollection{objects: make(map[string][]byte)}
+	m := &manualCollection{router: router, objects: make(map[string][]byte)}
 	// Sparse editions share a directory and may link to an earlier revision's filename.
 	// A Git edition can only resolve files from its own committed tree.
 	slugs := make(map[string]map[string]string)
@@ -232,11 +234,22 @@ func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlu
 		}
 		page := manualPage{Page: p, route: v.route(p.Slug), content: buf.String()}
 		m.indexPage(&v, &page, base)
-		m.objects["docs/objects/"+p.Hash+".md"] = []byte(p.Body)
+		page.bodyURL = m.putObject(base, p.Hash+".md", []byte(p.Body))
 		v.pages = append(v.pages, page)
 	}
 	m.releases = append(m.releases, v)
 	return nil
+}
+
+// putObject records the deploy key once across editions and advertises the URL
+// on the publisher that will actually receive it.
+func (m *manualCollection) putObject(base, name string, data []byte) string {
+	key := "docs/objects/" + name
+	m.objects[key] = data
+	if routed := m.router.AssetURL(key); routed != "" {
+		return routed
+	}
+	return base + key
 }
 
 func (m *manualCollection) resolveLink(root *os.Root, base string, r manualRelease, slugs map[string]string, file, raw string) (string, error) {
@@ -292,9 +305,9 @@ func (m *manualCollection) resolveLink(root *os.Root, base string, r manualRelea
 		if len(data) > 32<<20 {
 			return "", fmt.Errorf("asset %q exceeds 32 MiB", raw)
 		}
-		key := "docs/objects/" + digest(data) + ext
-		m.objects[key] = data
-		u.Path = base + key
+		target := m.putObject(base, digest(data)+ext, data)
+		u.Path, u.RawPath = "", ""
+		return target + u.String(), nil
 	} else {
 		return raw, nil
 	}
@@ -321,8 +334,8 @@ func (m *manualCollection) indexPage(r *manualRelease, p *manualPage, base strin
 		}
 		input := []byte(title + "\n" + body)
 		hash := digest(input)
-		m.objects["docs/objects/"+hash+".txt"] = input
-		p.sections = append(p.sections, manualSection{Anchor: anchor, TextHash: hash})
+		textURL := m.putObject(base, hash+".txt", input)
+		p.sections = append(p.sections, manualSection{Anchor: anchor, TextHash: hash, TextURL: textURL})
 		r.searchDocs = append(r.searchDocs, search.Doc{ID: id, URL: link, Title: title, Body: body, Meta: map[string]string{"type": "documentation", "version": r.version}})
 	}
 	matches := hHeadingRE.FindAllStringSubmatchIndex(p.content, -1)
@@ -363,6 +376,7 @@ type manualManifestPage struct {
 	Slug     string          `json:"slug"`
 	Title    string          `json:"title"`
 	BodyHash string          `json:"body_sha256"`
+	BodyURL  string          `json:"body_url"`
 	Since    string          `json:"since,omitempty"`
 	Sections []manualSection `json:"sections"`
 }
@@ -440,7 +454,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 			if err = write(p.route+"index.html", []byte(out)); err != nil {
 				return err
 			}
-			manifest = append(manifest, manualManifestPage{Slug: p.Slug, Title: p.Title, BodyHash: p.Hash, Since: p.Since, Sections: p.sections})
+			manifest = append(manifest, manualManifestPage{Slug: p.Slug, Title: p.Title, BodyHash: p.Hash, BodyURL: p.bodyURL, Since: p.Since, Sections: p.sections})
 		}
 		data, err := json.Marshal(manifest)
 		if err != nil {
