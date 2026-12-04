@@ -47,7 +47,7 @@ The plan records the resolved ref and commit for each edition, where a page revi
 
 Choose tags and branches whose authors you trust to publish on this website. Manual Markdown supports the same raw HTML as a blog post. Protect the release tags to keep published versions reproducible.
 
-A build discovers existing release tags in one pass. Tags from before the configured manual directory existed are skipped. To backfill an application that already shipped docs under `docs/docs/`, point `directory` at that historical path if it contains compatible Markdown. A new `manual/` directory added today first appears in commits that contain it. Where old tags shipped no usable manual, Colophon's explicit-version mode can publish a curated historical collection from a verified source.
+A build discovers existing release tags in one pass. Tags from before the configured manual directory existed are skipped. To backfill an application that already shipped docs under `docs/docs/`, point `directory` at that historical path if it contains compatible Markdown. A new `manual/` directory added today first appears in commits that contain it. For releases that used another documentation system, import their snapshots in the same repository using the process below.
 
 ## Run on release and branch pushes
 
@@ -73,6 +73,41 @@ The concurrency group is shared across branches, tags and manual runs. Each job 
 ```sh
 "$RUNNER_TEMP/colophon" publish --env production --allow-publish
 ```
+
+## Replace Docusaurus inside the application repository
+
+Keep application changes and current documentation in the same commit. For example, a project moving from `docs/docs/` to `doc/` can make a single migration pull request with this layout:
+
+```text
+colophon.yaml
+doc/
+  index.md
+  commands/import.md
+  .releases/
+    1.2.3/
+      index.md
+      commands/import.md
+```
+
+1. Move the old Docusaurus site aside while converting it. Convert the current pages from `docs/docs/` into `doc/`. Preserve assets, check links and redirects, and port any MDX components. Keep the old site available for comparison until the output is verified.
+2. For each historical edition you intend to serve, convert the corresponding `docs/versioned_docs/version-X.Y.Z/` snapshot into `doc/.releases/X.Y.Z/`, with its own Markdown and relative assets. The directory name identifies the software tag after stripping its configured prefix. Use the published snapshot for that release, even if it was written or corrected later. A missing software tag or an empty imported manual fails the build.
+3. Configure the site and commit the migration to the application repository. Run the publisher with a full checkout containing the release tags and the selected branch.
+
+```yaml
+documentation:
+  directory: doc
+  git:
+    tag_prefix: v
+    imports_from: main
+    branches:
+      - {name: dev, ref: main}
+```
+
+The `documentation` block belongs under the site in `colophon.yaml`. Run `colophon docs plan` and then `colophon build`. For the example above, `/docs/v/1.2.3/` renders the committed contents of `doc/.releases/1.2.3/` on `main`. The plan and `docs/manifest.json` record the software tag and commit. The `imported_from` field records the source branch ref, commit and directory of the converted manual.
+
+After cutover, edit current pages directly under `doc/` alongside the code. A new tag such as `v1.3.0` renders that tag's current pages at `/docs/v/1.3.0/`. The `dev` channel follows `main`. Historical snapshots are excluded from ordinary page discovery. Keep the `.releases/` directory in the manual at release time. It marks which tags use the new layout when reusing an old directory name such as `docs/`. Earlier tags without an explicit import are skipped. A committed placeholder such as `.gitkeep` can retain an empty archive directory.
+
+To correct an old manual, edit its imported snapshot on the configured branch and rebuild. Other editions keep their own Markdown and reference assets. Published versions share content-addressed Markdown and search data when their contents match.
 
 ## Host the website in a separate repository
 

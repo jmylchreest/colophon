@@ -60,8 +60,9 @@ type DocumentationConfig struct {
 
 // DocumentationGit selects local release tags and named development branches.
 type DocumentationGit struct {
-	TagPrefix string                `yaml:"tag_prefix,omitempty"`
-	Branches  []DocumentationBranch `yaml:"branches,omitempty"`
+	ImportsFrom string                `yaml:"imports_from,omitempty"`
+	TagPrefix   string                `yaml:"tag_prefix,omitempty"`
+	Branches    []DocumentationBranch `yaml:"branches,omitempty"`
 }
 
 type DocumentationBranch struct {

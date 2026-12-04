@@ -14,13 +14,9 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/filemode"
 	"github.com/go-git/go-git/v5/plumbing/object"
-)
 
-// Branch exposes a locally available Git branch at a stable channel URL.
-type Branch struct {
-	Name string `yaml:"name" mapstructure:"name"`
-	Ref  string `yaml:"ref" mapstructure:"ref"`
-}
+	"github.com/jmylchreest/colophon/internal/core"
+)
 
 type candidate struct {
 	Release
@@ -31,7 +27,7 @@ var stableTag = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][
 
 // LoadGit reads committed manual sources from the nearest local repository.
 // Call cleanup after rendering all references and assets from the snapshot Roots.
-func LoadGit(root, tagPrefix string, branches []Branch) ([]Release, func(), error) {
+func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), error) {
 	dir, err := filepath.Abs(root)
 	if err != nil {
 		return nil, nil, err
@@ -66,7 +62,12 @@ func LoadGit(root, tagPrefix string, branches []Branch) ([]Release, func(), erro
 	if err != nil || !filepath.IsLocal(relative) {
 		return nil, nil, fmt.Errorf("manual directory %q is outside its Git worktree", dir)
 	}
-	refs, err := discover(repo, tagPrefix, branches)
+	refs, err := discover(repo, options.TagPrefix, options.Branches)
+	if err != nil {
+		return nil, nil, err
+	}
+	dirPath := filepath.ToSlash(relative)
+	imports, err := loadImports(repo, options.ImportsFrom, dirPath, refs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,7 +76,7 @@ func LoadGit(root, tagPrefix string, branches []Branch) ([]Release, func(), erro
 		return nil, nil, err
 	}
 	cleanup := func() { _ = os.RemoveAll(tmp) }
-	releases, err := readSnapshots(repo, refs, filepath.ToSlash(relative), tmp)
+	releases, err := readSnapshots(repo, refs, dirPath, tmp, imports)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -83,7 +84,7 @@ func LoadGit(root, tagPrefix string, branches []Branch) ([]Release, func(), erro
 	return releases, cleanup, nil
 }
 
-func discover(repo *git.Repository, prefix string, branches []Branch) ([]candidate, error) {
+func discover(repo *git.Repository, prefix string, branches []core.DocumentationBranch) ([]candidate, error) {
 	if prefix == "" {
 		prefix = "v"
 	}
@@ -126,16 +127,9 @@ func discover(repo *git.Repository, prefix string, branches []Branch) ([]candida
 			return nil, fmt.Errorf("duplicate documentation version or branch name %q", branch.Name)
 		}
 		seen[key] = true
-		name := plumbing.NewBranchReferenceName(branch.Ref)
-		if err := name.Validate(); err != nil || strings.HasPrefix(branch.Ref, "refs/") || branch.Ref == "HEAD" {
-			return nil, fmt.Errorf("invalid documentation branch ref %q, expected a short branch name", branch.Ref)
-		}
-		ref, err := repo.Reference(name, false)
-		if errors.Is(err, plumbing.ErrReferenceNotFound) {
-			ref, err = repo.Reference(plumbing.NewRemoteReferenceName("origin", branch.Ref), false)
-		}
+		ref, err := branchRef(repo, branch.Ref)
 		if err != nil {
-			return nil, fmt.Errorf("documentation branch %q: %w", branch.Ref, err)
+			return nil, err
 		}
 		c, err := readCandidate(repo, ref, branch.Name, branch.Ref)
 		if err != nil {
@@ -147,6 +141,21 @@ func discover(repo *git.Repository, prefix string, branches []Branch) ([]candida
 		return nil, fmt.Errorf("no stable %q-prefixed documentation tags or configured branches", prefix)
 	}
 	return append(refs, tags...), nil
+}
+
+func branchRef(repo *git.Repository, short string) (*plumbing.Reference, error) {
+	name := plumbing.NewBranchReferenceName(short)
+	if err := name.Validate(); err != nil || strings.HasPrefix(short, "refs/") || short == "HEAD" {
+		return nil, fmt.Errorf("invalid documentation branch ref %q, expected a short branch name", short)
+	}
+	ref, err := repo.Reference(name, false)
+	if errors.Is(err, plumbing.ErrReferenceNotFound) {
+		ref, err = repo.Reference(plumbing.NewRemoteReferenceName("origin", short), false)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("documentation branch %q: %w", short, err)
+	}
+	return ref, nil
 }
 
 // Stable components have no leading zeroes. Compare decimal lengths before
@@ -179,7 +188,7 @@ func readCandidate(repo *git.Repository, ref *plumbing.Reference, label, branch 
 	}
 }
 
-func readSnapshots(repo *git.Repository, refs []candidate, dir, temp string) ([]Release, error) {
+func readSnapshots(repo *git.Repository, refs []candidate, dir, temp string, imports *releaseImports) ([]Release, error) {
 	type snapshot struct {
 		root  string
 		pages []Page
@@ -188,7 +197,7 @@ func readSnapshots(repo *git.Repository, refs []candidate, dir, temp string) ([]
 	files := make(map[plumbing.Hash]string)
 	for i := range refs {
 		ref := &refs[i]
-		t, err := manualTree(repo, ref.commit, dir)
+		t, err := imports.sourceTree(repo, ref, dir)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", ref.Ref, err)
 		}
@@ -210,6 +219,9 @@ func readSnapshots(repo *git.Repository, refs []candidate, dir, temp string) ([]
 			}
 			s.pages = resolved[0].Pages
 			trees[t.Hash] = s
+		}
+		if ref.ImportedFrom != nil && len(s.pages) == 0 {
+			return nil, fmt.Errorf("imported documentation for %s contains no publishable Markdown pages in %s", ref.Ref, ref.ImportedFrom.Directory)
 		}
 		ref.Root = s.root
 		ref.Pages = slices.Clone(s.pages)

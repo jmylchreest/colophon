@@ -29,6 +29,7 @@ type Release struct {
 	// Root contains the files and assets used to render this release. Git snapshots
 	// also record the full ref name, its peeled commit, and the configured branch.
 	Root, Ref, Commit, Branch string
+	ImportedFrom              *ImportSource
 	Pages                     []Page
 }
 

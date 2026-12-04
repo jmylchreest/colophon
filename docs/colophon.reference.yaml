@@ -28,6 +28,11 @@ sites:
     # documentation:
     #   directory: manual
     #   versions: ["1.0", "1.1", "2.0"]
+    #   # Alternatively, replace versions with git:
+    #   # git:
+    #   #   tag_prefix: v
+    #   #   branches: [{name: dev, ref: main}]
+    #   #   imports_from: main   # optional migration archive at manual/.releases/<version>/
     lang: en                                   # [optional] site default BCP-47 language (default "en")
     languages: [en, es]                        # [optional] enable multi-language posts. A file
                                                #   <slug>.es.md is the Spanish translation of <slug>.md,

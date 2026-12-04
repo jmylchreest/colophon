@@ -1,6 +1,6 @@
 # Maintain a versioned manual
 
-Keep the manual in its own source directory alongside the blog content. Git-backed manuals read the committed Markdown from release tags and selected branches. The [Git publishing guide](../examples/colophon-manual/manual/hosting/git-releases.md) includes a copyable CI workflow.
+Keep the manual in its own source directory alongside the blog content. Git-backed manuals read the committed Markdown from release tags and selected branches. The [Git publishing guide](../examples/colophon-manual/manual/hosting/git-releases.md) includes a copyable CI workflow and a [same-repository Docusaurus migration](../examples/colophon-manual/manual/hosting/git-releases.md#replace-docusaurus-inside-the-application-repository).
 
 For a curated collection, each Markdown file defines one page or one revision of a page. List the supported documentation versions in release order, oldest first. Quote the identifiers in YAML so values such as `"1.10"` retain their spelling.
 

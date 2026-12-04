@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jmylchreest/colophon/internal/core"
 )
 
 func localGit(t *testing.T, repo string, args ...string) string {
@@ -72,8 +74,8 @@ func TestLoadGitHistory(t *testing.T) {
 	localGit(t, repo, "switch", "-q", "main")
 	localGit(t, repo, "branch", "-D", "support/1")
 	putSource(t, root, "intro.md", "dirty worktree")
-	branches := []Branch{{Name: "next", Ref: "main"}, {Name: "support", Ref: "support/1"}}
-	r, cleanup, err := LoadGit(root, "", branches)
+	branches := []core.DocumentationBranch{{Name: "next", Ref: "main"}, {Name: "support", Ref: "support/1"}}
+	r, cleanup, err := LoadGit(root, core.DocumentationGit{TagPrefix: "", Branches: branches})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +124,7 @@ func TestLoadGitHistory(t *testing.T) {
 	if _, err := os.Stat(r[0].Root); !os.IsNotExist(err) {
 		t.Fatal("snapshot not removed", err)
 	}
-	again, done, err := LoadGit(root, "", branches)
+	again, done, err := LoadGit(root, core.DocumentationGit{TagPrefix: "", Branches: branches})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,8 +140,8 @@ func TestLoadGitErrorsAndBranchOnly(t *testing.T) {
 	root := filepath.Join(repo, "docs")
 	putSource(t, root, "entry.md", "# Entry")
 	commitSources(t, repo, "development")
-	branch := Branch{Name: "next", Ref: "main"}
-	r, cleanup, err := LoadGit(root, "", []Branch{branch})
+	branch := core.DocumentationBranch{Name: "next", Ref: "main"}
+	r, cleanup, err := LoadGit(root, core.DocumentationGit{TagPrefix: "", Branches: []core.DocumentationBranch{branch}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,18 +151,18 @@ func TestLoadGitErrorsAndBranchOnly(t *testing.T) {
 	cleanup()
 	for _, tc := range []struct {
 		name, prefix string
-		branches     []Branch
+		branches     []core.DocumentationBranch
 		want         string
 	}{
-		{"missing", "", []Branch{{Name: "next", Ref: "gone"}}, "gone"},
-		{"duplicate", "", []Branch{branch, {Name: "Next", Ref: "main"}}, "Next"},
-		{"bad label", "", []Branch{{Name: "../next", Ref: "main"}}, "../next"},
-		{"bad ref", "", []Branch{{Name: "next", Ref: "../main"}}, "../main"},
-		{"bad prefix", "../", []Branch{branch}, "prefix"},
+		{"missing", "", []core.DocumentationBranch{{Name: "next", Ref: "gone"}}, "gone"},
+		{"duplicate", "", []core.DocumentationBranch{branch, {Name: "Next", Ref: "main"}}, "Next"},
+		{"bad label", "", []core.DocumentationBranch{{Name: "../next", Ref: "main"}}, "../next"},
+		{"bad ref", "", []core.DocumentationBranch{{Name: "next", Ref: "../main"}}, "../main"},
+		{"bad prefix", "../", []core.DocumentationBranch{branch}, "prefix"},
 		{"no refs", "", nil, "stable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, done, err := LoadGit(root, tc.prefix, tc.branches)
+			_, done, err := LoadGit(root, core.DocumentationGit{TagPrefix: tc.prefix, Branches: tc.branches})
 			if done != nil {
 				done()
 			}
@@ -170,13 +172,13 @@ func TestLoadGitErrorsAndBranchOnly(t *testing.T) {
 		})
 	}
 	localGit(t, repo, "tag", "v1.0.0")
-	_, _, err = LoadGit(root, "", []Branch{{Name: "1.0.0", Ref: "main"}})
+	_, _, err = LoadGit(root, core.DocumentationGit{TagPrefix: "", Branches: []core.DocumentationBranch{{Name: "1.0.0", Ref: "main"}}})
 	if err == nil || !strings.Contains(err.Error(), "1.0.0") {
 		t.Fatal(err)
 	}
 	putSource(t, root, "entry.md", "---\ndocs: {since: next}\n---\n# Entry")
 	commitSources(t, repo, "forbidden sparse metadata")
-	_, _, err = LoadGit(root, "", []Branch{branch})
+	_, _, err = LoadGit(root, core.DocumentationGit{TagPrefix: "", Branches: []core.DocumentationBranch{branch}})
 	if err == nil || !strings.Contains(err.Error(), "docs.since") {
 		t.Fatal(err)
 	}
@@ -198,7 +200,7 @@ func TestLoadGitNestedWorktreeAndShallow(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "linked")
 	localGit(t, app, "worktree", "add", "--detach", wt, "HEAD")
 	for _, checkout := range []string{app, wt} {
-		r, done, err := LoadGit(filepath.Join(checkout, "docs"), "release/v", nil)
+		r, done, err := LoadGit(filepath.Join(checkout, "docs"), core.DocumentationGit{TagPrefix: "release/v", Branches: nil})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +211,7 @@ func TestLoadGitNestedWorktreeAndShallow(t *testing.T) {
 	}
 	shallow := filepath.Join(t.TempDir(), "shallow")
 	localGit(t, outer, "clone", "--depth=1", "file://"+app, shallow)
-	_, _, err := LoadGit(filepath.Join(shallow, "docs"), "release/v", nil)
+	_, _, err := LoadGit(filepath.Join(shallow, "docs"), core.DocumentationGit{TagPrefix: "release/v", Branches: nil})
 	if err == nil || !strings.Contains(err.Error(), "shallow") {
 		t.Fatal(err)
 	}
@@ -224,8 +226,88 @@ func TestLoadGitRejectSnapshotSymlink(t *testing.T) {
 	}
 	commitSources(t, repo, "add symlink")
 	localGit(t, repo, "tag", "v1.0.0")
-	_, _, err := LoadGit(filepath.Join(repo, "docs"), "", nil)
+	_, _, err := LoadGit(filepath.Join(repo, "docs"), core.DocumentationGit{TagPrefix: "", Branches: nil})
 	if err == nil || !strings.Contains(err.Error(), "symbolic") {
 		t.Fatal(err)
+	}
+}
+
+func TestSameRepositoryImportedReleases(t *testing.T) {
+	repo := t.TempDir()
+	localGit(t, repo, "init", "-qb", "main")
+	root := filepath.Join(repo, "docs")
+	putSource(t, root, "docs/legacy.md", "# Docusaurus project")
+	old := commitSources(t, repo, "old software and Docusaurus site")
+	localGit(t, repo, "tag", "-a", "v1.0.0", "-m", "old software")
+	localGit(t, repo, "tag", "v0.9.0") // No matching import.
+	localGit(t, repo, "rm", "-qr", "docs")
+	putSource(t, root, ".releases/1.0.0/index.md", "# Old instructions")
+	putSource(t, root, ".releases/1.0.0/spec.yaml", "old spec")
+	putSource(t, root, "index.md", "# New instructions")
+	newRelease := commitSources(t, repo, "migrate both manuals alongside the application")
+	localGit(t, repo, "tag", "v2.0.0")
+	putSource(t, root, "index.md", "# Development")
+	putSource(t, root, ".releases/1.0.0/index.md", "# Corrected old instructions")
+	docsCommit := commitSources(t, repo, "document new development and correct old instructions")
+	localGit(t, repo, "update-ref", "refs/remotes/origin/imports", docsCommit)
+	putSource(t, root, ".releases/1.0.0/index.md", "# Uncommitted")
+	options := core.DocumentationGit{ImportsFrom: "imports", Branches: []core.DocumentationBranch{{Name: "dev", Ref: "main"}}}
+	read := func() []Release {
+		t.Helper()
+		releases, cleanup, err := LoadGit(root, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(cleanup)
+		return releases
+	}
+	got := read()
+	if len(got) != 3 {
+		t.Fatalf("expected only dev, imported and native editions: %+v", got)
+	}
+	for i, body := range []string{"# Development", "# Corrected old instructions", "# New instructions"} {
+		if len(got[i].Pages) != 1 || got[i].Pages[0].Body != body {
+			t.Fatalf("unexpected edition: %+v", got[i])
+		}
+	}
+	source := got[1].ImportedFrom
+	if got[1].Commit != old || got[1].Ref != "refs/tags/v1.0.0" || source == nil || source.Commit != docsCommit || source.Ref != "refs/remotes/origin/imports" || source.Directory != "docs/.releases/1.0.0" || got[2].Commit != newRelease || got[2].ImportedFrom != nil || got[0].ImportedFrom != nil {
+		t.Fatalf("wrong provenance: %+v, %+v", got, source)
+	}
+	if data, err := os.ReadFile(filepath.Join(got[1].Root, "spec.yaml")); err != nil || string(data) != "old spec" {
+		t.Fatalf("wrong historical asset: %s, %v", data, err)
+	}
+	options.ImportsFrom = "main"
+	putSource(t, root, ".releases/1.0.1/index.md", "# Mislabelled")
+	commitSources(t, repo, "bad release label")
+	if _, _, err := LoadGit(root, options); err == nil || !strings.Contains(err.Error(), "1.0.1") {
+		t.Fatalf("accepted a snapshot without a release tag: %v", err)
+	}
+}
+
+func TestImportedBodiesForTagsOnOneCommit(t *testing.T) {
+	repo := t.TempDir()
+	localGit(t, repo, "init", "-qb", "main")
+	commitSources(t, repo, "old software")
+	localGit(t, repo, "tag", "v1.0.0")
+	localGit(t, repo, "tag", "v1.0.1")
+	root := filepath.Join(repo, "doc")
+	putSource(t, root, ".releases/1.0.0/index.md", "# Old")
+	putSource(t, root, ".releases/1.0.1/index.md", "# Corrected")
+	putSource(t, root, "index.md", "# Corrected")
+	commitSources(t, repo, "document both software versions")
+	localGit(t, repo, "tag", "v1.1.0")
+	editions, done, err := LoadGit(root, core.DocumentationGit{ImportsFrom: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	if len(editions) != 3 {
+		t.Fatal(editions)
+	}
+	for i, want := range []string{"1.0.0", "1.0.1", "1.0.1"} {
+		if got := editions[i].Pages[0].Since; got != want {
+			t.Errorf("%s since %s, want %s", editions[i].Version, got, want)
+		}
 	}
 }

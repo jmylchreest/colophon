@@ -8,24 +8,31 @@ import (
 )
 
 type history struct {
-	repo    *git.Repository
-	tags    map[plumbing.Hash]int
-	parents map[plumbing.Hash][]plumbing.Hash
+	repo          *git.Repository
+	tags          map[plumbing.Hash]int
+	parents       map[plumbing.Hash][]plumbing.Hash
+	previousAlias map[int]int
 }
 
 // Derive the start of the current run of equal bodies from release snapshots
 // on the commit graph. An earlier numeric tag on an unrelated release branch
 // cannot establish when a page first shipped on this line of development.
 func deriveSince(repo *git.Repository, refs []candidate) error {
-	h := history{repo: repo, tags: make(map[plumbing.Hash]int), parents: make(map[plumbing.Hash][]plumbing.Hash)}
+	h := history{repo: repo, tags: make(map[plumbing.Hash]int), parents: make(map[plumbing.Hash][]plumbing.Hash), previousAlias: make(map[int]int)}
 	for i, r := range refs {
 		hash := r.commit.Hash
 		h.parents[hash] = r.commit.ParentHashes
 		if r.Branch == "" {
-			if _, found := h.tags[hash]; !found {
-				// Aliases of one commit inherit from its lowest numbered tag.
-				h.tags[hash] = i
+			// Imports can give two tags on one software commit different manuals.
+			// Compare aliases in release order, and use the newest published alias
+			// as the baseline for descendants or a branch at the same commit.
+			if prev, found := h.tags[hash]; found && refs[prev].Root != "" {
+				if r.Root == "" {
+					continue
+				}
+				h.previousAlias[i] = prev
 			}
+			h.tags[hash] = i
 		}
 	}
 	inherited := make([]map[string]Page, len(refs))
@@ -34,7 +41,7 @@ func deriveSince(repo *git.Repository, refs []candidate) error {
 		if inherited[i] != nil {
 			return nil
 		}
-		from, err := h.baseline(refs[i].commit.Hash, i)
+		from, err := h.baseline(refs[i].commit.Hash, i, refs[i].Branch != "")
 		if err != nil {
 			return fmt.Errorf("resolve release ancestry for %s: %w", refs[i].Ref, err)
 		}
@@ -65,11 +72,14 @@ func deriveSince(repo *git.Repository, refs []candidate) error {
 	return nil
 }
 
-func (h *history) baseline(commit plumbing.Hash, index int) (int, error) {
+func (h *history) baseline(commit plumbing.Hash, index int, branch bool) (int, error) {
 	if len(h.tags) == 0 {
 		return -1, nil
 	}
-	if same, ok := h.tags[commit]; ok && same != index {
+	if previous, ok := h.previousAlias[index]; ok {
+		return previous, nil
+	}
+	if same, ok := h.tags[commit]; branch && ok {
 		return same, nil
 	}
 	level := h.parents[commit]

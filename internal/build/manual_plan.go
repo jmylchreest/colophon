@@ -9,12 +9,13 @@ import (
 
 // The edition path is relative to the publication root, including for routed deployments.
 type editionInfo struct {
-	Version        string `json:"version"`
-	Kind           string `json:"kind"`
-	Path           string `json:"path"`
-	Ref            string `json:"ref,omitempty"`
-	Commit         string `json:"commit,omitempty"`
-	SearchManifest string `json:"search_manifest,omitempty"`
+	Version        string               `json:"version"`
+	Kind           string               `json:"kind"`
+	Path           string               `json:"path"`
+	Ref            string               `json:"ref,omitempty"`
+	Commit         string               `json:"commit,omitempty"`
+	ImportedFrom   *manual.ImportSource `json:"imported_from,omitempty"`
+	SearchManifest string               `json:"search_manifest,omitempty"`
 }
 
 func (r manualRelease) info() editionInfo {
@@ -22,7 +23,7 @@ func (r manualRelease) info() editionInfo {
 	if r.branch != "" {
 		kind = "branch"
 	}
-	return editionInfo{Version: r.version, Kind: kind, Path: r.route(""), Ref: r.ref, Commit: r.commit}
+	return editionInfo{Version: r.version, Kind: kind, Path: r.route(""), Ref: r.ref, Commit: r.commit, ImportedFrom: r.importedFrom}
 }
 
 type planPage struct {
@@ -42,7 +43,7 @@ type DocumentationPlan struct {
 }
 
 func edition(r manual.Release) manualRelease {
-	return manualRelease{version: r.Version, branch: r.Branch, ref: r.Ref, commit: r.Commit}
+	return manualRelease{version: r.Version, branch: r.Branch, ref: r.Ref, commit: r.Commit, importedFrom: r.ImportedFrom}
 }
 
 // PlanDocumentation resolves the same committed pages as a build without writing site output.

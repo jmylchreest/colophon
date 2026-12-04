@@ -252,13 +252,8 @@ func TestManualAlongsideObsidianBlog(t *testing.T) {
 	}
 }
 
-func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
-	root := t.TempDir()
-	// The publishing site owns the theme and config. Application refs live in a nested repository.
-	app := filepath.Join(root, "app")
-	manualFixture(t, filepath.Join(app, "manual/index.md"), "# Guide\n\nSee [reference](reference.md).\n")
-	manualFixture(t, filepath.Join(app, "manual/reference.md"), "# Reference\n\nShipped command.\n")
-	git := func(args ...string) {
+func manualGit(t *testing.T, app string) func(...string) {
+	return func(args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", args...)
 		cmd.Dir = app
@@ -267,6 +262,15 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 			t.Fatalf("git %v: %s (%v)", args, output, err)
 		}
 	}
+}
+
+func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
+	root := t.TempDir()
+	// The publishing site owns the theme and config. Application refs live in a nested repository.
+	app := filepath.Join(root, "app")
+	manualFixture(t, filepath.Join(app, "manual/index.md"), "# Guide\n\nSee [reference](reference.md).\n")
+	manualFixture(t, filepath.Join(app, "manual/reference.md"), "# Reference\n\nShipped command.\n")
+	git := manualGit(t, app)
 	git("init", "-qb", "main")
 	git("add", "manual")
 	git("commit", "-qm", "Document first release")
@@ -364,5 +368,60 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 	doc.Versions = []string{"1"}
 	if _, err = PlanDocumentation(cfg); err == nil {
 		t.Fatal("accepted both version sources")
+	}
+}
+
+func TestBuildReleaseImportedAfterSoftwareTag(t *testing.T) {
+	root := t.TempDir()
+	git := manualGit(t, root)
+	git("init", "-qb", "main")
+	manualFixture(t, filepath.Join(root, "docs/docs/intro.md"), "# Old Docusaurus site")
+	git("add", ".")
+	git("commit", "-qm", "Release software")
+	git("tag", "v1.0.0")
+	manualFixture(t, filepath.Join(root, "doc/index.md"), "# Dev manual\n\nDevelopmentonly.")
+	manualFixture(t, filepath.Join(root, "doc/.releases/1.0.0/index.md"), "# Historical manual\n\n## Import\n\nHistoricalonly.")
+	git("add", "doc")
+	git("commit", "-qm", "Convert the old manual in the same software repository")
+	cfg := &config.Config{Root: root, Sites: []core.Site{{ID: "app", BaseURL: "https://example.org/app", Search: core.SearchConfig{Mode: "lexical"}, Documentation: &core.DocumentationConfig{Directory: "doc", Git: &core.DocumentationGit{ImportsFrom: "main", Branches: []core.DocumentationBranch{{Name: "dev", Ref: "main"}}}}}}}
+	opts := Options{OutDir: filepath.Join(root, "public")}
+	if _, err := Run(cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(opts.OutDir, "docs/manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disc struct {
+		Editions []editionInfo `json:"editions"`
+	}
+	if err := json.Unmarshal(data, &disc); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanDocumentation(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(disc.Editions) != 2 || len(plan.Editions) != 2 || plan.Default != "1.0.0" {
+		t.Fatalf("unexpected manifest %s or plan %+v", data, plan)
+	}
+	release := disc.Editions[1]
+	source := release.ImportedFrom
+	if source == nil || plan.Editions[1].ImportedFrom == nil || *source != *plan.Editions[1].ImportedFrom || source.Commit == release.Commit || source.Directory != "doc/.releases/1.0.0" || release.Ref != "refs/tags/v1.0.0" {
+		t.Fatalf("wrong provenance: %+v", release)
+	}
+	for _, version := range []string{"", "1.0.0", "dev"} {
+		idx, err := SearchIndexForVersion(cfg, opts, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := idx.Search("historicalonly", 10)
+		if version == "dev" {
+			if len(rows) != 0 {
+				t.Errorf("dev includes the archived page: %+v", rows)
+			}
+		} else if len(rows) != 1 || rows[0].URL != "/app/docs/v/1.0.0/#import" {
+			t.Errorf("%q historical hits: %+v", version, rows)
+		}
 	}
 }

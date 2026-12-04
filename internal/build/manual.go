@@ -36,6 +36,7 @@ type manualCollection struct {
 }
 
 type manualRelease struct {
+	importedFrom                 *manual.ImportSource
 	version, branch, ref, commit string
 	pages                        []manualPage
 	slugs                        map[string]bool
@@ -159,11 +160,7 @@ func manualSources(cfg *config.Config, site core.Site, outDir string) ([]manual.
 		if len(docs.Versions) != 0 {
 			return nil, nil, fmt.Errorf("documentation.git and documentation.versions cannot both be set")
 		}
-		branches := make([]manual.Branch, 0, len(git.Branches))
-		for _, b := range git.Branches {
-			branches = append(branches, manual.Branch{Name: b.Name, Ref: b.Ref})
-		}
-		return manual.LoadGit(root, git.TagPrefix, branches)
+		return manual.LoadGit(root, *git)
 	}
 	releases, err := manual.Load(root, docs.Versions)
 	if err != nil {
