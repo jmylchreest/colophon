@@ -33,10 +33,10 @@ func mediaGroups(items []included, links linkResolver, basePath, baseURL string,
 			return nil, err
 		}
 		rank := 0
-		if it.c.Frontmatter.Draft || it.embargoed {
+		if !missing {
 			rank += 4
 		}
-		if !missing {
+		if it.c.Frontmatter.Draft || it.embargoed {
 			rank += 2
 		}
 		if published[it.slug] {

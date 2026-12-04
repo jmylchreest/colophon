@@ -142,18 +142,18 @@ post) regenerates the affected images.
 ## Generation order
 
 When a build or publish generates media, Colophon finishes the images and readings for
-one group of posts before spending provider quota on the next. Among posts eligible
-for public release, the order is:
+one group of posts before spending provider quota on the next. Missing media takes priority across the whole build:
 
-1. New routes missing a requested generated image or reading.
-2. Previously published routes missing a requested asset.
-3. New routes that already have their requested media.
-4. Previously published routes that already have their requested media.
+1. Release-ready posts missing a requested image or reading.
+2. Included drafts and embargoed posts missing a requested image or reading.
+3. Release-ready posts with all requested media available.
+4. Included drafts and embargoed posts with all requested media available.
 
-A compatible cached reading with older pause timings counts as available. Within each
-group, Colophon resolves images before narrating the rendered Markdown. Jobs of the
-same type can run concurrently. Previews process draft and embargoed posts after
-release-ready posts. Production environments that exclude drafts omit both entirely.
+Within each group, new routes go before previously published routes. A compatible cached
+reading with older pause timings counts as available. For example, a preview generates
+a draft’s first reading before refreshing a release-ready post’s cached reading.
+Colophon resolves images before narrating each group. Jobs of the same type can run
+concurrently. Environments that exclude drafts also exclude embargoed posts.
 
 A successful full publish saves the eligible routes for its environment under
 `.colophon/published/<environment>.json`. Preserve that directory and the media cache

@@ -52,7 +52,7 @@ func TestGenerationPrioritisesPublicationAcrossProviders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"speech new-missing", "image published-missing", "image new-refresh", "image published-refresh", "image draft"}
+	want := []string{"speech new-missing", "image published-missing", "image draft", "image new-refresh", "image published-refresh"}
 	if !slices.Equal(calls, want) {
 		t.Fatalf("got %q, want %q", calls, want)
 	}
