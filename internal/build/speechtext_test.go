@@ -47,14 +47,16 @@ func TestSpeechTextCuesAndKeeps(t *testing.T) {
 }
 
 func TestSpeechTextHeadingPause(t *testing.T) {
+	off := false
+	transcript := core.SpeechTranscript{StructuralPauses: &off}
 	// A heading with no trailing punctuation gains a full stop so it reads as its own sentence,
 	// pausing before the paragraph instead of running into it.
-	out := speechText(`<h2>Pronunciation dictionaries</h2><p>The honest problem.</p>`, core.SpeechTranscript{}, enTTS, nil)
+	out := speechText(`<h2>Pronunciation dictionaries</h2><p>The honest problem.</p>`, transcript, enTTS, nil)
 	if !strings.Contains(out, "Pronunciation dictionaries. The honest problem.") {
 		t.Errorf("heading should end on a sentence boundary: %q", out)
 	}
 	// A heading already ending in terminal punctuation is left alone (no doubled stop).
-	out2 := speechText(`<h3>Why WAV?</h3><p>Because.</p>`, core.SpeechTranscript{}, enTTS, nil)
+	out2 := speechText(`<h3>Why WAV?</h3><p>Because.</p>`, transcript, enTTS, nil)
 	if strings.Contains(out2, "WAV?.") || !strings.Contains(out2, "Why WAV? Because.") {
 		t.Errorf("heading with existing punctuation must not gain a full stop: %q", out2)
 	}
@@ -165,8 +167,12 @@ func TestMarkdownSpeechPauses(t *testing.T) {
 	if err := sharedMarkdown.Convert([]byte(md), &html); err != nil {
 		t.Fatal(err)
 	}
-	yes := true
-	got := speechText(html.String(), core.SpeechTranscript{StructuralPauses: &yes}, enTTS, nil)
+	off := false
+	manual := speechText(html.String(), core.SpeechTranscript{StructuralPauses: &off}, enTTS, nil)
+	if want := "Intro. Setup." + generate.PauseToken(750) + "First Second step"; manual != want {
+		t.Fatalf("manual-only transcript = %q, want %q", manual, want)
+	}
+	got := speechText(html.String(), core.SpeechTranscript{}, enTTS, nil)
 	want := "Intro." + generate.PauseToken(700) + "Setup." + generate.PauseToken(750) + "First" + generate.PauseToken(350) + "Second step"
 	if normalized := generate.NormalizeSpeechPauses(got, "minimax", "speech-2.8-hd"); normalized != want {
 		t.Errorf("%q != %q", normalized, want)

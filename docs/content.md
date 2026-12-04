@@ -207,6 +207,21 @@ file. colophon recognises the extension and renders a player instead of an `<img
 > Big files belong in object storage or a CDN, not your Git host. Route a `**/*.mp4` glob to R2
 > (see the publisher config) and the embed URL is rewritten automatically.
 
+### Pauses in generated narration
+
+Use a hidden comment between spoken words to give the listener a moment before the next instruction.
+
+```markdown
+Unlock the vault. <!-- tts:pause 750ms --> Then sign in.
+```
+
+This requests three quarters of a second of silence. Use durations from 10 ms to 3 s in
+10 ms steps. Colophon also adds pauses around headings and between list items by default.
+Set `generation.speech.transcript.structural_pauses: false` to keep only the pauses you
+write yourself. Readers see ordinary prose, and speech models without timed-pause support
+receive ordinary prose too. See [Audio readings](image-generation.md#audio-readings-podcasts)
+for timings, supported models and recording reuse.
+
 ### Attachments (downloads)
 
 List downloadable files in frontmatter and colophon copies/routes them like images and renders a

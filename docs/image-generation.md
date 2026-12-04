@@ -217,9 +217,10 @@ entries that *look* like acronym expansions qualify (an all-caps term with a sho
 definition whose letters spell the acronym), so an ordinary term like `Rust` is left alone.
 Turn it off with `generation.speech.transcript.expand_acronyms: false`.
 
-Set `generation.speech.transcript.structural_pauses: true` to pause for 700 ms before a
-heading, 500 ms after it and 350 ms between sibling list items. This defaults to off.
-Enabling it can regenerate recordings whose spoken timing changes.
+Supported speech models automatically pause for 700 ms before a heading, 500 ms after it
+and 350 ms between sibling list items. Set `generation.speech.transcript.structural_pauses: false`
+to use only author-specified pauses. On upgrade, a build that generates audio can regenerate
+recordings whose timing changes.
 
 To request a pause anywhere between spoken words, write a hidden Markdown comment,
 for example `Unlock the vault. <!-- tts:pause 750ms --> Then sign in.`

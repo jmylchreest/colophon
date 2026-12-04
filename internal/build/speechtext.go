@@ -110,7 +110,7 @@ func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *ac
 		})
 	}
 
-	structural := t.StructuralPauses != nil && *t.StructuralPauses
+	structural := t.StructuralPauses == nil || *t.StructuralPauses
 	if structural {
 		s = reListBoundary.ReplaceAllString(s, generate.PauseToken(350))
 	}
