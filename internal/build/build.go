@@ -343,6 +343,10 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		if sz := ar.size(pages[i].AudioOut); sz > 0 {
 			pages[i].AudioBytes = sz
+			if selected := ar.jobs[pages[i].AudioOut].publishedPath; selected != "" {
+				pages[i].AudioOut = selected
+				pages[i].Audio, pages[i].AudioAbs = ar.urlFor(selected)
+			}
 		} else {
 			pages[i].Audio, pages[i].AudioAbs, pages[i].AudioType, pages[i].HasAudio = "", "", "", false
 		}

@@ -32,6 +32,7 @@ const (
 // mechanism (phoneme tags / uploaded pronunciation dictionaries) — so req.Pronunciation is
 // ignored by this driver.
 type elevenLabsSpeech struct {
+	retry    RetryPolicy
 	endpoint string // https://api.elevenlabs.io/v1/text-to-speech
 	apiKey   string
 	locator  *elevenLabsLocator // IPA pronunciation dictionary version, when synced
@@ -40,7 +41,7 @@ type elevenLabsSpeech struct {
 func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
 	var audio []byte
 	for _, chunk := range speechChunks(req, driverElevenLabs, elevenLabsTextLimit) {
-		b, err := d.synth(ctx, req, chunk.text)
+		b, err := synthChunk(ctx, d.retry, d.synth, req, chunk.text)
 		if err != nil {
 			return SpeechResult{}, err
 		}

@@ -123,9 +123,9 @@ func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
 	}
 	switch s.Driver {
 	case driverMiniMax:
-		return withSpeechRetry(&minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey}, s.Retry), nil
+		return &minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, retry: s.Retry}, nil
 	case driverElevenLabs:
-		return withSpeechRetry(&elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator}, s.Retry), nil
+		return &elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator, retry: s.Retry}, nil
 	default:
 		return nil, fmt.Errorf("unknown speech driver %q", s.Driver)
 	}

@@ -59,6 +59,9 @@ func asKind(err error) (*retryableError, bool) {
 	return nil, false
 }
 
+// IsRateLimited reports whether the provider refused a request due to throttling.
+func IsRateLimited(err error) bool { r, ok := asKind(err); return ok && r.kind == kindRateLimit }
+
 // AsRetryable reports whether err is any retryable kind (the default predicate for idempotent ops).
 func AsRetryable(err error) (time.Duration, bool) {
 	if r, ok := asKind(err); ok {

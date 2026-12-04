@@ -231,6 +231,12 @@ Multilingual v2, Flash v2 and Flash v2.5 use timed breaks. Other models receive 
 text and keep their existing audio cache identity. Manual pauses work independently of
 the structural setting.
 
+If the provider throttles a long reading, Colophon retries the affected chunk. If those
+retries run out, the site can still publish. When the cache contains the same words and
+pronunciations without timed pauses, the player and feed can use that recording at its
+original URL, subject to the configured reuse policy. A later build with `--generate-ai`
+retries the new recording. A post with no matching recording publishes without audio.
+
 For finer control, wrap content in the body:
 
 - `<notts>…</notts>` — shown on the page but **never spoken** (e.g. an aside, a pronunciation-
