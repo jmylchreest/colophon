@@ -42,12 +42,32 @@ type Site struct {
 
 	Federation Federation `yaml:"federation,omitempty"`
 	// Search configures the visitor-facing on-site search.
-	Search SearchConfig `yaml:"search,omitempty"`
+	Search        SearchConfig         `yaml:"search,omitempty"`
+	Documentation *DocumentationConfig `yaml:"documentation,omitempty"`
 	// Analytics configures privacy-respecting telemetry (statsfactory). Inert until keyed.
 	Analytics Analytics `yaml:"analytics,omitempty"`
 	// Slides is the site default for derived slide decks: whether posts get one, and the slide
 	// boundaries. A post overrides either key in its `slides:` frontmatter (shallow, by key).
 	Slides SlidesConfig `yaml:"slides,omitempty"`
+}
+
+// DocumentationConfig identifies a manual and its releases in publication order.
+type DocumentationConfig struct {
+	Directory string            `yaml:"directory"`
+	Versions  []string          `yaml:"versions,omitempty"`
+	Git       *DocumentationGit `yaml:"git,omitempty"`
+}
+
+// DocumentationGit selects local release tags and named development branches.
+type DocumentationGit struct {
+	ImportsFrom string                `yaml:"imports_from,omitempty"`
+	TagPrefix   string                `yaml:"tag_prefix,omitempty"`
+	Branches    []DocumentationBranch `yaml:"branches,omitempty"`
+}
+
+type DocumentationBranch struct {
+	Name string `yaml:"name"`
+	Ref  string `yaml:"ref"`
 }
 
 // SlidesConfig is the `slides:` stanza — the deck defaults at the site scope. Enabled gates deck

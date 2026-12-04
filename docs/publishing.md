@@ -201,15 +201,9 @@ environments:
     allow_publish: true
 ```
 
-In GitHub Actions, use an HTTPS remote and the workflow token instead of SSH:
+For branch-based publishing, select the dedicated `gh-pages` branch and its root folder in **Settings → Pages**. GitHub excludes pushes made with an Actions workflow's default `GITHUB_TOKEN` from triggering a branch-based Pages build. [GitHub's branch publishing rules](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-```yaml
-  - id: pages
-    driver: github-pages
-    repo: "https://github.com/me/blog.git"   # GITHUB_TOKEN → push over HTTPS
-```
-
-Then point the repo's **Settings → Pages** at the `gh-pages` branch.
+For a deploy from GitHub Actions, select **GitHub Actions** as the Pages source. The example workflow reads the repository's actual Pages URL, runs `colophon build`, uploads `public/`, and deploys that artifact in a separate job. Use the site's `base_url: "{env:SITE_URL:-http://localhost:8080}"` so project prefixes and custom domains reach the generated links. [Example Actions workflow](../examples/colophon-manual/manual/hosting/ci/manual.yml) · [Deploying manuals to Pages and other providers](../examples/colophon-manual/manual/hosting/deployment.md)
 
 ### GitLab Pages
 

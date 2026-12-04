@@ -8,6 +8,8 @@ of **freedom**: own your words, host them anywhere (Cloudflare Pages, an S3/R2 b
 branch, or any command), and federate them (RSS/Atom/JSON feeds, IndieWeb microformats) so your
 writing is never tied to a platform.
 
+Publish a versioned software manual alongside your blog using the [documentation authoring guide](docs/manual-authoring.md). The [runnable Colophon manual](examples/colophon-manual/) covers three tagged releases.
+
 ## Features
 
 - **Markdown in, static site out** — `md-dir` and Obsidian-vault sources; code highlighting,
@@ -196,3 +198,7 @@ fixtures/        end-to-end example sites
 ## License
 
 [Apache License 2.0](LICENSE) © John Mylchreest.
+
+## Publishing the Colophon manual
+
+The [documentation site](site/) publishes from this repository. Edit current pages in `site/manual/` alongside the code. Main publishes the development edition and stable release tags publish the manual they contain. The [Actions workflow](.github/workflows/docs-site.yml) also regenerates the CLI reference and publishes both to docs.colophon.blog. The separate website repository owns colophon.blog.

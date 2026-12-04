@@ -1,0 +1,26 @@
+sites:
+  - id: colophon
+    title: Colophon
+    base_url: "{env:SITE_URL:-http://localhost:8080}"
+    lang: en
+    languages: [en, es]
+    theme: press
+    search: lexical
+    documentation:
+      directory: manual
+      versions: ["0.0.34", "0.0.35", "0.0.36"]
+    federation:
+      feeds: [rss, atom, json]
+      # Local stand-ins let the walkthrough count syndication candidates in a dry run.
+      syndication:
+        - {id: english, driver: command, lang: en, command: "true"}
+        - {id: spanish, driver: command, lang: es, command: "true"}
+
+publishers:
+  - {id: files, driver: local, path: ./dist}
+
+environments:
+  - name: preview
+    publish: [files]
+    syndicate: [english, spanish]
+    include_drafts: true

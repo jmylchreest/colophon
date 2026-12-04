@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>var d=document.documentElement;d.classList.add('js');var t;try{t=localStorage.getItem('press-theme')}catch(e){}d.dataset.theme=t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';</script>
+<title>{{ meta_title }} · {{ site_title }}</title>
+{{ seo_head|safe }}
+<link rel="stylesheet" href="{{ base_path }}style.css">
+{% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
+{{ feed_head|safe }}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div id="progress"></div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="{{ base_path }}">{{ site_title }}</a>
+    <div class="topbar-right">
+      {% if authors %}
+      <nav class="authors" aria-label="Authors">
+        <button class="auth-chev prev" type="button" aria-label="Scroll authors left" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <div class="auth-track">
+          {% for a in authors %}
+          <a class="auth" href="{{ a.url }}" data-tip="{{ a.name }}" aria-label="{{ a.name }}">
+            {% if a.avatar %}<img src="{{ a.avatar }}" alt="{{ a.name }}" loading="lazy"{% if a.avatar_style %} style="{{ a.avatar_style }}"{% endif %}>{% else %}<span class="auth-fb">{{ a.initials }}</span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        <button class="auth-chev next" type="button" aria-label="Scroll authors right" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
+      </nav>
+      {% endif %}
+      {% if search %}
+      <div class="search" data-search data-search-base="{{ search_base }}" data-search-manifest="{{ search_manifest }}">
+        <button class="search-toggle" type="button" data-tip="Search" aria-label="Search" aria-expanded="false" aria-controls="searchPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+        <div class="search-panel" id="searchPanel" hidden>
+          <input class="search-input" type="search" placeholder="Search…" aria-label="Search posts" autocomplete="off" spellcheck="false">
+          <ul class="search-results" aria-label="Search results"></ul>
+          <p class="search-empty" hidden>No results.</p>
+        </div>
+      </div>
+      {% endif %}
+      <div class="feeds" data-open="false">
+        <div class="feeds-track"><div class="feeds-inner" id="feedsTrack">
+          <a class="feed" href="{{ base_path }}rss.xml" data-tip="RSS" aria-label="RSS feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
+          <a class="feed" href="{{ base_path }}atom.xml" data-tip="Atom" aria-label="Atom feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
+          <a class="feed" href="{{ base_path }}feed.json" data-tip="JSON" aria-label="JSON feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
+        </div></div>
+        <button class="feeds-toggle" id="feedsToggle" type="button" aria-expanded="false" aria-controls="feedsTrack" aria-label="Show subscribe links"><svg class="feeds-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+      </div>
+      <div class="menu">
+        <button class="menu-btn" id="menuToggle" type="button" aria-expanded="false" aria-controls="menuPanel" aria-label="Open menu"><svg class="menu-ico" viewBox="0 0 64 48" aria-hidden="true"><path d="M19,15 L45,15 C72,15 58,50 42,34 L19,11"></path><path d="M19,24 L45,24"></path><path d="M45,33 L19,33 C-6,33 6,50 14.9822874,41 L45,11"></path></svg></button>
+        <nav class="menu-panel" id="menuPanel" aria-label="Menu">
+          <div class="menu-inner">
+            {% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
+            <div class="menu-foot">
+              <span class="menu-foot-label">Theme</span>
+              <button class="tt" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Toggle colour theme"><span class="tt-knob"></span></button>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="post-wrap{% if not toc and not series_parts %} solo{% endif %}">
+  {% if toc or series_parts %}
+  <aside class="rail">
+    {% if toc %}
+    <nav class="toc">
+      <div class="toc-title">Contents</div>
+      {% for h in toc %}<a class="lvl-{{ h.level }}" href="#{{ h.id }}">{{ h.text }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+    {% if series_parts %}
+    <nav class="series-nav" aria-label="Series">
+      <div class="series-title">{{ series_name|default:"In this series" }}</div>
+      <ol class="series-list">
+        {% for s in series_parts %}<li><a href="{{ s.url }}"{% if s.active %} class="active" aria-current="page"{% endif %}><span class="series-num">{{ s.number }}.</span> {{ s.title }}</a></li>{% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
+  </aside>
+  {% endif %}
+
+  <main id="main" class="post-main h-entry">
+    <a class="u-url u-uid" href="{{ permalink }}" hidden aria-hidden="true"></a>
+    <header class="post-hero">
+      <a class="back" href="{{ base_path }}">← {{ site_title }}</a>
+      <div style="margin-top:1.5rem">
+        {% if category %}<span class="eyebrow">{{ category }}</span>{% endif %}
+        {% if draft %}<span class="eyebrow">Draft</span>{% endif %}
+        {% if embargoed %}<span class="eyebrow">Embargoed · {{ embargo_until }}</span>{% endif %}
+      </div>
+      <h1 class="p-name">{{ title }}</h1>
+      {% if description %}<p class="dek p-summary">{{ description }}</p>{% endif %}
+      <div class="byline">
+        <div class="av">{% if author_avatar %}<img src="{{ author_avatar }}" alt="{{ author_name }}"{% if author_avatar_style %} style="{{ author_avatar_style }}"{% endif %}>{% else %}{{ author_initials|default:"·" }}{% endif %}</div>
+        <div>
+          <div class="nm">{{ author_name|default:site_title }}</div>
+          <div class="mt">{% if date %}<time class="dt-published" datetime="{{ date }}">{{ date }}</time> · {% endif %}{{ read_time }} min read</div>
+        </div>
+      </div>
+      {% if has_translations %}<nav class="post-langs" aria-label="Available languages">{% for t in translations %}{% if t.current %}<span class="post-lang is-current" aria-current="true" lang="{{ t.lang }}">{{ t.label }}</span>{% else %}<a class="post-lang" href="{{ t.url }}" hreflang="{{ t.lang }}" lang="{{ t.lang }}">{{ t.label }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+    </header>
+
+    {% if has_audio %}<figure class="post-audio" data-audioplayer data-src="{{ audio }}" data-label-play="{{ audio_play }}" data-label-pause="{{ audio_pause }}"><figcaption>{{ audio_listen }}</figcaption><audio controls preload="none" src="{{ audio }}"></audio></figure>{% endif %}
+
+    {% if hero %}<figure class="cover"><img src="{{ hero }}" alt="{{ hero_alt }}"{% if hero_style %} style="{{ hero_style }}"{% endif %}></figure>{% endif %}
+
+    <article class="prose e-content">{{ content|safe }}</article>
+
+    <footer class="post-foot">
+      {% if tags %}<div class="tags">{% for tg in tags %}<a class="chip" href="{{ tg.url }}">#{{ tg.name }}</a>{% endfor %}</div>{% endif %}
+      {% if author_name %}
+      <div class="note p-author h-card">
+        <div class="av">{% if author_avatar %}<img class="u-photo" src="{{ author_avatar }}" alt="{{ author_name }}"{% if author_avatar_style %} style="{{ author_avatar_style }}"{% endif %}>{% else %}{{ author_initials }}{% endif %}</div>
+        <div>
+          <div class="nm">{% if author_url %}<a class="p-name u-url" href="{{ author_url }}" rel="me">{{ author_name }}</a>{% else %}<span class="p-name">{{ author_name }}</span>{% endif %}</div>
+          {% if author_bio %}<div class="bio p-note">{{ author_bio }}</div>{% endif %}
+          {% if author_links %}<div class="note-links">{% for l in author_links %}<a href="{{ l.url }}" rel="me">{% if l.silo %}<span class="silo" aria-hidden="true">{{ l.silo }}</span>{% endif %}{{ l.label }}</a>{% endfor %}</div>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {# "Also posted on…" — mf2 u-syndication links (manual list now; syndication ledger later). #}
+      {{ syndication_html|safe }}
+    </footer>
+
+    {# Engine-rendered Downloads list (no JS). Drop-in; or build your own from the `attachments` list. #}
+    {{ attachments_html|safe }}
+
+    {# Webmentions: sibling of the content <article> (never read by TTS). asset mode bakes mentions_html; mentions.js refreshes/populates from data-mentions. mentions_enabled is false unless the site configures webmention.display. #}
+    {% if mentions_enabled %}
+    <section class="responses" {{ mentions_attrs|safe }} aria-label="Responses">{{ mentions_html|safe }}</section>
+    {% endif %}
+  </main>
+</div>
+
+<footer class="foot"><span>Published with colophon</span></footer>
+
+<script defer src="{{ base_path }}app.js"></script>
+{% if has_translations %}<script>(function(){var nav=document.querySelector('.post-langs');if(!nav)return;var cur=(document.documentElement.lang||'en').toLowerCase().split('-')[0];var alts=[].slice.call(nav.querySelectorAll('a[hreflang]'));var prefs=(navigator.languages||[navigator.language||'']).map(function(l){return (l||'').toLowerCase().split('-')[0];});var pick=null;for(var p=0;p<prefs.length&&!pick;p++){if(prefs[p]===cur)return;for(var j=0;j<alts.length;j++){if(alts[j].getAttribute('hreflang').toLowerCase().split('-')[0]===prefs[p]){pick=alts[j];break;}}}if(!pick)return;var key='press-lang-dismissed';try{if(localStorage.getItem(key))return;}catch(e){}var bar=document.createElement('div');bar.className='lang-suggest';bar.setAttribute('role','region');bar.setAttribute('aria-label','Language suggestion');var msg=document.createElement('span');msg.textContent='Also available in ';var go=document.createElement('a');go.className='lang-suggest-go';go.href=pick.href;go.setAttribute('hreflang',pick.getAttribute('hreflang'));go.setAttribute('lang',pick.getAttribute('hreflang'));go.textContent=pick.textContent;var x=document.createElement('button');x.type='button';x.className='lang-suggest-x';x.setAttribute('aria-label','Dismiss');x.textContent='×';x.addEventListener('click',function(){bar.parentNode&&bar.parentNode.removeChild(bar);try{localStorage.setItem(key,'1');}catch(e){}});bar.appendChild(msg);bar.appendChild(go);bar.appendChild(x);document.body.appendChild(bar);})();</script>{% endif %}
+{% if has_audio %}<script defer src="{{ base_path }}player.js"></script>{% endif %}
+{% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
+{% if mentions_enabled or has_syndication %}<link rel="stylesheet" href="{{ base_path }}mentions.css">{% endif %}{% if mentions_enabled %}<script defer src="{{ base_path }}mentions.js"></script>{% endif %}
+{% if has_code %}
+<link rel="stylesheet" href="{{ base_path }}vendor/highlight/github-dark.min.css">
+<script defer src="{{ base_path }}vendor/highlight/highlight.min.js" onload="hljs.highlightAll()"></script>
+{% endif %}
+{% if has_math %}
+<link rel="stylesheet" href="{{ base_path }}vendor/katex/katex.min.css">
+<script defer src="{{ base_path }}vendor/katex/katex.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.math').forEach(function(el){try{katex.render(el.textContent,el,{displayMode:el.classList.contains('math-display'),throwOnError:false});}catch(e){}});});</script>
+{% endif %}
+{% if has_mermaid %}
+<script defer src="{{ base_path }}vendor/mermaid/mermaid.min.js" onload="mermaid.initialize({startOnLoad:true,theme:(document.documentElement.dataset.theme==='light'?'default':'dark')})"></script>
+{% endif %}
+{% if glossary_head %}{{ glossary_head|safe }}{% endif %}
+{% if analytics_head %}{{ analytics_head|safe }}{% endif %}
+</body>
+</html>

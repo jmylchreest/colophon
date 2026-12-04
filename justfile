@@ -24,7 +24,7 @@ test:
 # run JavaScript search parity and browser rendering tests
 test-js:
     cd search && go test ./... >/dev/null && node --test search.test.mjs
-    node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs
+    node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs internal/docref/client.test.mjs
 
 # vet + golangci-lint
 lint:

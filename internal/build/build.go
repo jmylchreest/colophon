@@ -32,6 +32,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/telemetry"
 	"github.com/jmylchreest/colophon/internal/webmention"
 	"github.com/jmylchreest/colophon/markdown"
+	"github.com/jmylchreest/colophon/search"
 )
 
 // Result summarises a build.
@@ -213,17 +214,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		now = time.Now()
 	}
 
-	docs, err := gatherDocuments(cfg, opts.Log)
-	if err != nil {
-		return Result{}, err
-	}
-	if opts.Showcase {
-		if c, s, err := showcase.Document(); err != nil {
-			opts.Log.Step("BUILD", "", "warn", "showcase: "+err.Error())
-		} else {
-			docs = append(docs, sourceDoc{doc: c, src: s})
-		}
-	}
 	// Routes: publish supplies fully-resolved rules via opts.Routes; a plain build resolves
 	// an empty route base_url from the target publisher's configured public_url (no network).
 	routes := opts.Routes
@@ -231,6 +221,25 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		routes = resolveRoutesFromConfig(site.Routing, cfg)
 	}
 	router := core.NewRouter(routes, opts.Publishers)
+	manuals, err := loadManual(cfg, site, basePath, outDir, router)
+	if err != nil {
+		return Result{}, err
+	}
+	docs, err := gatherDocuments(cfg, opts.Log)
+	if err != nil {
+		return Result{}, err
+	}
+	if opts.Showcase {
+		manualPath := ""
+		if site.Documentation != nil {
+			manualPath = basePath + "docs/"
+		}
+		if c, s, err := showcase.Document(manualPath); err != nil {
+			opts.Log.Step("BUILD", "", "warn", "showcase: "+err.Error())
+		} else {
+			docs = append(docs, sourceDoc{doc: c, src: s})
+		}
+	}
 	// Where the browser reader loads the search index from: the routed object-store URL when
 	// _search/ is routed, else the local base_path. The manifest name is environment-specific so
 	// several environments can share one bucket without their roots colliding. Both are
@@ -286,15 +295,42 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// written records every output path so a post-build sweep can remove stale files
 	// (deleted posts, renamed slugs) that no longer belong in the tree.
 	written := make(map[string]struct{})
-	write := func(rel string, b []byte) error {
+	// A manual writes release pages and immutable objects beneath the site output. Keep
+	// the filesystem boundary in force even if a previous build left a symlink there.
+	var outputRoot *os.Root
+	if manuals != nil {
+		outputRoot, err = os.OpenRoot(outDir)
+		if err != nil {
+			return Result{}, err
+		}
+		defer func() { _ = outputRoot.Close() }()
+	}
+	writeOutput := func(rel string, b []byte) error {
 		full := filepath.Join(outDir, rel)
-		if err := writeFile(full, b); err != nil {
+		if outputRoot != nil {
+			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+				return err
+			}
+			if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
+				return err
+			}
+		} else if err := writeFile(full, b); err != nil {
 			return err
 		}
 		written[full] = struct{}{}
 		return nil
 	}
 
+	write := writeOutput
+	if manuals != nil {
+		write = func(rel string, data []byte) error {
+			name := filepath.ToSlash(filepath.Clean(rel))
+			if name == "docs" || strings.HasPrefix(name, "docs/") {
+				return fmt.Errorf("output %q conflicts with the documentation mount", rel)
+			}
+			return writeOutput(rel, data)
+		}
+	}
 	// Produce audio (recorded copies + generated readings) up front — before pages render and
 	// feeds are written — so a failed or uncached clip leaves no broken player or enclosure:
 	// its size stays 0 and the page's audio fields are cleared.
@@ -388,6 +424,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// the nav menu rather than the chronological list/feeds. Posts drive the list, tags,
 	// authors and feeds; every page (post or static) still renders its own document.
 	navPages := navLinks(pages, basePath)
+	if manuals != nil {
+		navPages = append(navPages, map[string]any{"title": "Documentation", "url": basePath + "docs/"})
+	}
 
 	// Reconstruct post series from backward predecessor links, attaching each member's computed
 	// series state to its page (in place, so the posts copies + list maps below carry it). Only
@@ -650,6 +689,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if manuals != nil && len(pages) == 0 {
+		index = redirectStub(absURL(site.BaseURL, "docs/"), basePath+"docs/")
+	}
 	if err := write("index.html", index); err != nil {
 		return Result{}, err
 	}
@@ -681,7 +723,11 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 	}
 
-	if err := writeFeeds(write, site, cfg, formats, pages); err != nil {
+	feedPages := pages
+	if manuals != nil {
+		feedPages = append(append([]page{}, pages...), manuals.sitePages()...)
+	}
+	if err := writeFeeds(write, site, cfg, formats, feedPages); err != nil {
 		return Result{}, err
 	}
 	opts.Log.Detail("BUILD", "", "feeds", strings.Join(formats, " "), "sitemap", true, "robots", true)
@@ -716,15 +762,26 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
-	if err := writeSearchIndex(write, pages, site, basePath, opts.Env, opts.Log); err != nil {
+	var currentManual []search.Doc
+	if manuals != nil {
+		currentManual = manuals.latest().searchDocs
+	}
+	if err := writeSearchDocuments(write, pages, currentManual, site, basePath, opts.Env, opts.Log); err != nil {
 		return Result{}, err
 	}
 
+	manualCount := 0
+	if manuals != nil {
+		if err := manuals.emit(writeOutput, eng, chrome, opts.Env); err != nil {
+			return Result{}, err
+		}
+		manualCount = len(feedPages) - len(pages)
+	}
 	if err := sweep(outDir, written); err != nil {
 		return Result{}, err
 	}
 	emitBuildTelemetry(opts.Telemetry, site, docs, pages)
-	return Result{Pages: len(pages), OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
+	return Result{Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
 }
 
 // referencedStems is the set of generated-cache stems this build pointed at — AI image

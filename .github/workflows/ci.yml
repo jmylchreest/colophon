@@ -67,7 +67,7 @@ jobs:
         working-directory: search
 
       - name: Test browser renderers
-        run: node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs
+        run: node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs internal/docref/client.test.mjs
 
   lint:
     name: Lint

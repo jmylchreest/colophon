@@ -1,0 +1,4 @@
+{% extends "layouts/press.html" %}
+{% block extra_head %}<link rel="stylesheet" href="{{ base_path }}docs/manual.css?v={{ manual_css_version }}">
+{% if has_api_tester %}<script data-docref-client defer src="{{ base_path }}docs/client.js?v={{ manual_client_version }}"></script>{% endif %}{% endblock %}
+{% block page_body %}{% include "manual-content.html" %}{% endblock %}

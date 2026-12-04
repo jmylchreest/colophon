@@ -4,6 +4,7 @@ End-user guides for authoring, theming and publishing a colophon site.
 
 - **[Authoring content](content.md)** — frontmatter, supported Markdown, the rich blocks
   (maths, diagrams, callouts, code) and how they render, wikilinks, embeds and images.
+- **[Versioned manuals](manual-authoring.md)** cover release-specific navigation, search and content reuse. The [reference guide](manual-references.md) describes OpenAPI and code fences.
 - **[Themes](themes.md)** — selecting a theme, per-environment theme overrides, writing or
   overriding a theme, the template variables, and progressive enhancement.
 - **[SEO & social](seo.md)** — the `seo:` frontmatter block and the canonical / Open Graph /

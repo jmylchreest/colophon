@@ -37,14 +37,14 @@ const searchBase = "_search"
 // searchEnabled reports whether a site opts into visitor-facing search.
 func searchEnabled(site core.Site) bool { return site.Search.Enabled() }
 
-// writeSearchIndex emits the static search index and the browser reader under _search/ when the
+// writeSearchDocuments emits the static search index and the browser reader under _search/ when the
 // site enables search. Index files are content-addressed, so the incremental publisher only
 // uploads what changed; the reader is a fixed filename.
-func writeSearchIndex(write func(string, []byte) error, pages []page, site core.Site, basePath, env string, log *clog.Logger) error {
+func writeSearchDocuments(write func(string, []byte) error, pages []page, manual []search.Doc, site core.Site, basePath, env string, log *clog.Logger) error {
 	if !searchEnabled(site) {
 		return nil
 	}
-	docs := pagesToSearchDocs(pages, basePath)
+	docs := append(pagesToSearchDocs(pages, basePath), manual...)
 	man, err := search.Build(docs, searchWriter{write: write}, search.BuildOptions{
 		ManifestName: searchManifestName(site.ID, env),
 		Fuzzy:        site.Search.FuzzyEnabled(),
@@ -125,11 +125,33 @@ func pagesToSearchDocs(pages []page, basePath string) []search.Doc {
 // the content pipeline but emits nothing, and ignores Site.Search — CLI search is always
 // available (PLAN §8), independent of whether the public site exposes a search box.
 func SearchIndex(cfg *config.Config, opts Options) (*search.Index, error) {
+	return SearchIndexForVersion(cfg, opts, "")
+}
+
+// SearchIndexForVersion restricts ranking to one manual release when version is set.
+func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*search.Index, error) {
 	if len(cfg.Sites) == 0 {
 		return nil, fmt.Errorf("no sites configured")
 	}
 	site := cfg.Sites[0]
 	basePath := resolveBasePath(opts.BasePath, site.BaseURL)
+	router := core.NewRouter(resolveRoutesFromConfig(site.Routing, cfg), opts.Publishers)
+	manuals, err := loadManual(cfg, site, basePath, "", router)
+	if err != nil {
+		return nil, err
+	}
+	var current []search.Doc
+	if manuals != nil {
+		for _, r := range manuals.releases {
+			if r.version == version {
+				return search.NewIndex(r.searchDocs, search.BuildOptions{Fuzzy: true})
+			}
+		}
+		current = manuals.latest().searchDocs
+	}
+	if version != "" {
+		return nil, fmt.Errorf("unknown documentation version %q", version)
+	}
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now()
@@ -138,14 +160,13 @@ func SearchIndex(cfg *config.Config, opts Options) (*search.Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	router := core.NewRouter(resolveRoutesFromConfig(site.Routing, cfg), opts.Publishers)
 	pages, _, _, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, nil, nil, false, nil)
 	if err != nil {
 		return nil, err
 	}
 	// CLI search is always typo-tolerant (the in-memory trigram map is cheap) — the agent surface
 	// should be forgiving regardless of whether the public site enables fuzzy.
-	return search.NewIndex(pagesToSearchDocs(pages, basePath), search.BuildOptions{Fuzzy: true})
+	return search.NewIndex(append(pagesToSearchDocs(pages, basePath), current...), search.BuildOptions{Fuzzy: true})
 }
 
 var (

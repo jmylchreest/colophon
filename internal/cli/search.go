@@ -12,9 +12,10 @@ import (
 // It always works (independent of the site's public search setting) — it's the agent/CLI
 // surface (PLAN §8). It builds an in-memory index from the current content and ranks the query.
 type SearchCmd struct {
-	Query string `arg:"" optional:"" help:"Search query"`
-	Limit int    `help:"Maximum results" default:"20"`
-	JSON  bool   `help:"Output JSON"`
+	Query       string `arg:"" optional:"" help:"Search query"`
+	DocsVersion string `help:"Search only this documentation release"`
+	Limit       int    `help:"Maximum results" default:"20"`
+	JSON        bool   `help:"Output JSON"`
 }
 
 func (c *SearchCmd) Run() error {
@@ -28,7 +29,7 @@ func (c *SearchCmd) Run() error {
 	// A discard logger: indexing is a query-time means, not a build — its progress/warnings
 	// shouldn't print (and must never pollute --json on stdout).
 	quiet := clog.Discard()
-	ix, err := build.SearchIndex(cfg, build.Options{Log: quiet})
+	ix, err := build.SearchIndexForVersion(cfg, build.Options{Log: quiet}, c.DocsVersion)
 	if err != nil {
 		return err
 	}

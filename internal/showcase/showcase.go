@@ -8,11 +8,13 @@
 package showcase
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/markdown"
@@ -48,8 +50,9 @@ func Glossary() map[string]core.GlossaryEntry {
 }
 
 // Document parses the embedded showcase markdown into a content document plus a source that
-// serves the embedded assets, ready to inject into a build.
-func Document() (core.Content, core.Source, error) {
+// serves the embedded assets, ready to inject into a build. manualPath is the site-relative
+// path to an installed documentation collection, including any hosting prefix.
+func Document(manualPath string) (core.Content, core.Source, error) {
 	raw, err := files.ReadFile("showcase.md")
 	if err != nil {
 		return core.Content{}, nil, fmt.Errorf("read embedded showcase: %w", err)
@@ -58,6 +61,12 @@ func Document() (core.Content, core.Source, error) {
 	if err != nil {
 		return core.Content{}, nil, fmt.Errorf("parse embedded showcase: %w", err)
 	}
+	link := ""
+	if manualPath != "" {
+		u := url.URL{Path: manualPath}
+		link = "[Explore this site's documentation](<" + u.EscapedPath() + ">)"
+	}
+	body = bytes.Replace(body, []byte("<!-- installed-manual-link -->"), []byte(link), 1)
 	c := core.Content{
 		Document:   markdown.Document{Frontmatter: fm, Body: string(body)},
 		SourcePath: Slug + ".md",

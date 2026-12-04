@@ -94,6 +94,9 @@ type Source struct {
 func (s *Source) ID() string     { return s.id }
 func (s *Source) Driver() string { return "obsidian" }
 
+// ScanDirectories reports the selected note folders inside the vault.
+func (s *Source) ScanDirectories() []string { return s.scanRoots }
+
 // Warnings reports non-fatal problems found during the last Documents call (e.g. a note
 // matched by more than one path). It satisfies core.Warner.
 func (s *Source) Warnings() []string { return s.warnings }

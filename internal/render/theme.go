@@ -150,6 +150,9 @@ func (t *themeSource) has(name string) bool {
 	return false
 }
 
+//go:embed manual-content.html
+var manualContent []byte
+
 func (t *themeSource) read(name string) ([]byte, error) {
 	if t.diskDir != "" {
 		if b, err := os.ReadFile(filepath.Join(t.diskDir, filepath.FromSlash(name))); err == nil {
@@ -163,6 +166,9 @@ func (t *themeSource) read(name string) ([]byte, error) {
 		} else {
 			lastErr = err
 		}
+	}
+	if name == "manual-content.html" {
+		return manualContent, nil
 	}
 	if lastErr == nil {
 		lastErr = fs.ErrNotExist

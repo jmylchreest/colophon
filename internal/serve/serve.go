@@ -533,6 +533,19 @@ func (s *Server) watch(ctx context.Context) {
 	for _, d := range []string{"content", "themes"} {
 		addTree(w, filepath.Join(s.root, d))
 	}
+	watchManual := func() {
+		s.mu.RLock()
+		cfg := s.cfg
+		s.mu.RUnlock()
+		for _, site := range cfg.Sites {
+			if site.Documentation != nil {
+				if dir, err := cfg.DocumentationRoot(site); err == nil {
+					addTree(w, dir)
+				}
+			}
+		}
+	}
+	watchManual()
 	configPath := filepath.Join(s.root, config.ConfigFile)
 	_ = w.Add(configPath)
 
@@ -561,6 +574,7 @@ func (s *Server) watch(ctx context.Context) {
 			if configDirty {
 				configDirty = false
 				s.reconfigure()
+				watchManual()
 			} else {
 				s.markAllDirty() // the next page request rebuilds; until then serve the cache
 				s.broadcast()

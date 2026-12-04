@@ -1,6 +1,7 @@
 package build
 
 import (
+	stdhtml "html"
 	"math"
 	"net/url"
 	"regexp"
@@ -38,7 +39,7 @@ func isEmptyContent(html string) bool {
 func tableOfContents(html string) []map[string]any {
 	var toc []map[string]any
 	for _, m := range hHeadingRE.FindAllStringSubmatch(html, -1) {
-		text := strings.TrimSpace(tagRE.ReplaceAllString(m[3], ""))
+		text := stdhtml.UnescapeString(strings.TrimSpace(tagRE.ReplaceAllString(m[3], "")))
 		if text != "" {
 			toc = append(toc, map[string]any{"level": m[1], "id": m[2], "text": text})
 		}

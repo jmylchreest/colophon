@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="{{ lang }}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta_title }} · {{ site_title }}</title>
+{{ seo_head|safe }}
+<link rel="stylesheet" href="{{ base_path }}style.css">
+<link rel="stylesheet" href="{{ base_path }}docs/manual.css?v={{ manual_css_version }}">
+{% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
+{{ feed_head|safe }}
+{% if has_api_tester %}<script data-docref-client defer src="{{ base_path }}docs/client.js?v={{ manual_client_version }}"></script>{% endif %}
+</head><body class="manual-minimal">
+<a href="#main">Skip to content</a>
+<header><a href="{{ base_path }}">{{ site_title }}</a></header>
+{% include "manual-content.html" %}
+<footer><a href="{{ base_path }}">Return to {{ site_title }}</a></footer>
+</body></html>

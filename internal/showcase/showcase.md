@@ -413,6 +413,26 @@ Three inline markers steer the split where structure isn't enough:
 <noslide>…dropped from the deck…</noslide>
 ```
 
+## Software documentation
+
+A documentation collection adds a release selector, a nested page menu and an outline of the current page. The two fences below show how a manual can include a source declaration and describe an HTTP operation.
+
+````markdown
+```coderef
+file: ./testdata/lang.go
+symbol: LangMatches
+```
+
+```openapi
+spec: ./feed.yaml
+operationId: getFeed
+```
+````
+
+A code reference displays the source read at build time. An OpenAPI reference displays the method, path, parameters and responses. Eligible read-only operations also offer a request form.
+
+<!-- installed-manual-link -->
+
 ## Horizontal rule
 
 ```markdown
