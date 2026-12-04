@@ -18,6 +18,12 @@ assets. Three themes ship built in:
 More themes (`flux`, `signal`, `obsidian`) live in [`contrib/themes/`](#community-themes-contribthemes)
 and are installed by copying them into your project.
 
+## Colour preference
+
+Press and its variants offer Light, Dark and System in the theme menu. System follows changes to the device preference and clears any saved override. A saved Light or Dark choice follows the reader between pages. The selector supports arrow keys and respects reduced motion.
+
+Project themes with custom navigation can include `{% include "layouts/appearance-head.html" %}` in the document head and `{% include "layouts/appearance.html" %}` in the navigation. Both partials and their assets are inherited from Press.
+
 ## Selecting a theme
 
 Set it on the site, and optionally override it per environment — handy for previewing a theme

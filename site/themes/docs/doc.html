@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>var d=document.documentElement;d.classList.add('js');var t;try{t=localStorage.getItem('press-theme')}catch(e){}d.dataset.theme=t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';</script>
+{% include "layouts/appearance-head.html" %}
 <title>{{ meta_title }} · {{ site_title }}</title>
 {{ seo_head|safe }}
 <link rel="stylesheet" href="{{ base_path }}style.css">
@@ -45,7 +45,7 @@
             {% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
             <div class="menu-foot">
               <span class="menu-foot-label">Theme</span>
-              <button class="tt" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Toggle colour theme"><span class="tt-knob"></span></button>
+              {% include "layouts/appearance.html" %}
             </div>
           </div>
         </nav>

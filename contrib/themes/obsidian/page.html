@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>document.documentElement.classList.add('js');try{document.documentElement.dataset.theme=localStorage.getItem('obsidian2-theme')||'dark';}catch(e){}</script>
+{% include "layouts/appearance-head.html" %}
 <title>{{ meta_title }} · {{ site_title }}</title>
 {{ seo_head|safe }}
 <link rel="stylesheet" href="{{ base_path }}style.css">
@@ -28,7 +28,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="tt" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode"><span class="tt-knob"></span></button>
+      {% include "layouts/appearance.html" %}
     </div>
   </div>
 </nav>
@@ -107,7 +107,7 @@
 
 <script>
 window.addEventListener('scroll', () => { const d = document.documentElement; document.getElementById('prog').style.width = (d.scrollTop / (d.scrollHeight - d.clientHeight) * 100) + '%'; });
-(function(){ var tt=document.getElementById('themeToggle'), r=document.documentElement; function apply(t){ r.dataset.theme=t; if(tt) tt.setAttribute('aria-checked', t==='dark'); } apply(r.dataset.theme||'dark'); if(tt) tt.addEventListener('click', function(){ var t=r.dataset.theme==='dark'?'light':'dark'; apply(t); try{localStorage.setItem('obsidian2-theme',t);}catch(e){} }); })();
+
 </script>
 {% if has_code %}<link rel="stylesheet" href="{{ base_path }}vendor/highlight/github-dark.min.css"><script defer src="{{ base_path }}vendor/highlight/highlight.min.js" onload="hljs.highlightAll()"></script>{% endif %}
 {% if has_math %}<link rel="stylesheet" href="{{ base_path }}vendor/katex/katex.min.css"><script defer src="{{ base_path }}vendor/katex/katex.min.js"></script><script>document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.math').forEach(function(el){try{katex.render(el.textContent,el,{displayMode:el.classList.contains('math-display'),throwOnError:false});}catch(e){}});});</script>{% endif %}
