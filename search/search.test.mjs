@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { analyze, createReader, highlight, snippet, countMatches, trigrams, levenshtein, maxEditDist } from './search.js';
+import { analyze, createReader, createMultiReader, highlight, snippet, countMatches, trigrams, levenshtein, maxEditDist } from './search.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -64,4 +64,128 @@ test('query ranking matches Go on the emitted fixture', async () => {
       );
     }
   }
+});
+
+const fixtureRoot = join(here, 'testdata/fixture');
+
+// Serve Go-emitted fixtures at independent origins with per-deployment manifest names.
+// Optionally replace an individual response to exercise CORS/network error handling.
+function fixtureSite(manifest, override) {
+  const directory = new URL('.', manifest).href;
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({url, init});
+    assert.ok(url.startsWith(directory), `unexpected fetch outside ${directory}`);
+    const path = url === manifest ? 'manifest.json' : url.slice(directory.length);
+    const bytes = readFileSync(join(fixtureRoot, path));
+    return (override && await override(path, bytes, init)) || new Response(bytes);
+  };
+  return {fetch, calls};
+}
+
+test('multi-reader keeps site identity and interleaves real fixture rankings in source order', async () => {
+  const first = 'https://index.example/a/manifest-preview.json';
+  const second = 'https://blog.example/site/_search/manifest-live.json';
+  const a = fixtureSite(first, (file, bytes) => {
+    if (!file.startsWith('fragment/')) return;
+    const fragment = JSON.parse(bytes);
+    fragment.url = 'guide' + fragment.url; // site-relative URL on a CDN-hosted corpus
+    return Response.json(fragment);
+  });
+  const b = fixtureSite(second, (file, bytes) => {
+    if (!file.startsWith('fragment/')) return;
+    const fragment = JSON.parse(bytes);
+    fragment.url = '/site' + fragment.url; // Go sites under a base_path already include it
+    return Response.json(fragment);
+  });
+  const docs = createReader({url: first, siteURL: 'https://docs.example/app', fetch: a.fetch});
+  const blog = createReader({url: second, fetch: b.fetch});
+  const both = createMultiReader([{name: 'Manual', reader: docs}, {name: 'Blog', reader: blog}]);
+  const {results, unavailable} = await both.queryWithStatus('go', 4);
+  assert.deepEqual(unavailable, []);
+  assert.deepEqual(results.map(r => [r.source, r.id, r.url]), [
+    ['Manual', '/go/', 'https://docs.example/app/guide/go/'],
+    ['Blog', '/go/', 'https://blog.example/site/go/'],
+    ['Manual', '/tigris/', 'https://docs.example/app/guide/tigris/'],
+    ['Blog', '/tigris/', 'https://blog.example/site/tigris/'],
+  ]);
+  const requests = a.calls.length + b.calls.length;
+  assert.deepEqual(await both.query('go', 4), results);
+  assert.equal(a.calls.length + b.calls.length, requests, 'cached second query');
+  assert.equal((await both.query('go', 0)).length, 6, 'unbounded local API remains available');
+  for (const {init} of [...a.calls, ...b.calls]) {
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.referrerPolicy, 'no-referrer');
+    assert.ok(init.signal instanceof AbortSignal);
+  }
+});
+
+test('unsupported manifest, transient error and timeout each isolate their site and recover', async () => {
+  const manifest = 'https://example.org/shared/manifest.json';
+  const healthy = fixtureSite(manifest);
+  for (const failure of ['http', 'timeout', 'version', 'analyzer', 'redirect']) {
+    let first = true;
+    const site = fixtureSite(manifest, (file, bytes) => {
+      if (file !== 'manifest.json' || !first) return;
+      first = false;
+      if (failure === 'http') return new Response('temporarily offline', {status: 503});
+      if (failure === 'timeout') return new Promise(() => {});
+      if (failure === 'redirect') return {ok: true, redirected: true};
+      const value = JSON.parse(bytes);
+      if (failure === 'version') value.v++;
+      else value.analyzer = 'other';
+      return Response.json(value);
+    });
+    const multi = createMultiReader([
+      {name: 'Healthy', reader: createReader({url: manifest, fetch: healthy.fetch})},
+      {name: 'Retry', reader: createReader({url: manifest, fetch: site.fetch, timeoutMs: failure === 'timeout' ? 200 : 5000})},
+    ]);
+    const partial = await multi.queryWithStatus('bread', 2);
+    assert.deepEqual(partial.unavailable, ['Retry'], failure);
+    assert.deepEqual(partial.results.map(r => r.source), ['Healthy']);
+    const recovered = await multi.queryWithStatus('bread', 2);
+    assert.deepEqual(recovered.unavailable, [], failure);
+    assert.deepEqual(recovered.results.map(r => r.source), ['Healthy', 'Retry']);
+  }
+});
+
+test('URL readers constrain data requests to the manifest directory', async () => {
+  const url = 'https://indexes.example/tenant/corpus.json';
+  for (const file of ['../shard', '/other', '//other.example/x', 'https://other.example/f',
+    'index/%2e%2e/q', 'index/a%2fb', 'fragment/%252e%252e/private', 'index\\outside']) {
+    for (const badFragment of [true, false]) {
+      const site = fixtureSite(url, (path, bytes) => {
+        if (path !== 'manifest.json') return;
+        const m = JSON.parse(bytes);
+        if (badFragment) m.docs['/bread/'].frag = file;
+        else m.shards.find(s => s.lo === 'b').file = file;
+        return Response.json(m);
+      });
+      await assert.rejects(createReader({url, fetch: site.fetch}).query('bread'), /resource/);
+      assert.equal(site.calls.length, badFragment ? 2 : 1, `invalid path reached transport: ${file}`);
+    }
+  }
+});
+
+test('URL readers backfill unsafe result links and reject invalid configurations', async () => {
+  const url = 'https://index.example/manifest.json';
+  const siteURL = 'https://manual.example';
+  for (const unsafe of ['data:text/plain,hello', 'javascript:void(0)', '//other.example/page',
+    'https://other.example/path', 'https://user:pass@manual.example/page', null]) {
+    const site = fixtureSite(url, (path, bytes) => {
+      if (!path.startsWith('fragment/')) return;
+      const f = JSON.parse(bytes);
+      if (f.url === '/go/') f.url = unsafe;
+      return Response.json(f);
+    });
+    const [result] = await createReader({url, siteURL, fetch: site.fetch}).query('go', 1);
+    assert.equal(result.url, siteURL + '/tigris/');
+  }
+  for (const value of ['ftp://host/manifest.json', '/manifest.json', 'https://user:pass@host/manifest.json']) {
+    assert.throws(() => createReader({url: value}));
+    assert.throws(() => createReader({url, siteURL: value}));
+  }
+  const reader = createReader({url});
+  assert.throws(() => createMultiReader([{name: 'a', reader}, {name: 'a', reader}]));
 });

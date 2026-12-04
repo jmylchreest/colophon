@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
+import test from 'node:test';
+
+class Element {
+  constructor() { this.listeners = {}; this.children = []; this.attrs = {}; }
+  setAttribute(name, value) { this.attrs[name] = value; }
+  removeAttribute(name) { delete this.attrs[name]; }
+  addEventListener(event, listener) { this.listeners[event] = listener; }
+  append(...children) { this.children.push(...children); }
+  set textContent(value) { this.text = value; this.children = []; }
+  get textContent() { return this.text || ''; }
+}
+
+test('the emitted search UI labels hits, retains available matches and distinguishes failures from no results', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'colophon-search-ui-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const controls = Object.fromEntries(['toggle', 'panel', 'input', 'results', 'empty'].map(key => [`.search-${key}`, new Element()]));
+  const root = {dataset: {searchBase: '/blog/_search/', searchManifest: 'manifest-local.json'}, querySelector: selector => controls[selector]};
+  const doc = new Element();
+  doc.querySelector = () => root;
+  doc.createElement = () => new Element();
+  doc.createTextNode = text => ({textContent:text});
+  globalThis.document = doc;
+  globalThis.location = new URL('https://journal.example/blog/');
+  const readers = [];
+  globalThis.readerFixture = {create: opts => { readers.push(opts); return {}; }, batches: {
+    partial: {results:[{title:'A handbook', url:'https://docs.example/guide/', source:'Handbook'}], unavailable:['Journal']},
+    empty: {results: [], unavailable: []},
+    offline: {results: [], unavailable: ['Handbook', 'Journal']},
+  }};
+  t.after(() => {delete globalThis.document; delete globalThis.location; delete globalThis.readerFixture;});
+  await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+  await writeFile(join(dir, 'search-reader.js'), `export const createReader = globalThis.readerFixture.create;
+    export const createMultiReader = () => ({queryWithStatus: async q => globalThis.readerFixture.batches[q]});
+    export const highlight = text => [{text}]; export const snippet = highlight;`);
+  const source = await readFile(new URL('./search-ui.js', import.meta.url), 'utf8');
+  await writeFile(join(dir, 'ui.mjs'), source + '\nattachSearch({name:"Journal",manifest:"manifest-local.json",sources:[{name:"Handbook",url:"https://store.example/handbook.json",site_url:"https://docs.example/"}]});');
+  await import(pathToFileURL(join(dir, 'ui.mjs')).href);
+  const input = controls['.search-input'], list = controls['.search-results'], status = controls['.search-empty'];
+  assert.equal(status.attrs.role, 'status');
+  async function query(value, expected) {
+    input.value = value; input.listeners.input();
+    for (let n=0;n<100 && status.textContent!==expected;n++) await delay(15);
+    assert.equal(status.textContent, expected); assert.equal(status.hidden, false);
+  }
+  await query('partial','Search unavailable for Journal.');
+  const link = list.children[0].children[0];
+  assert.equal(link.href, 'https://docs.example/guide/');
+  assert.equal(link.children.find(el=>el.className==='search-hit-source').textContent,'Handbook');
+  assert.deepEqual(readers,[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',siteURL:'https://docs.example/'}]);
+  await query('empty','No results.'); assert.equal(list.children.length, 0);
+  await query('offline','Search unavailable for Handbook, Journal.');
+
+  // A release-scoped page uses the same UI script and selects a separate local manifest.
+  root.dataset.searchBase = pathToFileURL(dir).href + '/';
+  root.dataset.searchManifest = 'release-1.json';
+  await writeFile(join(dir, 'search.js'), `export const createReader = opts => ({query: async () => {
+    if (opts.manifest !== 'release-1.json') throw new Error('wrong release'); return [];
+  }});`);
+  await import(pathToFileURL(join(dir, 'ui.mjs')).href + '?scoped');
+  await query('offline','No results.');
+  assert.equal(readers.length, 2);
+});

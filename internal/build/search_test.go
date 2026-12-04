@@ -1,6 +1,8 @@
 package build
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -92,5 +94,44 @@ func TestPagesToSearchDocs(t *testing.T) {
 	docs = pagesToSearchDocs(pages, "")
 	if docs[1].URL != "/about/" {
 		t.Errorf("empty base_path link = %q, want /about/", docs[1].URL)
+	}
+}
+
+func TestPublishSearchDiscovery(t *testing.T) {
+	site := core.Site{ID: "journal", Title: "Journal", BaseURL: "https://journal.example/blog/", Search: core.SearchConfig{Mode: "lexical"}}
+	remote := core.SearchSource{Name: `Reference & <guides>`, URL: "https://indexes.example/store/manifest-123.json", SiteURL: "https://docs.example/"}
+	for _, tc := range []struct {
+		description, base, expected string
+		federation                  bool
+	}{
+		{"mapped prefix", "/example/_search/", "https://journal.example/example/_search/", false},
+		{"routed index", "https://objects.example/bucket/_search/", "https://objects.example/bucket/_search/", true},
+	} {
+		t.Run(tc.description, func(t *testing.T) {
+			files := map[string][]byte{}
+			write := func(name string, data []byte) error { files[name] = data; return nil }
+			site.Search.Sources = nil
+			if tc.federation {
+				site.Search.Sources = []core.SearchSource{remote}
+			}
+			if err := writeSearchUI(write, site, tc.base, searchManifestName(site.ID, "production")); err != nil {
+				t.Fatal(err)
+			}
+			var entry core.SearchSource
+			if err := json.Unmarshal(files["search-index.json"], &entry); err != nil {
+				t.Fatal(err)
+			}
+			if entry.Name != "Journal" || entry.URL != tc.expected+searchManifestName("journal", "production") || entry.SiteURL != site.BaseURL {
+				t.Errorf("descriptor: %+v", entry)
+			}
+			js := string(files["search-ui.js"])
+			if tc.federation {
+				if !bytes.Equal(files["search-reader.js"], readerJS) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
+					t.Error("unexpected federation bootstrap or missing local reader")
+				}
+			} else if files["search-reader.js"] != nil || !strings.Contains(js, "attachSearch(null)") {
+				t.Error("unexpected single-site assets")
+			}
+		})
 	}
 }

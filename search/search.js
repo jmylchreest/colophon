@@ -152,21 +152,107 @@ export function maxEditDist(term) {
   return [...term].length <= 4 ? 1 : 2;
 }
 
-// createReader returns a search reader over an index whose manifest.json lives at opts.base.
-// opts.fetch overrides the global fetch (used in tests). The reader caches the manifest and every
-// shard/fragment it loads.
+// A manifest can live in an object store while its links belong to a separate public site.
+function httpURL(value, base) {
+  if (typeof value !== 'string' || !value || value.trim() !== value || /[\u0000-\u001f\u007f\\]/u.test(value)) {
+    throw new TypeError('Invalid search URL');
+  }
+  const url = new URL(value, base);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+    throw new TypeError('Search URLs require HTTP(S) without credentials');
+  }
+  return url;
+}
+
+function resourceURL(directory, file) {
+  if (typeof file !== 'string' || !file || /[?#:\\]/u.test(file)) {
+    throw new TypeError('Invalid search index resource path');
+  }
+  // A CDN may decode segments before normalising its path. Reject encoded separators,
+  // traversal, and double encoding in addition to checking the resolved origin and path.
+  for (const part of file.split('/')) {
+    if (part === '.') continue;
+    const decoded = decodeURIComponent(part);
+    if (!decoded || decoded === '.' || decoded === '..' || /[%/\\\u0000-\u001f\u007f]/u.test(decoded)) {
+      throw new TypeError('Invalid search index resource segment');
+    }
+  }
+  const url = new URL(file, directory);
+  if (url.origin !== directory.origin || !url.pathname.startsWith(directory.pathname)) {
+    throw new TypeError('Search index resource is outside the manifest directory');
+  }
+  return url.href;
+}
+
+function resultURL(value, site) {
+  try {
+    const url = httpURL(value, site);
+    if (url.origin === site.origin) return url.href;
+  } catch { /* Discard this fragment and keep other results searchable. */ }
+  return null;
+}
+
+// The deadline includes the manifest, all shards and all result fragments for one query.
+function withDeadline(run, ms) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('Search index request timed out');
+      controller.abort(error);
+      reject(error);
+    }, ms);
+  });
+  return Promise.race([deadline, run(controller.signal)]).finally(() => clearTimeout(timer));
+}
+
+// Remote shards are compressed on disk. Limit the expanded JSON bytes before parsing, so
+// manifest and fragment responses and decompressed shards have the same memory bound.
+async function readRemoteJSON(body) {
+  let bytes = 0;
+  const bounded = body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      bytes += chunk.byteLength;
+      if (bytes > 32 * 1024 * 1024) throw new RangeError('Search index resource exceeds 32 MiB');
+      controller.enqueue(chunk);
+    },
+  }));
+  return new Response(bounded).json();
+}
+
+// Pass {base, manifest?} for a local index, or {url, siteURL?} for an absolute manifest URL.
 export function createReader(opts) {
-  const base = opts.base.endsWith('/') ? opts.base : opts.base + '/';
-  const manifestName = opts.manifest || 'manifest.json'; // per-environment root, shards are shared
-  const doFetch = opts.fetch || ((url) => fetch(url));
+  const remote = opts.url === undefined ? null : httpURL(opts.url);
+  const base = remote ? new URL('.', remote) : opts.base.replace(/\/?$/, '/');
+  const manifestURL = remote ? remote.href : base + (opts.manifest || 'manifest.json');
+  const site = remote ? httpURL(opts.siteURL ?? remote.origin) : null;
+  if (site && !site.pathname.endsWith('/')) site.pathname += '/';
+  const timeout = opts.timeoutMs ?? 5000;
+  if (remote && (!Number.isInteger(timeout) || timeout <= 0 || timeout > 2147483647)) {
+    throw new RangeError('timeoutMs must be a positive timer duration');
+  }
+  const doFetch = opts.fetch || ((url, init) => globalThis.fetch(url, init));
   const shardCache = new Map();
   const fragCache = new Map();
   let manifest = null;
 
-  async function loadManifest() {
+  async function request(url, signal) {
+    const res = remote ? await doFetch(url, {
+      credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal,
+    }) : await doFetch(url);
+    if (res.ok === false || (remote && res.redirected)) throw new Error('Search index request failed');
+    return res;
+  }
+
+  async function getManifest(signal) {
     if (!manifest) {
-      const res = await doFetch(base + manifestName);
-      manifest = await res.json();
+      const res = await request(manifestURL, signal);
+      const data = remote ? await readRemoteJSON(res.body) : await res.json();
+      if (data.v !== 1 || data.analyzer !== 'simple-1') throw new Error('Unsupported search index format');
+      // The Go writer serialises an empty shard slice as null.
+      if (data.shards === null) data.shards = [];
+      if (!Array.isArray(data.shards) || !data.docs || !data.bm25) throw new Error('Invalid search index manifest');
+      manifest = data;
     }
     return manifest;
   }
@@ -189,12 +275,12 @@ export function createReader(opts) {
 
   // fuzzyCandidates returns index terms within the edit-distance budget of a query token, gathered
   // from the trigram shards — the same set the Go engine derives in-memory, so results match.
-  async function fuzzyCandidates(m, qt) {
+  async function fuzzyCandidates(m, qt, signal) {
     const cand = new Set();
     for (const g of trigrams(qt)) {
       const sh = trigramShardFor(m, g);
       if (!sh) continue;
-      const data = await loadShard(sh.file); // same gzip-json as postings shards
+      const data = await loadShard(sh.file, signal); // same gzip-json as postings shards
       for (const t of data[g] || []) cand.add(t);
     }
     const budget = maxEditDist(qt);
@@ -203,29 +289,30 @@ export function createReader(opts) {
     return out;
   }
 
-  async function loadShard(file) {
+  async function loadShard(file, signal) {
     if (shardCache.has(file)) return shardCache.get(file);
-    const res = await doFetch(base + file);
+    const res = await request(remote ? resourceURL(base, file) : base + file, signal);
     // Shards are gzipped at rest; decompress in-browser so no server Content-Encoding is needed.
     const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
-    const text = await new Response(stream).text();
-    const data = JSON.parse(text);
+    const data = remote ? await readRemoteJSON(stream) : await new Response(stream).json();
     shardCache.set(file, data);
     return data;
   }
 
-  async function loadFragment(file) {
+  async function loadFragment(file, signal) {
     if (fragCache.has(file)) return fragCache.get(file);
-    const res = await doFetch(base + file);
-    const data = await res.json();
+    const res = await request(remote ? resourceURL(base, file) : base + file, signal);
+    const data = remote ? await readRemoteJSON(res.body) : await res.json();
+    if (remote && (typeof data.title !== 'string' || typeof data.excerpt !== 'string' ||
+        (data.text !== undefined && typeof data.text !== 'string'))) throw new Error('Invalid search fragment');
     fragCache.set(file, data);
     return data;
   }
 
   // query ranks documents against q with BM25 and returns up to limit results (all if limit <= 0),
   // each with { id, url, title, excerpt, meta, score }. Identical math + tie-break to Go's Search.
-  async function query(q, limit = 10) {
-    const m = await loadManifest();
+  async function runQuery(q, limit, signal) {
+    const m = await getManifest(signal);
     const terms = [...new Set(analyze(q))];
     const N = m.docCount;
     const { k1, b } = m.bm25;
@@ -240,7 +327,7 @@ export function createReader(opts) {
       const s = shardForTerm(m, term);
       let hit = false;
       if (s) {
-        const shard = await loadShard(s.file);
+        const shard = await loadShard(s.file, signal);
         for (const indexTerm in shard) {
           if (indexTerm.startsWith(term)) {
             matched.set(indexTerm, shard[indexTerm]);
@@ -250,10 +337,10 @@ export function createReader(opts) {
       }
       // Fuzzy fallback: only when the token had no exact/prefix match and the index has trigrams.
       if (!hit && m.trigrams && m.trigrams.length) {
-        for (const cand of await fuzzyCandidates(m, term)) {
+        for (const cand of await fuzzyCandidates(m, term, signal)) {
           const cs = shardForTerm(m, cand);
           if (!cs) continue;
-          const cshard = await loadShard(cs.file);
+          const cshard = await loadShard(cs.file, signal);
           if (cshard[cand]) matched.set(cand, cshard[cand]);
         }
       }
@@ -274,14 +361,16 @@ export function createReader(opts) {
     const ranked = [...scores.entries()].sort(
       (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)
     );
-    const top = limit > 0 ? ranked.slice(0, limit) : ranked;
 
     const results = [];
-    for (const [docId, score] of top) {
-      const frag = await loadFragment(m.docs[docId].frag);
+    for (const [docId, score] of ranked) {
+      if (limit > 0 && results.length >= limit) break;
+      const frag = await loadFragment(m.docs[docId].frag, signal);
+      const url = remote ? resultURL(frag.url, site) : frag.url;
+      if (remote && !url) continue;
       results.push({
         id: docId,
-        url: frag.url,
+        url,
         title: frag.title,
         excerpt: frag.excerpt,
         text: frag.text || '',
@@ -292,5 +381,59 @@ export function createReader(opts) {
     return results;
   }
 
+  function query(q, limit = 10) {
+    if (!remote) return runQuery(q, limit);
+    return withDeadline(signal => runQuery(q, limit, signal), timeout).catch(error => {
+      // A deployment may have replaced a bad manifest. Keep successful immutable resources.
+      manifest = null;
+      throw error;
+    });
+  }
+
+  function loadManifest() {
+    return remote ? withDeadline(getManifest, timeout) : getManifest();
+  }
+
   return { query, analyze, loadManifest };
+}
+
+// BM25 scores reflect a single corpus. Merge by ordinal rank within each source, with
+// configured source order breaking ties, and preserve source-local document identities.
+export function createMultiReader(sources) {
+  const names = new Set();
+  const sites = sources.map(({name, reader}) => {
+    if (typeof name !== 'string' || !name.trim() || names.has(name) || typeof reader?.query !== 'function') {
+      throw new TypeError('Search sources require unique names and a reader');
+    }
+    names.add(name);
+    return {name, reader};
+  });
+
+  async function queryWithStatus(q, limit = 10) {
+    const batches = await Promise.allSettled(sites.map(async ({reader}) => reader.query(q, limit)));
+    const unavailable = [];
+    const available = [];
+    let count = 0;
+    for (const [i, batch] of batches.entries()) {
+      const name = sites[i].name;
+      if (batch.status === 'rejected' || !Array.isArray(batch.value)) unavailable.push(name);
+      else {
+        available.push({name, rows: batch.value});
+        count = Math.max(count, batch.value.length);
+      }
+    }
+    const results = [];
+    for (let rank = 0; rank < count; rank++) {
+      for (const {name, rows} of available) {
+        if (rank < rows.length) results.push({...rows[rank], source: name});
+        if (limit > 0 && results.length >= limit) return {results, unavailable};
+      }
+    }
+    return {results, unavailable};
+  }
+
+  async function query(q, limit = 10) {
+    return (await queryWithStatus(q, limit)).results;
+  }
+  return {query, queryWithStatus};
 }

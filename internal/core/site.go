@@ -107,8 +107,28 @@ func (o *SlidesOverride) Apply(base SlidesConfig) SlidesConfig {
 //	  mode: lexical     # off (default) | lexical    [semantic reserved]
 //	  fuzzy: true       # typo-tolerant matching (trigram + Levenshtein); larger index
 type SearchConfig struct {
-	Mode  string `yaml:"mode,omitempty"`
-	Fuzzy bool   `yaml:"fuzzy,omitempty"`
+	Mode    string         `yaml:"mode,omitempty"`
+	Fuzzy   bool           `yaml:"fuzzy,omitempty"`
+	Sources []SearchSource `yaml:"sources,omitempty"`
+}
+
+// SearchSource identifies a separately published visitor index and the site that owns its hits.
+type SearchSource struct {
+	Name    string         `yaml:"name" json:"name"`
+	URL     string         `yaml:"url" json:"url"`
+	SiteURL string         `yaml:"site_url,omitempty" json:"site_url,omitempty"`
+	Unknown map[string]any `yaml:",remain" json:"-"`
+}
+
+// SearchLabel names the local index alongside explicitly configured remote sources.
+func (s Site) SearchLabel() string {
+	if title := strings.TrimSpace(s.Title); title != "" {
+		return title
+	}
+	if s.ID != "" {
+		return s.ID
+	}
+	return "This site"
 }
 
 // UnmarshalText decodes the string shorthand into Mode, so `search: lexical` keeps working

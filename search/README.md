@@ -51,6 +51,57 @@ const results = await reader.query("programming", 8); // [{ id, url, title, exce
 It loads `manifest.json` once, fetches only the shards the query needs (gunzipping them in-browser
 via `DecompressionStream`), scores BM25, and fetches only the fragments it shows.
 
+### Search multiple sites
+
+Import the reader module from the site hosting the search form. Each source supplies its own
+manifest, shards and fragments. For a published Colophon site, open `search-index.json` at
+the site root. Pass the descriptor’s `url` to `createReader` and its public `site_url` as
+`siteURL`. If the descriptor gives a relative manifest URL, resolve it against the site’s
+public URL first. To use the stock search box, see [Search across two Colophon sites](../docs/publishing.md#search-across-two-colophon-sites).
+
+```js
+import { createReader, createMultiReader } from "/_search/search.js";
+
+const search = createMultiReader([
+  { name: "Blog", reader: createReader({ url: "https://blog.example/_search/manifest.json" }) },
+  { name: "Manual", reader: createReader({
+    url: "https://cdn.example/manual-index/manifest-prod.json",
+    siteURL: "https://docs.example/product/",
+  }) },
+]);
+const { results, unavailable } = await search.queryWithStatus("programming", 8);
+```
+
+`results` has up to eight hits across both sites. Each hit includes its `source` name and its
+absolute public `url`. `unavailable` lists the sources that failed for this query. The next
+query retries them. Use `search.query(text, limit)` when you only need the hits. With either
+method the default limit is ten, and a nonpositive limit returns all matches. Site names must
+be unique. To combine corpora with different BM25 statistics, the reader interleaves their
+first-ranked hits in configuration order, followed by their second-ranked hits, and so on.
+A document ID belongs to its source, so different sites can both publish `/install/`.
+
+### Can a source use semantic search?
+
+Yes. The built-in `createReader` searches a static BM25 index. The browser’s
+`createMultiReader` accepts any reader with a `query(text, limit)` method that returns
+ranked results (or a promise for them). For example, you can supply your own semantic
+reader alongside the blog reader. Have it return hits with public page URLs and titles
+in display order. The merger adds the source name and interleaves by position, so BM25
+scores and vector similarities can stay on their own scales. Building or querying an
+embedding index requires your own reader today.
+
+### Remote index URLs
+
+In URL mode, `url` is the absolute manifest URL. Data files resolve within its directory.
+Relative result links resolve against `siteURL` as a directory, and root-relative result
+links resolve against its origin. The default public site is the manifest's origin. If an
+index lives on a CDN, supply the public site's URL explicitly. Only HTTP(S) links on that
+public origin are returned. The index host must permit CORS reads of its manifest, shards
+and fragments by the site hosting the search form. Requests omit credentials and referrers
+and reject redirects. Each decoded data file may contain up to 32 MiB of JSON. A URL reader
+allows five seconds per query by default. Set `timeoutMs` to change that deadline, or pass
+`fetch` to supply a transport. The `base` form above keeps the index's original result URLs.
+
 ## Parity
 
 The Go builder and the JS reader must agree. `analyze()` is specified once (SPEC §6) and tested on
