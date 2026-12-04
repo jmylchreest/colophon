@@ -1,0 +1,50 @@
+# colophon project configuration — docs.colophon.blog.
+# The content/ tree is GENERATED: run `go run ./tools/gendocs` from the Colophon repo root
+# (or `just gendocs`) to regenerate it from docs/ and the CLI's --help output.
+# Any value may reference the environment with {env:VAR} or {env:VAR:-default}.
+# Deploy secrets are resolved from the environment, never stored here.
+
+sites:
+  - id: docs
+    title: "colophon docs"
+    tagline: "Guides and reference for the colophon static site generator"
+    base_url: "{env:SITE_URL:-https://docs.colophon.blog}"
+    theme: docs                  # local override of press — see themes/docs/
+    documentation:
+      directory: manual
+      git:
+        tag_prefix: v
+        imports_from: "{env:MANUAL_BRANCH:-main}"
+        branches:
+          - {name: dev, ref: "{env:MANUAL_BRANCH:-main}"}
+    federation:
+      feeds: [rss, atom, json]
+    search:
+      mode: lexical
+      fuzzy: true                # docs queries are typo-prone; trigram tolerance helps
+
+# Publishers are pure mechanism (how to deploy). Environments decide what/where.
+publishers:
+  - id: local
+    driver: local
+    path: ./dist
+  - id: cf
+    driver: cloudflare-pages
+    project: "{env:CF_PAGES_PROJECT:-colophon-docs}"
+    account_id: "79a88b508f514858c44da83019efbd83"
+
+environments:
+  - name: production           # colophon publish --env production --allow-publish
+    publish: [cf]
+    allow_publish: false       # gate: require --allow-publish to deploy
+    base_url: https://docs.colophon.blog
+    overrides:
+      cf: { branch: main }
+
+  - name: preview
+    publish: [cf]
+    overrides:
+      cf: { branch: preview }  # cf derives the preview branch alias
+
+  - name: dist                 # local copy; ungated, no creds
+    publish: [local]

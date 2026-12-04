@@ -1,0 +1,49 @@
+name: Publish the Colophon documentation
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'pull_request' && 'docs-check' || 'docs-production' }}
+    concurrency:
+      group: docs-${{ github.event.pull_request.number || 'production' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Select the proposed manual for a pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          git branch manual-review HEAD
+          echo MANUAL_BRANCH=manual-review >> "$GITHUB_ENV"
+      - name: Prepare documentation from the checkout
+        run: |
+          go build -o "$RUNNER_TEMP/colophon" ./cmd/colophon
+          go run ./tools/gendocs -bin "$RUNNER_TEMP/colophon"
+      - name: Check editions and render both the reference and manual
+        working-directory: site
+        run: |
+          "$RUNNER_TEMP/colophon" docs plan
+          "$RUNNER_TEMP/colophon" build
+          test -s public/docs/branches/dev/index.html
+          test -s public/cli/index.html
+      - name: Publish to docs.colophon.blog
+        if: github.event_name != 'pull_request'
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/colophon" publish --env production --allow-publish'

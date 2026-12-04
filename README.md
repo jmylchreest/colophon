@@ -198,3 +198,7 @@ fixtures/        end-to-end example sites
 ## License
 
 [Apache License 2.0](LICENSE) © John Mylchreest.
+
+## Publishing the Colophon manual
+
+The [documentation site](site/) publishes from this repository. Edit current pages in `site/manual/` alongside the code. Main publishes the development edition and stable release tags publish the manual they contain. The [Actions workflow](.github/workflows/docs-site.yml) also regenerates the CLI reference and publishes both to docs.colophon.blog. The separate website repository owns colophon.blog.
