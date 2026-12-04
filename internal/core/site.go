@@ -114,10 +114,11 @@ type SearchConfig struct {
 
 // SearchSource identifies a separately published visitor index and the site that owns its hits.
 type SearchSource struct {
-	Name    string         `yaml:"name" json:"name"`
-	URL     string         `yaml:"url" json:"url"`
-	SiteURL string         `yaml:"site_url,omitempty" json:"site_url,omitempty"`
-	Unknown map[string]any `yaml:",remain" json:"-"`
+	Name     string         `yaml:"name" json:"name"`
+	URL      string         `yaml:"url,omitempty" json:"url,omitempty"`
+	Discover string         `yaml:"discover,omitempty" json:"discover,omitempty"`
+	SiteURL  string         `yaml:"site_url,omitempty" json:"site_url,omitempty"`
+	Unknown  map[string]any `yaml:",remain" json:"-"`
 }
 
 // SearchLabel names the local index alongside explicitly configured remote sources.

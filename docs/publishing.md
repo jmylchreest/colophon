@@ -381,13 +381,7 @@ that a cross-origin index needs, set automatically by `--create`).
 
 ### Search across two Colophon sites
 
-A site's `search.sources` adds independently published indexes to its visitor search box. For example, to search a journal at `colophon.blog` and its handbook at `docs.colophon.blog`, enable `search: lexical` on both sites and publish the handbook first. Each search-enabled build writes `search-index.json` at the site's public root. Open the deployed descriptor to get the manifest URL for that environment and its public result site.
-
-```sh
-curl -fsS https://docs.colophon.blog/search-index.json
-```
-
-Copy `url` and `site_url` from that response into the journal configuration. The hex suffix below is illustrative. Colophon derives the actual manifest filename from the site and environment IDs. It stays stable when content changes.
+A site's `search.sources` adds independently published indexes to its visitor search box. For example, to search a journal at `colophon.blog` and its handbook at `docs.colophon.blog`, enable `search: lexical` on both sites and publish the handbook first. Each search-enabled build writes `search-index.json` at the site's public root. Set `discover` to the handbook’s public directory. The visitor’s browser reads the descriptor on its first search to find the current manifest.
 
 ```yaml
 sites:
@@ -398,15 +392,14 @@ sites:
       mode: lexical
       sources:
         - name: Handbook
-          url: https://docs.colophon.blog/_search/manifest-01234567.json
-          site_url: https://docs.colophon.blog/
+          discover: https://docs.colophon.blog/
 ```
 
 Rebuild and publish the journal. A query runs against the journal and the handbook. Results carry their site labels and open the original page or section directly. The reader interleaves one hit per source at each rank, starting with the local site. A failed or timed-out source is identified in the results panel, and readers can open matches from the available sites. A page that explicitly selects a different local manifest, such as a release-specific manual, keeps its scoped search. A source can also point directly to a specific remote release manifest. Each site's CLI `colophon search` continues to query that project's local content.
 
-The configured `url` points to an actual index manifest. The root `search-index.json` descriptor also works for a subpath deployment, for example `https://example.org/manual/search-index.json`. Give each source a distinct display name, including the local site's title. Source configuration is public and accepts absolute HTTP or HTTPS URLs without credentials.
+For a subpath deployment, use `discover: https://example.org/manual/`. For a specific release, set `url` to the release manifest instead of setting `discover`. Each source needs a unique display name.
 
-When the handbook routes `_search/**` to object storage, its descriptor's `url` points to that storage host and `site_url` identifies the handbook. Keep `site_url` in this case so links open on the handbook's origin. It is optional for an index served by the same origin as its pages. Configure the index host to allow anonymous CORS GET requests from the journal's origin for the manifest, shards and fragments. For example, serve `Access-Control-Allow-Origin: https://colophon.blog` on each of those resources. A wholly public index may send `*`. In a two-way setup, configure access on both hosts and list each peer on the other site. If the source has no configured `base_url`, resolve the descriptor’s relative `url` against its public origin and supply its public `site_url`. An HTTPS journal needs HTTPS index URLs. Each publisher supplies its own browser code. Clients fetch only index data from a configured source.
+When the index lives on a CDN, discovery reads the manifest from the descriptor’s `url` and opens results on the public site. Set `site_url` explicitly if the intended result origin differs from the discovery site, or if you pin a CDN manifest. Allow anonymous cross-origin GET requests from the journal on the descriptor, manifest, shards and fragments. For example, send `Access-Control-Allow-Origin: https://colophon.blog` on those resources. In a two-way setup each site lists its peer. An HTTPS site needs HTTPS resources.
 
 ## Routing assets to an object store
 
