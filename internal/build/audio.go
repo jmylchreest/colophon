@@ -18,7 +18,6 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
-	"github.com/jmylchreest/colophon/internal/retry"
 )
 
 // resolvedSpeech is one speech profile resolved to live state: its rendered settings, loaded
@@ -573,11 +572,9 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		}
 		res, err := gen.Generate(context.Background(), j.req)
 		if err != nil {
-			if retry.IsRateLimited(err) {
-				if previous, ok := j.cachedFallback(); ok {
-					previous.logArgs = append(previous.logArgs, "reason", err.Error())
-					return previous
-				}
+			if previous, ok := j.cachedFallback(); ok {
+				previous.logArgs = append(previous.logArgs, "reason", err.Error())
+				return previous
 			}
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
