@@ -51,6 +51,42 @@ const results = await reader.query("programming", 8); // [{ id, url, title, exce
 It loads `manifest.json` once, fetches only the shards the query needs (gunzipping them in-browser
 via `DecompressionStream`), scores BM25, and fetches only the fragments it shows.
 
+### Search multiple sites
+
+Import the reader module from the site hosting the search form. Each source supplies its own
+manifest, shards and fragments. The browser fetches JSON and gzip data from those locations.
+
+```js
+import { createReader, createMultiReader } from "/_search/search.js";
+
+const search = createMultiReader([
+  { name: "Blog", reader: createReader({ url: "https://blog.example/_search/manifest.json" }) },
+  { name: "Manual", reader: createReader({
+    url: "https://cdn.example/manual-index/manifest-prod.json",
+    siteURL: "https://docs.example/product/",
+  }) },
+]);
+const { results, unavailable } = await search.queryWithStatus("programming", 8);
+```
+
+`results` has up to eight hits across both sites. Each hit includes its `source` name and its
+absolute public `url`. `unavailable` lists the sources that failed for this query. The next
+query retries them. Use `search.query(text, limit)` when you only need the hits. With either
+method the default limit is ten, and a nonpositive limit returns all matches. Site names must
+be unique. To combine corpora with different BM25 statistics, the reader interleaves their
+first-ranked hits in configuration order, followed by their second-ranked hits, and so on.
+A document ID belongs to its source, so different sites can both publish `/install/`.
+
+In URL mode, `url` is the absolute manifest URL. Data files resolve within its directory.
+Relative result links resolve against `siteURL` as a directory, and root-relative result
+links resolve against its origin. The default public site is the manifest's origin. If an
+index lives on a CDN, supply the public site's URL explicitly. Only HTTP(S) links on that
+public origin are returned. The index host must permit CORS reads of its manifest, shards
+and fragments by the site hosting the search form. Requests omit credentials and referrers
+and reject redirects. Each decoded data file may contain up to 32 MiB of JSON. A URL reader
+allows five seconds per query by default. Set `timeoutMs` to change that deadline, or pass
+`fetch` to supply a transport. The `base` form above keeps the index's original result URLs.
+
 ## Parity
 
 The Go builder and the JS reader must agree. `analyze()` is specified once (SPEC §6) and tested on
