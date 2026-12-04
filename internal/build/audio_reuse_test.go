@@ -1,12 +1,16 @@
 package build
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jmylchreest/colophon/internal/generate"
+	"github.com/jmylchreest/colophon/internal/retry"
 )
 
 func mustWrite(t *testing.T, path, body string) {
@@ -101,5 +105,30 @@ func TestSpeechContentStem_Identity(t *testing.T) {
 	}
 	if a == generate.SpeechContentStem("post", "different", nil) {
 		t.Error("different text must change the content stem")
+	}
+}
+
+type throttledSpeech struct{}
+
+func (throttledSpeech) Generate(context.Context, generate.SpeechRequest) (generate.SpeechResult, error) {
+	return generate.SpeechResult{}, retry.RateLimited(0, errors.New("limited"))
+}
+
+func TestThrottledSpeechKeepsUntimedReading(t *testing.T) {
+	ar, j := newTTSResolver(t, true)
+	j.untimedCache = filepath.Join(j.rs.cacheDir, "untimed.wav")
+	mustWrite(t, j.untimedCache, "previous reading")
+	withSpeechGen(j.rs, throttledSpeech{})
+	out := ar.produce(j, time.Now())
+	if string(out.bytes) != "previous reading" || j.publishedPath != genOutDir+"/untimed.wav" || j.size != 16 || fileExists(j.cache) {
+		t.Fatalf("fallback: %+v, job: %+v", out, j)
+	}
+	ar.jobs = map[string]*audioJob{j.outPath: j}
+	if !slices.Contains(referencedStems(nil, ar), "untimed") {
+		t.Fatal("doctor would prune the fallback recording")
+	}
+	mustWrite(t, j.untimedCache+".json", `{"provider":"other"}`)
+	if out := ar.produce(j, time.Now()); out.bytes != nil {
+		t.Fatal("used incompatible recording under exact reuse")
 	}
 }

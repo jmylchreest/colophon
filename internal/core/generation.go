@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // defaultProfile is the implicit name of the unnamed (default) generation block, so
@@ -84,13 +85,67 @@ func (g SpeechGen) ResolveProfile(name string) (SpeechGen, error) {
 // appends a closing note when any block was cued. Recognised types: code, math_display,
 // math_inline, table, diagram, inline_code. Callouts and blockquotes are always read.
 type SpeechTranscript struct {
-	Blocks map[string]string `yaml:"blocks,omitempty"`
-	WrapUp *bool             `yaml:"wrap_up,omitempty"`
+	Pauses           SpeechPauses      `yaml:"pauses,omitempty"`
+	StructuralPauses *bool             `yaml:"structural_pauses,omitempty"`
+	Blocks           map[string]string `yaml:"blocks,omitempty"`
+	WrapUp           *bool             `yaml:"wrap_up,omitempty"`
 	// ExpandAcronyms reads acronym glossary terms as their expansion in speech (SSH → "Secure
 	// Shell") so they're spoken as words, not letters. Nil/true → on. Only glossary entries that
 	// look like acronym expansions are affected (an all-caps term with a short Title-Case
 	// definition whose letters spell the acronym); ordinary terms like "Rust" are left alone.
 	ExpandAcronyms *bool `yaml:"expand_acronyms,omitempty"`
+}
+
+// SpeechPauses holds optional overrides so profiles can inherit individual timings.
+type SpeechPauses struct {
+	TitleBefore     *PauseDuration `yaml:"title_before,omitempty"`
+	TitleAfter      *PauseDuration `yaml:"title_after,omitempty"`
+	ParagraphBefore *PauseDuration `yaml:"paragraph_before,omitempty"`
+	ParagraphAfter  *PauseDuration `yaml:"paragraph_after,omitempty"`
+	ListItemBefore  *PauseDuration `yaml:"list_item_before,omitempty"`
+	ListItemAfter   *PauseDuration `yaml:"list_item_after,omitempty"`
+	// Older snapshots exposed these names. The last two apply only between siblings.
+	BeforeTitle  *PauseDuration `yaml:"before_title,omitempty"`
+	Title        *PauseDuration `yaml:"title,omitempty"`
+	ParagraphEnd *PauseDuration `yaml:"paragraph_end,omitempty"`
+	ListItem     *PauseDuration `yaml:"list_item,omitempty"`
+}
+
+// PauseDuration stores milliseconds at the precision supported by speech providers.
+type PauseDuration int
+
+func (d *PauseDuration) UnmarshalText(text []byte) error {
+	value, err := ParsePauseDuration(string(text))
+	if err == nil {
+		*d = value
+	}
+	return err
+}
+
+// ParsePauseDuration accepts unitless milliseconds and rounds once for all providers.
+func ParsePauseDuration(text string) (PauseDuration, error) {
+	raw := strings.TrimSpace(text)
+	if strings.Trim(raw, "0123456789.") == "" {
+		raw += "ms"
+	}
+	v, err := time.ParseDuration(raw)
+	if err != nil || v < 0 || v > 3*time.Second {
+		return 0, fmt.Errorf("invalid narration pause %q: use milliseconds or a duration from 0 to 3s", text)
+	}
+	if v == 0 {
+		return 0, nil
+	}
+	return PauseDuration(max(10, v.Round(10*time.Millisecond).Milliseconds())), nil
+}
+
+func (d PauseDuration) MarshalText() ([]byte, error) { return []byte(fmt.Sprintf("%dms", d)), nil }
+
+// Milliseconds returns the override or the caller's default.
+func (d *PauseDuration) Milliseconds(fallback int) int {
+	if d == nil {
+		return fallback
+	}
+	return int(*d)
 }
 
 // defaultSpeechBlocks: the visual blocks default to a spoken cue; inline math is dropped
@@ -255,7 +310,11 @@ func mergeSpeechGen(base, ov SpeechGen) SpeechGen {
 // mergeTranscript deep-merges block handlings and lets a profile flip the boolean toggles.
 func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 	out := base
+	if ov.StructuralPauses != nil {
+		out.StructuralPauses = ov.StructuralPauses
+	}
 	out.Blocks = mergeStrMap(base.Blocks, ov.Blocks)
+	out.Pauses = mergeSpeechPauses(base.Pauses, ov.Pauses)
 	if ov.WrapUp != nil {
 		out.WrapUp = ov.WrapUp
 	}
@@ -263,6 +322,30 @@ func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 		out.ExpandAcronyms = ov.ExpandAcronyms
 	}
 	return out
+}
+
+// mergeSpeechPauses resolves aliases within each profile so a child can override
+// a parent regardless of which spelling the parent used.
+func mergeSpeechPauses(base, ov SpeechPauses) SpeechPauses {
+	if ov.TitleBefore != nil || ov.BeforeTitle != nil {
+		base.TitleBefore, base.BeforeTitle = ov.TitleBefore, ov.BeforeTitle
+	}
+	if ov.TitleAfter != nil || ov.Title != nil {
+		base.TitleAfter, base.Title = ov.TitleAfter, ov.Title
+	}
+	if ov.ParagraphAfter != nil || ov.ParagraphEnd != nil {
+		base.ParagraphAfter, base.ParagraphEnd = ov.ParagraphAfter, ov.ParagraphEnd
+	}
+	if ov.ListItemAfter != nil || ov.ListItem != nil {
+		base.ListItemAfter, base.ListItem = ov.ListItemAfter, ov.ListItem
+	}
+	if ov.ParagraphBefore != nil {
+		base.ParagraphBefore = ov.ParagraphBefore
+	}
+	if ov.ListItemBefore != nil {
+		base.ListItemBefore = ov.ListItemBefore
+	}
+	return base
 }
 
 // mergeImageGen layers a profile (ov) over the default image block (base), mirroring

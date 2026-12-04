@@ -32,6 +32,7 @@ const (
 // mechanism (phoneme tags / uploaded pronunciation dictionaries) — so req.Pronunciation is
 // ignored by this driver.
 type elevenLabsSpeech struct {
+	retry    RetryPolicy
 	endpoint string // https://api.elevenlabs.io/v1/text-to-speech
 	apiKey   string
 	locator  *elevenLabsLocator // IPA pronunciation dictionary version, when synced
@@ -39,12 +40,13 @@ type elevenLabsSpeech struct {
 
 func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
 	var audio []byte
-	for _, chunk := range chunkText(req.Text, elevenLabsTextLimit) {
-		b, err := d.synth(ctx, req, chunk)
+	for _, chunk := range speechChunks(req, driverElevenLabs, elevenLabsTextLimit) {
+		b, err := synthChunk(ctx, d.retry, d.synth, req, chunk.text)
 		if err != nil {
 			return SpeechResult{}, err
 		}
 		audio = append(audio, b...)
+		audio = append(audio, make([]byte, chunk.pauseAfterMS*elevenLabsPCMRate/1000*2)...)
 	}
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")
@@ -53,9 +55,6 @@ func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (Spe
 }
 
 func (d *elevenLabsSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
-	// `say` respellings apply universally via text substitution. IPA entries need an uploaded
-	// pronunciation dictionary (a follow-up); they are ignored here.
-	text = applySayAliases(text, req.Pronunciation)
 	u := d.endpoint + "/" + url.PathEscape(req.Voice) + "?output_format=" + elevenLabsOutputFormat
 	body := map[string]any{"text": text, "model_id": req.Model}
 	if d.locator != nil {

@@ -7,7 +7,6 @@
 package build
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -37,8 +36,9 @@ import (
 
 // Result summarises a build.
 type Result struct {
-	Pages  int
-	OutDir string
+	EligibleRoutes []string // included content routes eligible for public release
+	Pages          int
+	OutDir         string
 	// NextEmbargo is the soonest future publish_after across non-draft content (the
 	// next time a production build would reveal a new post), or nil if none pending.
 	NextEmbargo *time.Time
@@ -49,6 +49,7 @@ type Result struct {
 
 // Options control a single build. They come from an Environment (or defaults).
 type Options struct {
+	PublishedRoutes map[string]bool // last successful full publish of this environment
 	// OutDir is where the canonical tree is written. Required.
 	OutDir string
 	// IncludeDrafts builds not-yet-public posts — drafts and embargoed (publish_after
@@ -81,7 +82,8 @@ type Options struct {
 	GenerateAI bool
 	// Regenerate forces a fresh render of generated media even when a cached rendition exists
 	// (re-voice audio / re-roll images); requires GenerateAI to actually produce.
-	Regenerate bool
+	Regenerate      bool
+	RegenerateAudio bool // refresh cached readings while retaining the image cache
 	// NoBackoff disables the provider rate-limit retry/backoff (it is on by default), so a
 	// rate-limited generation fails fast and warns instead of retrying.
 	NoBackoff bool
@@ -275,18 +277,13 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		glossary = mergeGlossary(cfg.Glossary, showcase.Glossary())
 	}
 	gr := newGenResolver(cfg.Generation.Image, opts.ImageProfile, cfg.Root, resolveSystemDefault(cfg, eng.Meta()), opts.Regenerate, opts.Log)
-	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
+	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate || opts.RegenerateAudio, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
 	// Rate-limit backoff for provider calls: retry by default (a TPM blip self-heals), disabled
 	// by --no-backoff so a rate limit then fails fast and warns. Set before any profile resolves.
 	if !opts.NoBackoff {
 		gr.retry = retryPolicyFor("IMAGE", opts.Log)
 		ar.retry = retryPolicyFor("AUDIO", opts.Log)
 	}
-	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log)
-	if err != nil {
-		return Result{}, err
-	}
-	opts.Log.Step("BUILD", "", "pages", len(pages), "assets", len(assets), "drafts", opts.IncludeDrafts)
 
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return Result{}, err
@@ -331,18 +328,22 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			return writeOutput(rel, data)
 		}
 	}
-	// Produce audio (recorded copies + generated readings) up front — before pages render and
-	// feeds are written — so a failed or uncached clip leaves no broken player or enclosure:
-	// its size stays 0 and the page's audio fields are cleared.
-	if err := ar.run(write, now); err != nil {
+	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: write})
+	if err != nil {
 		return Result{}, err
 	}
+	opts.Log.Step("BUILD", "", "pages", len(pages), "assets", len(assets), "drafts", opts.IncludeDrafts)
+
 	for i := range pages {
 		if pages[i].AudioOut == "" {
 			continue // external/passthrough recording, or no audio
 		}
 		if sz := ar.size(pages[i].AudioOut); sz > 0 {
 			pages[i].AudioBytes = sz
+			if selected := ar.jobs[pages[i].AudioOut].publishedPath; selected != "" {
+				pages[i].AudioOut = selected
+				pages[i].Audio, pages[i].AudioAbs = ar.urlFor(selected)
+			}
 		} else {
 			pages[i].Audio, pages[i].AudioAbs, pages[i].AudioType, pages[i].HasAudio = "", "", "", false
 		}
@@ -781,7 +782,13 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	emitBuildTelemetry(opts.Telemetry, site, docs, pages)
-	return Result{Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
+	var eligible []string
+	for _, p := range pages {
+		if !p.Draft && !p.Embargoed {
+			eligible = append(eligible, p.Slug)
+		}
+	}
+	return Result{EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
 }
 
 // referencedStems is the set of generated-cache stems this build pointed at — AI image
@@ -797,6 +804,9 @@ func referencedStems(gr *genResolver, ar *audioResolver) []string {
 		for _, j := range ar.jobs {
 			if j.kind == "tts" {
 				out = append(out, strings.TrimSuffix(path.Base(j.outPath), path.Ext(j.outPath)))
+				if j.publishedPath != "" && j.publishedPath != j.outPath {
+					out = append(out, strings.TrimSuffix(path.Base(j.publishedPath), path.Ext(j.publishedPath)))
+				}
 			}
 		}
 	}
@@ -859,6 +869,7 @@ func resolveSources(cfg *config.Config) ([]core.Source, error) {
 
 // included is a document that survived the draft/embargo filter, with its resolved slug.
 type included struct {
+	position  int
 	c         core.Content
 	src       core.Source
 	slug      string // routed slug (lang-prefixed for non-default languages)
@@ -880,7 +891,7 @@ type assetRef struct {
 // (includeDrafts false) when it is a draft or its publish_after is still in the future;
 // preview builds include both, marking embargoed ones. Two passes so wikilinks resolve
 // against every other document's URL.
-func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, baseURL string, siteSlides core.SlidesConfig, langs []string, defLang string, router *core.Router, gr *genResolver, ar *audioResolver, imageGen bool, log *clog.Logger) ([]page, []assetRef, *time.Time, error) {
+func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, baseURL string, siteSlides core.SlidesConfig, langs []string, defLang string, router *core.Router, gr *genResolver, ar *audioResolver, imageGen bool, log *clog.Logger, schedule *mediaSchedule) ([]page, []assetRef, *time.Time, error) {
 	var items []included
 	var next *time.Time
 	links := linkResolver{}
@@ -898,7 +909,7 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		// `/<lang>/…`. An explicit frontmatter `lang:` still applies when there's no filename infix.
 		slug, transKey, lang := resolveLangSlug(c.SourcePath, fm, langs, defLang)
 		links.add(c.SourcePath, slug, basePath)
-		items = append(items, included{c: c, src: sd.src, slug: slug, lang: lang, transKey: transKey, embargoed: embargoed})
+		items = append(items, included{position: len(items), c: c, src: sd.src, slug: slug, lang: lang, transKey: transKey, embargoed: embargoed})
 	}
 
 	// Collect referenced assets, co-located beside their page so the relative ref still
@@ -920,34 +931,56 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 			outPath: out,
 		})
 	}
-	for _, it := range items {
-		for _, r := range docRefs(it.c) {
-			addAsset(it, r.Ref)
-			gr.note(r.Ref, it.c.Frontmatter.ImageProfile) // register gen: refs (frontmatter hero/image + body embeds)
+	groups := [][]included{items}
+	if schedule != nil && (imageGen || ar.generateAI) {
+		var err error
+		groups, err = mediaGroups(items, links, basePath, baseURL, router, gr, ar, imageGen, schedule.published)
+		if err != nil {
+			return nil, nil, nil, err
 		}
 	}
-	// Produce generated images before rendering, so refs resolve to the real cached
-	// file (with the extension chosen from the bytes) rather than a guessed one.
-	if err := gr.ensure(imageGen, log, now); err != nil {
-		return nil, nil, nil, err
+	pages := make([]page, len(items))
+	for _, batch := range groups {
+		for _, it := range batch {
+			for _, r := range docRefs(it.c) {
+				addAsset(it, r.Ref)
+				gr.note(r.Ref, it.c.Frontmatter.ImageProfile) // register gen: refs (frontmatter hero/image + body embeds)
+			}
+		}
+		// Produce generated images before rendering, so refs resolve to the real cached
+		// file (with the extension chosen from the bytes) rather than a guessed one.
+		if err := gr.ensure(imageGen, log, now); err != nil {
+			return nil, nil, nil, err
+		}
+
+		if err := renderMediaBatch(batch, pages, links, siteSlides, basePath, baseURL, router, gr, ar); err != nil {
+			return nil, nil, nil, err
+		}
+
+		if schedule != nil {
+			if err := ar.run(schedule.write, now); err != nil {
+				return nil, nil, nil, err
+			}
+		}
 	}
 
-	md := sharedMarkdown
+	sort.SliceStable(pages, func(i, j int) bool { return pages[i].Date > pages[j].Date })
+	groupTranslations(pages, defLang, basePath, baseURL)
+	return pages, assets, next, nil
+}
 
-	pages := make([]page, 0, len(items))
-	for _, it := range items {
+func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSlides core.SlidesConfig, basePath, baseURL string, router *core.Router, gr *genResolver, ar *audioResolver) error {
+	for _, it := range batch {
 		fm := it.c.Frontmatter
-		var buf bytes.Buffer
-		body := preprocessCallouts(resolveWikilinks(rewriteAssetURLs(rewriteGenRefs(it.c.Body, fm.ImageProfile, basePath, baseURL, router, gr), it.slug, router), links))
-		if err := md.Convert([]byte(body), &buf); err != nil {
-			return nil, nil, nil, fmt.Errorf("%s: %w", it.c.SourcePath, err)
+		html, err := renderPostBody(it, links, basePath, baseURL, router, gr)
+		if err != nil {
+			return err
 		}
 
 		title := fm.Title
 		if title == "" {
 			title = it.slug
 		}
-		html := buf.String()
 		// Keep the rendered body (with <slide>/<splitslide>/<noslide> markers and resolved gen:
 		// images/glossary) as the deck source; the deck itself is built later, in the render loop,
 		// where the byline author is resolved for the cover. Strip the markers from the post HTML so
@@ -1049,12 +1082,9 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		p.SEO = fm.SEO
 		p.Predecessor = fm.Predecessor
 		p.SeriesTitle = fm.Series
-		pages = append(pages, p)
+		pages[it.position] = p
 	}
-
-	sort.SliceStable(pages, func(i, j int) bool { return pages[i].Date > pages[j].Date })
-	groupTranslations(pages, defLang, basePath, baseURL)
-	return pages, assets, next, nil
+	return nil
 }
 
 // resolvePersona returns the persona a document is written as: an explicit `persona:` wins, else

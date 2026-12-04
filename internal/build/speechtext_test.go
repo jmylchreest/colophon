@@ -1,10 +1,14 @@
 package build
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/generate"
 )
 
 var enTTS = embeddedTTS.For("en")
@@ -45,14 +49,16 @@ func TestSpeechTextCuesAndKeeps(t *testing.T) {
 }
 
 func TestSpeechTextHeadingPause(t *testing.T) {
+	off := false
+	transcript := core.SpeechTranscript{StructuralPauses: &off}
 	// A heading with no trailing punctuation gains a full stop so it reads as its own sentence,
 	// pausing before the paragraph instead of running into it.
-	out := speechText(`<h2>Pronunciation dictionaries</h2><p>The honest problem.</p>`, core.SpeechTranscript{}, enTTS, nil)
+	out := speechText(`<h2>Pronunciation dictionaries</h2><p>The honest problem.</p>`, transcript, enTTS, nil)
 	if !strings.Contains(out, "Pronunciation dictionaries. The honest problem.") {
 		t.Errorf("heading should end on a sentence boundary: %q", out)
 	}
 	// A heading already ending in terminal punctuation is left alone (no doubled stop).
-	out2 := speechText(`<h3>Why WAV?</h3><p>Because.</p>`, core.SpeechTranscript{}, enTTS, nil)
+	out2 := speechText(`<h3>Why WAV?</h3><p>Because.</p>`, transcript, enTTS, nil)
 	if strings.Contains(out2, "WAV?.") || !strings.Contains(out2, "Why WAV? Because.") {
 		t.Errorf("heading with existing punctuation must not gain a full stop: %q", out2)
 	}
@@ -154,5 +160,73 @@ func TestTTSTableFallback(t *testing.T) {
 	}
 	if got := embeddedTTS.For("es-MX").Table; !strings.Contains(got, "tabla") {
 		t.Errorf("es-MX should resolve to es, got %q", got)
+	}
+}
+
+func TestMarkdownSpeechPauses(t *testing.T) {
+	const md = "Opening line\ncontinues here.\n\nIntro.\n\n## Setup <!-- tts:pause 750ms -->\n\n- First\n- Second <!-- tts:pause 10s --> step\n\n<notts>ignored <!-- tts:pause 2s --></notts>"
+	var html bytes.Buffer
+	if err := sharedMarkdown.Convert([]byte(md), &html); err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	manual := speechText(html.String(), core.SpeechTranscript{StructuralPauses: &off}, enTTS, nil)
+	if want := "Opening line continues here. Intro. Setup." + generate.PauseToken(750) + "First Second step"; manual != want {
+		t.Fatalf("manual-only transcript = %q, want %q", manual, want)
+	}
+	got := speechText(html.String(), core.SpeechTranscript{}, enTTS, nil)
+	want := "Opening line continues here." + generate.PauseToken(450) + "Intro." + generate.PauseToken(850) + "Setup." + generate.PauseToken(750) + "First" + generate.PauseToken(350) + "Second step"
+	if normalized := generate.NormalizeSpeechPauses(got, "minimax", "speech-2.8-hd"); normalized != want {
+		t.Errorf("%q != %q", normalized, want)
+	}
+	title := speechText("<p>Before.</p><h2>Title</h2><p>After.</p>", core.SpeechTranscript{}, enTTS, nil)
+	if want := "Before." + generate.PauseToken(850) + "Title." + generate.PauseToken(650) + "After."; generate.NormalizeSpeechPauses(title, "minimax", "speech-2.8-hd") != want {
+		t.Fatalf("heading timing: %q", title)
+	}
+	if normalized := generate.NormalizeSpeechPauses(got, "unknown", "unknown"); normalized != "Opening line continues here. Intro. Setup. First Second step" {
+		t.Fatal(normalized)
+	}
+}
+
+func TestSpeechTimingProfile(t *testing.T) {
+	var cfg core.SpeechGen
+	err := yaml.Unmarshal([]byte(`transcript:
+  pauses: {before_title: 900ms, title: 1s, paragraph_end: 600ms}
+profiles:
+  short:
+    transcript:
+      pauses: {title: 0ms}
+`), &cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := cfg.ResolveProfile("short")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := "<p>One.</p><p>Two.</p><h2>Three</h2><ul><li>Four</li><li>Five</li></ul>"
+	got := generate.NormalizeSpeechPauses(speechText(html, profile.Transcript, enTTS, nil), "minimax", "speech-2.8-hd")
+	want := "One." + generate.PauseToken(600) + "Two." + generate.PauseToken(900) + "Three. Four" + generate.PauseToken(350) + "Five"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for _, invalid := range []string{"-1s", "4s", "slow"} {
+		if err := yaml.Unmarshal([]byte("transcript: {pauses: {title: "+invalid+"}}"), &cfg); err == nil {
+			t.Errorf("accepted invalid duration %s", invalid)
+		}
+	}
+}
+
+func TestDirectionalPauseSettingsAndCueUnits(t *testing.T) {
+	var cfg core.SpeechTranscript
+	if err := yaml.Unmarshal([]byte(`pauses: {title_before: 101, title_after: 205ms, paragraph_before: 37, paragraph_after: 73, list_item_before: 81, list_item_after: 94}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	html := "A<h2>Heading</h2>B<p>Paragraph</p>C<ul><li>Item</li></ul>D <!-- tts:pause 73 --> E <!-- tts:pause 0.073s --> F"
+	got := generate.NormalizeSpeechPauses(speechText(html, cfg, enTTS, nil), "minimax", "speech-2.8-hd")
+	mark := generate.PauseToken
+	want := "A" + mark(100) + "Heading." + mark(210) + "B" + mark(40) + "Paragraph" + mark(70) + "C" + mark(80) + "Item" + mark(90) + "D" + mark(70) + "E" + mark(70) + "F"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

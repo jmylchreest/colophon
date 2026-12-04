@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,14 +23,15 @@ import (
 // own overrides and deployed to its publishers; a gated environment (allow_publish:
 // false) is skipped unless --allow-publish is passed.
 type PublishCmd struct {
-	Env          []string `help:"Environment to publish; repeat for several" required:""`
-	AllowPublish bool     `help:"Deploy environments that set allow_publish: false"`
-	Create       bool     `help:"Create the destination (e.g. a Pages project) if it doesn't exist"`
-	GenerateAI   bool     `name:"generate-ai" help:"Generate uncached AI media (gen: images and TTS audio) via the configured providers before deploying"`
-	Regenerate   bool     `name:"regenerate" help:"Force a fresh render of generated media even if cached (re-voice audio / re-roll images); needs --generate-ai"`
-	NoBackoff    bool     `name:"no-backoff" help:"Don't retry rate-limited generation; fail fast and warn instead of backing off"`
-	Verbose      bool     `short:"v" help:"Log each step (sources, files, publisher actions)"`
-	Pprof        string   `help:"Capture CPU+heap profiles to a dir (or 1 for cwd)" hidden:""`
+	Env             []string `help:"Environment to publish; repeat for several" required:""`
+	AllowPublish    bool     `help:"Deploy environments that set allow_publish: false"`
+	Create          bool     `help:"Create the destination (e.g. a Pages project) if it doesn't exist"`
+	GenerateAI      bool     `name:"generate-ai" help:"Generate uncached AI media (gen: images and TTS audio) via the configured providers before deploying"`
+	Regenerate      bool     `name:"regenerate" help:"Force a fresh render of generated media even if cached (re-voice audio / re-roll images); needs --generate-ai"`
+	RegenerateAudio bool     `name:"regenerate-audio" help:"Refresh cached speech without forcing an image refresh; needs --generate-ai"`
+	NoBackoff       bool     `name:"no-backoff" help:"Don't retry rate-limited generation; fail fast and warn instead of backing off"`
+	Verbose         bool     `short:"v" help:"Log each step (sources, files, publisher actions)"`
+	Pprof           string   `help:"Capture CPU+heap profiles to a dir (or 1 for cwd)" hidden:""`
 
 	// mentionsOnly restricts the deploy to the _mentions/ prefix and skips manifests/WebSub —
 	// set by `webmention publish` so received mentions refresh without re-uploading the site.
@@ -148,24 +150,39 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	baseURL, routes := resolveBaseURLs(ctx, cfg, env, targets, gated, name, log)
 
 	outDir := filepath.Join(root, ".colophon", "build", name)
-	if _, err := build.Run(cfg, build.Options{
-		OutDir:        outDir,
-		IncludeDrafts: env.IncludeDrafts,
-		Title:         env.Title,
-		BaseURL:       baseURL,
-		Theme:         env.Theme,
-		ImageProfile:  env.ImageProfile,
-		SpeechProfile: env.SpeechProfile,
-		Slides:        env.Slides,
-		Publishers:    env.Publish,
-		Routes:        routes,
-		Log:           log,
-		Env:           name,
-		Telemetry:     tel,
-		GenerateAI:    c.GenerateAI,
-		Regenerate:    c.Regenerate,
-		NoBackoff:     c.NoBackoff,
-	}); err != nil {
+	statePath := filepath.Join(root, ".colophon", "published", name+".json")
+	var known map[string]bool
+	if c.GenerateAI {
+		data, readErr := os.ReadFile(statePath)
+		if readErr == nil {
+			readErr = json.Unmarshal(data, &known)
+		}
+		if readErr != nil && !os.IsNotExist(readErr) {
+			known = nil
+			log.Step("PUBLISH", name, "history_warning", readErr.Error())
+		}
+	}
+	built, err := build.Run(cfg, build.Options{
+		PublishedRoutes: known,
+		OutDir:          outDir,
+		IncludeDrafts:   env.IncludeDrafts,
+		Title:           env.Title,
+		BaseURL:         baseURL,
+		Theme:           env.Theme,
+		ImageProfile:    env.ImageProfile,
+		SpeechProfile:   env.SpeechProfile,
+		Slides:          env.Slides,
+		Publishers:      env.Publish,
+		Routes:          routes,
+		Log:             log,
+		Env:             name,
+		Telemetry:       tel,
+		GenerateAI:      c.GenerateAI,
+		Regenerate:      c.Regenerate,
+		RegenerateAudio: c.RegenerateAudio,
+		NoBackoff:       c.NoBackoff,
+	})
+	if err != nil {
 		return err
 	}
 	log.Detail("BUILD", "", "out", outDir)
@@ -188,16 +205,52 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	if c.mentionsOnly {
 		extraKeep = isMentionsPath
 	}
+	start := len(*summary)
 	if err := deployAll(ctx, env, name, targets, routes, outDir, siteURL, log, summary, tel, extraKeep); err != nil {
 		return err
 	}
 	// A mentions-only refresh deploys just _mentions/; the manifests and WebSub ping belong to a
 	// full content deploy, so skip them here.
 	if !c.mentionsOnly {
+		for _, row := range (*summary)[start:] {
+			if row.status == "deployed" {
+				if err := recordPublishedRoutes(statePath, built.EligibleRoutes); err != nil {
+					log.Step("PUBLISH", name, "history_warning", err.Error())
+				}
+				break
+			}
+		}
 		writeManifests(ctx, cfg, targets, name, siteURL, log)
 		pingWebSubHubs(ctx, cfg, siteURL, log)
 	}
 	return nil
+}
+
+// Replace the last successful route set atomically; a stopped or partial deploy
+// must not make first-publication work look complete on the next attempt.
+func recordPublishedRoutes(filename string, routes []string) error {
+	known := make(map[string]bool, len(routes))
+	for _, route := range routes {
+		known[route] = true
+	}
+	dir := filepath.Dir(filename)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".routes-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(f.Name()) }()
+	err = json.NewEncoder(f).Encode(known)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), filename)
 }
 
 // isMentionsPath reports whether an output path is part of the _mentions/ asset prefix.

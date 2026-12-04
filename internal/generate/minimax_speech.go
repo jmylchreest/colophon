@@ -25,6 +25,7 @@ const (
 )
 
 type minimaxSpeech struct {
+	retry    RetryPolicy
 	endpoint string
 	apiKey   string
 }
@@ -41,12 +42,13 @@ type minimaxSpeechResponse struct {
 
 func (d *minimaxSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
 	var audio []byte
-	for _, chunk := range chunkText(req.Text, minimaxTextLimit) {
-		b, err := d.synth(ctx, req, chunk)
+	for _, chunk := range speechChunks(req, driverMiniMax, minimaxTextLimit) {
+		b, err := synthChunk(ctx, d.retry, d.synth, req, chunk.text)
 		if err != nil {
 			return SpeechResult{}, err
 		}
 		audio = append(audio, b...)
+		audio = append(audio, make([]byte, chunk.pauseAfterMS*minimaxPCMRate/1000*2)...)
 	}
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")

@@ -76,19 +76,23 @@ func audioVoiceFor(cfg *config.Config) func(postVoice, author, persona string) s
 // audioJob is one post's audio attachment to publish: either a pre-recorded file copied
 // from a source, or a TTS clip generated into the cache. Keyed by its output path.
 type audioJob struct {
-	kind    string // "file" | "tts"
-	outPath string // output-relative publish path
-	mime    string
-	src     core.Source // file: source to read the recording from
-	srcPath string      // file: path within that source
-	req     generate.SpeechRequest
-	cache   string          // tts: absolute cache path, named by content identity
-	legacy  string          // tts: pre-split single-hash cache path, adopted on migration if present
-	rs      *resolvedSpeech // tts: the resolved speech profile that renders this clip
-	dict    string          // tts: pronunciation dict ref for this post's language ("" = none)
-	force   bool            // tts: re-render even if cache exists (--regenerate)
-	size    int64           // filled after run()
-	peaks   []float64       // waveform amplitude peaks (0–1), when computed
+	attempted         bool
+	kind              string // "file" | "tts"
+	outPath           string // output-relative publish path
+	mime              string
+	src               core.Source // file: source to read the recording from
+	srcPath           string      // file: path within that source
+	req               generate.SpeechRequest
+	cache             string          // tts: absolute cache path, named by content identity
+	priorTimingCaches []string        // same post rendered with the previous heading and paragraph timing
+	untimedCache      string          // same transcript and pronunciation, before timed pauses
+	publishedPath     string          // selected fallback URL, when different from the requested clip
+	legacy            string          // tts: pre-split single-hash cache path, adopted on migration if present
+	rs                *resolvedSpeech // tts: the resolved speech profile that renders this clip
+	dict              string          // tts: pronunciation dict ref for this post's language ("" = none)
+	force             bool            // tts: re-render even if cache exists (--regenerate)
+	size              int64           // filled after run()
+	peaks             []float64       // waveform amplitude peaks (0–1), when computed
 }
 
 // audioResolver maps a post's audio (recorded audio_file or generated audio:true) to a
@@ -298,6 +302,7 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 	}
 	// strip/cue code, math, tables, diagrams; spell inline-code symbols — in the post's language
 	text := speechText(htmlBody, rs.settings.Transcript, ar.i18n.For(lang), ar.acronyms)
+	text = generate.NormalizeSpeechPauses(text, rs.settings.Driver, rs.settings.Model)
 	if strings.TrimSpace(text) == "" {
 		return "", "", "", "", false
 	}
@@ -322,6 +327,18 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 			cache:  filepath.Join(rs.cacheDir, content+ttsOutputExt),
 			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsOutputExt),
 			force:  ar.regenerate,
+		}
+		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
+			for _, timing := range []speechTiming{previousProfileTiming(rs.settings.Transcript.Pauses), previousNarrationTiming} {
+				prior := timedSpeechText(htmlBody, rs.settings.Transcript, ar.i18n.For(lang), ar.acronyms, timing)
+				prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
+				if prior != plain && prior != text {
+					priorStem := generate.SpeechContentStem(label, prior, pron)
+					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt))
+				}
+			}
+			stem := generate.SpeechContentStem(label, plain, pron)
+			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt)
 		}
 	}
 	rel, abs = ar.urlFor(outPath)
@@ -372,8 +389,14 @@ func (ar *audioResolver) run(write func(string, []byte) error, now time.Time) er
 		return nil
 	}
 	keys := make([]string, 0, len(ar.jobs))
-	for k := range ar.jobs {
-		keys = append(keys, k)
+	for k, j := range ar.jobs {
+		if !j.attempted {
+			keys = append(keys, k)
+			j.attempted = true
+		}
+	}
+	if len(keys) == 0 {
+		return nil
 	}
 	sort.Strings(keys)
 
@@ -429,14 +452,18 @@ func (ar *audioResolver) run(write func(string, []byte) error, now time.Time) er
 			ar.log.Step("AUDIO", ar.jobs[k].kind, r.logArgs...)
 		}
 		if r.bytes != nil {
-			if err := write(k, r.bytes); err != nil {
+			output := k
+			if published := ar.jobs[k].publishedPath; published != "" {
+				output = published
+			}
+			if err := write(output, r.bytes); err != nil {
 				return err
 			}
 			// Publish the waveform peaks beside the audio so the player can fetch <audio>.json;
 			// absent → the player falls back to the live Web Audio visualiser.
 			if pk := ar.jobs[k].peaks; len(pk) > 0 {
 				if pj, err := json.Marshal(map[string]any{"peaks": pk}); err == nil {
-					if err := write(k+".json", pj); err != nil {
+					if err := write(output+".json", pj); err != nil {
 						return err
 					}
 				}
@@ -548,6 +575,9 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			}
 		}
 		if !ar.generateAI {
+			if previous, ok := j.cachedFallback(); ok {
+				return previous
+			}
 			out.logArgs = []any{"skip", path.Base(j.outPath), "hint", "build --generate-ai to create it"}
 			return out
 		}
@@ -558,6 +588,10 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		}
 		res, err := gen.Generate(context.Background(), j.req)
 		if err != nil {
+			if previous, ok := j.cachedFallback(); ok {
+				previous.logArgs = append(previous.logArgs, "reason", err.Error())
+				return previous
+			}
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
 		}
@@ -582,6 +616,30 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		out.bytes, out.logArgs = audio, []any{"generated", path.Base(j.outPath), "voice", j.req.Voice, "bytes", len(audio)}
 		return out
 	}
+}
+
+// cachedFallback publishes only a known recording of the requested words. Keeping
+// its original URL leaves the new cache key available on the next generation run.
+func (j *audioJob) cachedFallback() (audioOutcome, bool) {
+	candidates := append([]string{j.cache}, j.priorTimingCaches...)
+	for _, candidate := range append(candidates, j.untimedCache) {
+		if candidate == "" || (!j.rs.reuseContent && !sidecarRenderMatches(candidate, j.rs.provider, j.req.Model, j.req.Voice)) {
+			continue
+		}
+		b, err := os.ReadFile(candidate)
+		if err != nil || len(b) == 0 {
+			continue
+		}
+		j.size = int64(len(b))
+		j.publishedPath = path.Join(path.Dir(j.outPath), filepath.Base(candidate))
+		meta, _ := os.ReadFile(candidate + ".json")
+		j.peaks = parsePeaks(meta)
+		if len(j.peaks) == 0 {
+			j.peaks, _ = peaksFromWAV(b)
+		}
+		return audioOutcome{bytes: b, logArgs: []any{"cached fallback", filepath.Base(candidate), "pending", path.Base(j.outPath)}}, true
+	}
+	return audioOutcome{}, false
 }
 
 // writeAudioSidecar records cache metadata next to a generated clip: provenance, the renderer
