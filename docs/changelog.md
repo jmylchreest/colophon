@@ -3,6 +3,10 @@
 User-facing changes by release. Each entry points at the guide where the feature is documented
 in full (or where it should be, when end-user docs catch up).
 
+## Unreleased
+
+- Build with Go 1.26.11 and patched Go networking dependencies to address the security advisories found by the release vulnerability scan.
+
 ## v0.0.36
 
 - **Diagrams follow theme changes.** Pages and slide decks re-render Mermaid diagrams from their
