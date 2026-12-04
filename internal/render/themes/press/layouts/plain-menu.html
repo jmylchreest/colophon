@@ -1,0 +1,4 @@
+{% if nav_pages %}<noscript><details class="plain-menu">
+  <summary>Menu</summary>
+  <nav aria-label="Site pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>
+</details></noscript>{% endif %}

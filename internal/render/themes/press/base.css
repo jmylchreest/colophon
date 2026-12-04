@@ -509,3 +509,13 @@ html.js .search-toggle:hover { color: var(--on-accent); background: var(--accent
 
 /* speech markup: <notts>/<tts> are transparent for layout */
 notts, tts { display: contents; }
+
+/* The native menu keeps standing pages and the manual reachable without JavaScript. */
+html:not(.js) .topbar .menu { display: none; }
+.plain-menu { position: relative; }
+.plain-menu summary { cursor: pointer; padding: .75rem; }
+.plain-menu nav {
+  position: absolute; right: 0; z-index: 5; min-width: 10rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+}
+.plain-menu nav a { display: block; padding: .75rem 1rem; color: var(--link); }
