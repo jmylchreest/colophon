@@ -1,10 +1,12 @@
 package build
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/generate"
 )
 
 var enTTS = embeddedTTS.For("en")
@@ -154,5 +156,22 @@ func TestTTSTableFallback(t *testing.T) {
 	}
 	if got := embeddedTTS.For("es-MX").Table; !strings.Contains(got, "tabla") {
 		t.Errorf("es-MX should resolve to es, got %q", got)
+	}
+}
+
+func TestMarkdownSpeechPauses(t *testing.T) {
+	const md = "Intro.\n\n## Setup <!-- tts:pause 750ms -->\n\n- First\n- Second <!-- tts:pause 10s --> step\n\n<notts>ignored <!-- tts:pause 2s --></notts>"
+	var html bytes.Buffer
+	if err := sharedMarkdown.Convert([]byte(md), &html); err != nil {
+		t.Fatal(err)
+	}
+	yes := true
+	got := speechText(html.String(), core.SpeechTranscript{StructuralPauses: &yes}, enTTS, nil)
+	want := "Intro." + generate.PauseToken(700) + "Setup." + generate.PauseToken(750) + "First" + generate.PauseToken(350) + "Second step"
+	if normalized := generate.NormalizeSpeechPauses(got, "minimax", "speech-2.8-hd"); normalized != want {
+		t.Errorf("%q != %q", normalized, want)
+	}
+	if normalized := generate.NormalizeSpeechPauses(got, "unknown", "unknown"); normalized != "Intro. Setup. First Second step" {
+		t.Fatal(normalized)
 	}
 }

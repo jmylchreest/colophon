@@ -217,6 +217,19 @@ entries that *look* like acronym expansions qualify (an all-caps term with a sho
 definition whose letters spell the acronym), so an ordinary term like `Rust` is left alone.
 Turn it off with `generation.speech.transcript.expand_acronyms: false`.
 
+Set `generation.speech.transcript.structural_pauses: true` to pause for 700 ms before a
+heading, 500 ms after it and 350 ms between sibling list items. This defaults to off.
+Enabling it can regenerate recordings whose spoken timing changes.
+
+To request a pause anywhere between spoken words, write a hidden Markdown comment,
+for example `Unlock the vault. <!-- tts:pause 750ms --> Then sign in.`
+Use 10 ms to 3 s in 10 ms steps. When pauses coincide, the longest wins.
+Colophon chooses the pause syntax from the configured driver and model. MiniMax speech-01,
+speech-02, speech-2.6 and speech-2.8 HD and Turbo use native pause tags. ElevenLabs
+Multilingual v2, Flash v2 and Flash v2.5 use timed breaks. Other models receive ordinary
+text and keep their existing audio cache identity. Manual pauses work independently of
+the structural setting.
+
 For finer control, wrap content in the body:
 
 - `<notts>…</notts>` — shown on the page but **never spoken** (e.g. an aside, a pronunciation-

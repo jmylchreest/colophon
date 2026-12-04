@@ -84,8 +84,9 @@ func (g SpeechGen) ResolveProfile(name string) (SpeechGen, error) {
 // appends a closing note when any block was cued. Recognised types: code, math_display,
 // math_inline, table, diagram, inline_code. Callouts and blockquotes are always read.
 type SpeechTranscript struct {
-	Blocks map[string]string `yaml:"blocks,omitempty"`
-	WrapUp *bool             `yaml:"wrap_up,omitempty"`
+	StructuralPauses *bool             `yaml:"structural_pauses,omitempty"`
+	Blocks           map[string]string `yaml:"blocks,omitempty"`
+	WrapUp           *bool             `yaml:"wrap_up,omitempty"`
 	// ExpandAcronyms reads acronym glossary terms as their expansion in speech (SSH → "Secure
 	// Shell") so they're spoken as words, not letters. Nil/true → on. Only glossary entries that
 	// look like acronym expansions are affected (an all-caps term with a short Title-Case
@@ -255,6 +256,9 @@ func mergeSpeechGen(base, ov SpeechGen) SpeechGen {
 // mergeTranscript deep-merges block handlings and lets a profile flip the boolean toggles.
 func mergeTranscript(base, ov SpeechTranscript) SpeechTranscript {
 	out := base
+	if ov.StructuralPauses != nil {
+		out.StructuralPauses = ov.StructuralPauses
+	}
 	out.Blocks = mergeStrMap(base.Blocks, ov.Blocks)
 	if ov.WrapUp != nil {
 		out.WrapUp = ov.WrapUp

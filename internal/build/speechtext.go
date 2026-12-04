@@ -5,14 +5,19 @@ import (
 	"html"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/generate"
 )
 
 // reSpeechBlocks matches, in document order, the rendered blocks that don't read well aloud:
 // mermaid diagrams, code blocks, tables, display math, and inline math. Group order is
 // significant — the mermaid <pre> is tried before the generic code <pre>.
 var reSpeechBlocks = regexp.MustCompile(`(?is)(<pre[^>]*class="[^"]*mermaid[^"]*"[^>]*>.*?</pre>)|(<pre[^>]*>.*?</pre>)|(<table[^>]*>.*?</table>)|(<div[^>]*class="[^"]*math[^"]*"[^>]*>.*?</div>)|(<span[^>]*class="[^"]*math[^"]*"[^>]*>.*?</span>)`)
+
+var rePauseComment = regexp.MustCompile(`<!--\s*tts:pause\s+([^\s<>]+)\s*-->`)
+var reListBoundary = regexp.MustCompile(`(?i)</li>\s*<li(?:\s[^>]*)?>`)
 
 var reLangClass = regexp.MustCompile(`(?i)class="language-([a-z0-9+#.-]+)"`)
 
@@ -39,12 +44,19 @@ var (
 // appended when anything was cued and wrap-up is on. Cue text is part of the audio cache key,
 // so editing a cued block (e.g. code) no longer regenerates the audio — only prose changes do.
 func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *acronymReplacer) string {
-	s := reScriptStyle.ReplaceAllString(htmlStr, " ")
+	s := reScriptStyle.ReplaceAllString(strings.ReplaceAll(htmlStr, "\x00", ""), " ")
 
 	// Author overrides first: drop <notts> regions entirely; reduce <tts> regions to their
 	// plain text so the block rules below never touch them (force-read, e.g. a code block you
 	// DO want spoken). Tags are stripped now but entities are decoded once at the end.
 	s = reNoTTS.ReplaceAllString(s, " ")
+	s = rePauseComment.ReplaceAllStringFunc(s, func(comment string) string {
+		duration, err := time.ParseDuration(rePauseComment.FindStringSubmatch(comment)[1])
+		if err != nil || duration < 10*time.Millisecond || duration > 3*time.Second || duration%(10*time.Millisecond) != 0 {
+			return " "
+		}
+		return generate.PauseToken(int(duration.Milliseconds()))
+	})
 	s = reTTS.ReplaceAllStringFunc(s, func(m string) string {
 		inner := reTTS.FindStringSubmatch(m)[1]
 		return " " + reTag.ReplaceAllString(inner, " ") + " "
@@ -98,16 +110,30 @@ func speechText(htmlStr string, t core.SpeechTranscript, str ttsStrings, acr *ac
 		})
 	}
 
+	structural := t.StructuralPauses != nil && *t.StructuralPauses
+	if structural {
+		s = reListBoundary.ReplaceAllString(s, generate.PauseToken(350))
+	}
 	// End every heading on a sentence boundary so the reading pauses between a heading and the
 	// text that follows (otherwise the flattened tags leave them touching). Runs after the inline
 	// passes so any inline code/markup inside a heading is already handled.
 	s = reHeading.ReplaceAllStringFunc(s, func(m string) string {
-		text := strings.Join(strings.Fields(reTag.ReplaceAllString(reHeading.FindStringSubmatch(m)[1], " ")), " ")
+		words := strings.Fields(reTag.ReplaceAllString(reHeading.FindStringSubmatch(m)[1], " "))
+		for i := len(words) - 1; i >= 0; i-- {
+			if strings.HasPrefix(words[i], "\x00") {
+				continue
+			}
+			if !endsWithSentencePunct(html.UnescapeString(words[i])) {
+				words[i] += "."
+			}
+			break
+		}
+		text := strings.Join(words, " ")
 		if text == "" {
 			return " "
 		}
-		if !endsWithSentencePunct(html.UnescapeString(text)) {
-			text += "."
+		if structural {
+			return generate.PauseToken(700) + text + generate.PauseToken(500)
 		}
 		return " " + text + " "
 	})

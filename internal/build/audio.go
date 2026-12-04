@@ -298,6 +298,7 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 	}
 	// strip/cue code, math, tables, diagrams; spell inline-code symbols — in the post's language
 	text := speechText(htmlBody, rs.settings.Transcript, ar.i18n.For(lang), ar.acronyms)
+	text = generate.NormalizeSpeechPauses(text, rs.settings.Driver, rs.settings.Model)
 	if strings.TrimSpace(text) == "" {
 		return "", "", "", "", false
 	}
