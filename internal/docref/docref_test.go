@@ -80,7 +80,7 @@ func TestOperationPanelMarkup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{`<caption>Documented responses</caption>`, `</table></div><details hidden data-docref-try>`, `<summary>Try this operation <code>GET /items/{name}</code></summary>`, `<output aria-live="polite"></output>`, `aria-label="Response body"`} {
+	for _, part := range []string{`<caption>Documented responses</caption>`, `</table></div><details hidden data-docref-try>`, `Try this operation <code><span>GET</span> <span data-docref-target>/items/{name}</span></code>`, `<output aria-live="polite"></output>`, `aria-label="Response body"`} {
 		if !strings.Contains(page, part) {
 			t.Errorf("missing panel markup %q", part)
 		}

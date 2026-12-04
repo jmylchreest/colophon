@@ -464,14 +464,14 @@ func (d specDoc) content(out *strings.Builder, v object) error {
 
 func writeForm(out *strings.Builder, server, route, method string, params []parameter) {
 	verb := strings.ToUpper(method)
-	fmt.Fprintf(out, `<details hidden data-docref-try><summary>Try this operation <code>%s %s</code></summary><form data-docref-form data-server="%s" data-route="%s" data-method="%s"><p>Requests are sent without credentials.</p>`, verb, escape(route), escape(server), escape(route), verb)
+	fmt.Fprintf(out, `<details hidden data-docref-try><summary>Try this operation <code><span>%s</span> <span data-docref-target>%s</span></code></summary><form data-docref-form data-server="%s" data-route="%s" data-method="%s"><p>Requests are sent without credentials.</p>`, verb, escape(route), escape(server), escape(route), verb)
 	for _, p := range params {
 		required, hint := "", p.location
 		if p.required {
 			required = " required"
 			hint += ", required"
 		}
-		fmt.Fprintf(out, `<label>%s (%s)<input type="text" data-name="%s" data-location="%s" maxlength="2048"%s></label>`, escape(p.name), escape(hint), escape(p.name), escape(p.location), required)
+		fmt.Fprintf(out, `<label class="docref-field"><span><strong>%s</strong> <small>%s</small></span><input type="text" data-name="%s" data-location="%s" maxlength="2048"%s></label>`, escape(p.name), escape(hint), escape(p.name), escape(p.location), required)
 	}
 	out.WriteString(`<div class="docref-actions"><button type="submit">Send request</button><output aria-live="polite"></output></div><pre hidden tabindex="0" role="region" aria-label="Response body"><code></code></pre></form></details>`)
 }

@@ -120,3 +120,26 @@ func TestUnknownThemeFallsBackToDefault(t *testing.T) {
 		t.Errorf("unknown theme should fall back to default's page.html: %v", err)
 	}
 }
+
+func TestStockThemesLoadRequestClientOnInteractiveManualPages(t *testing.T) {
+	for _, name := range []string{"default", "press", "press-broadsheet", "press-gazette", "minimal"} {
+		t.Run(name, func(t *testing.T) {
+			eng, err := New("", name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				layout       string
+				tester, want bool
+			}{{"layouts/manual.html", true, true}, {"layouts/manual.html", false, false}, {"page.html", true, false}} {
+				html, err := eng.Render(tc.layout, map[string]any{"base_path": "/test/", "has_api_tester": tc.tester})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Contains(html, "data-docref-client") != tc.want || (name == "minimal" && strings.Contains(html, "<script ") != tc.want) {
+					t.Errorf("%s, tester %v: unexpected script inclusion", tc.layout, tc.tester)
+				}
+			}
+		})
+	}
+}

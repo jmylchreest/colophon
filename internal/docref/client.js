@@ -78,6 +78,7 @@
     pre.hidden = true;
     code.textContent = '';
     button.disabled = true;
+    status.dataset.state = 'pending';
     status.textContent = 'Sending request…';
     try {
       const url = requestURL(form);
@@ -86,10 +87,12 @@
         mode: 'same-origin', referrerPolicy: 'no-referrer', cache: 'no-store', signal: controller.signal,
       });
       const {text, truncated} = await responseText(response);
+      status.dataset.state = response.ok ? 'ok' : 'error';
       status.textContent = `HTTP ${response.status} ${response.statusText}${truncated ? ' (first 64 KiB shown)' : ''}`;
       code.textContent = text;
       pre.hidden = !text;
     } catch (error) {
+      status.dataset.state = 'error';
       status.textContent = error.name === 'AbortError' ? 'Request timed out.' : `Request failed. ${error.message}`;
     } finally {
       clearTimeout(timer);
@@ -101,6 +104,17 @@
     for (const details of document.querySelectorAll('[data-docref-try]')) {
       const form = details.querySelector('form[data-docref-form]');
       if (!form) continue;
+      const target = details.querySelector('[data-docref-target]');
+      function showTarget() {
+        // Missing or invalid parameter values leave the documented route visible.
+        // Display and submit use the same URL builder, including the site's hosting prefix.
+        try { target.textContent = requestURL(form).href; }
+        catch { target.textContent = form.dataset.route; }
+      }
+      if (target) {
+        showTarget();
+        form.addEventListener('input', showTarget);
+      }
       form.addEventListener('submit', submit);
       details.hidden = false;
     }

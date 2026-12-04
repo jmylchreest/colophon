@@ -52,7 +52,7 @@ body.manual-minimal { max-width: 88rem; }
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .4rem .75rem;
+  gap: .5rem .75rem;
   min-height: 44px;
   padding: .8rem 1rem;
   border-radius: inherit;
@@ -63,6 +63,7 @@ body.manual-minimal { max-width: 88rem; }
 [data-docref-try] > summary::-webkit-details-marker { display: none; }
 [data-docref-try] > summary::before {
   content: "";
+  flex: none;
   width: .45rem;
   height: .45rem;
   border: solid currentColor;
@@ -77,8 +78,9 @@ body.manual-minimal { max-width: 88rem; }
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted, CanvasText);
-  font-weight: normal;
+  color: var(--text, CanvasText);
+  font: normal .875rem/1.55 ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 [data-docref-form] {
   display: grid;
@@ -87,7 +89,11 @@ body.manual-minimal { max-width: 88rem; }
   border-top: 1px solid var(--border, GrayText);
 }
 .manual-layout [data-docref-form] p, .manual-layout [data-docref-form] pre { margin: 0; }
-[data-docref-form] label { display: grid; gap: .35rem; }
+[data-docref-form] label { display: grid; gap: .4rem; }
+.docref-field small { font-size: .86em; }
+.docref-field small::before { content: "· "; }
+.manual-layout [data-docref-try] > summary code > :first-child { font-weight: 700; }
+
 [data-docref-form] input {
   box-sizing: border-box;
   width: min(100%, 32rem);
@@ -105,17 +111,31 @@ body.manual-minimal { max-width: 88rem; }
   padding: .5rem 1rem;
   border: 1px solid currentColor;
   border-radius: .35rem;
-  background: var(--text, ButtonText);
-  color: var(--bg, ButtonFace);
+  background: var(--text, CanvasText);
+  color: var(--bg, Canvas);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
-.manual-layout .docref-actions button:focus-visible { outline-color: var(--link, Highlight); }
+.manual-layout .docref-actions button:focus-visible { outline-color: var(--text, Highlight); }
 .docref-actions button:hover { text-decoration: underline; }
 .docref-actions button:disabled { cursor: wait; }
 .manual-layout [data-docref-form] pre {
   min-width: 0;
-  max-height: 22rem;
+  max-height: min(55vh, 28rem);
+  box-sizing: border-box;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow: auto;
+  font: .9rem/1.6 ui-monospace, monospace;
+}
+
+.manual-layout [data-docref-form] pre code { font: inherit; white-space: inherit; }
+.docref-actions output:not(:empty) { font: 600 .9rem/1.5 ui-monospace, monospace; }
+.docref-actions output[data-state="error"] { border-inline-start: 3px solid currentColor; padding-inline-start: .65rem; }
+@media (max-width: 40rem) {
+  .manual-layout [data-docref-try] > summary code { flex-basis: 100%; margin-inline-start: 1.2rem; }
+  .docref-actions { align-items: start; }
+  [data-docref-form] input { font-size: 1rem; }
 }
