@@ -5,6 +5,8 @@ in full (or where it should be, when end-user docs catch up).
 
 ## Unreleased
 
+- Build with Go 1.26.11 and patched Go networking dependencies to address the security advisories found by the release vulnerability scan.
+
 - Sites can publish a [versioned software manual](manual-authoring.md) alongside their blog. Releases share Markdown revisions and searchable section text. [Reference fences](manual-references.md) render pinned source declarations and OpenAPI operations, with an anonymous same-origin tester for supported read operations.
 
 ## v0.0.36
