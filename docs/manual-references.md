@@ -22,7 +22,7 @@ operationId: getFeed
 ```
 ````
 
-Use an OpenAPI 3.0 or 3.1 document in YAML or JSON. Omit `operationId` to include every HTTP operation under `paths`. Colophon resolves local component pointers such as `#/components/schemas/Feed`, renders the operations in path order, and gives each heading an anchor. The reference shows the method, path, operation ID, parameters, request and response media types, status codes and top-level schema fields. These are static page contents, available to readers and search with JavaScript disabled. Colophon displays descriptions as plain text. Bundle multi-file specifications into a single document before including them. YAML aliases and external `$ref` values produce build errors.
+Use an OpenAPI 3.0 or 3.1 document in YAML or JSON. Omit `operationId` to include every HTTP operation under `paths`. Colophon resolves local component pointers such as `#/components/schemas/Feed`, renders the operations in path order, and gives each heading an anchor. The reference shows the method, path, operation ID, parameters, request and response media types, status codes and top-level schema fields. These are static page contents, available to readers and search with JavaScript disabled. Colophon displays descriptions as plain text. Bundle multi-file specifications into a single document before including them. A referenced path item may add non-conflicting fields such as `servers`. For other referenced objects, put constraints in the referenced definition and use `summary` or `description` for a local label. YAML aliases and external `$ref` values produce build errors.
 
 The following example describes a JSON Feed at the root of a site.
 

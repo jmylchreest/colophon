@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/parser"
 	gmhtml "github.com/yuin/goldmark/renderer/html"
 )
 
@@ -129,7 +130,7 @@ func TestReferenceSourceStaysText(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := html.String()
-	for _, want := range []string{"Use &lt;label&gt;&#10;&#10;**literal**", `<h3 id="api-2-1">Read &lt;label&gt;</h3>`} {
+	for _, want := range []string{"Use &lt;label&gt;&#10;&#10;**literal**", `<h3 id="_api_2_id_getItem">Read &lt;label&gt;</h3>`} {
 		if !strings.Contains(output, want) {
 			t.Errorf("missing %q in %s", want, output)
 		}
@@ -153,5 +154,63 @@ func TestMethodSelection(t *testing.T) {
 	}
 	if !strings.Contains(got, "func (x *Box[T]) Close()") || strings.Contains(got, "type Box[T any]") {
 		t.Error(got)
+	}
+}
+
+func TestOperationReferenceInheritance(t *testing.T) {
+	// The path item adds an external server alongside its reference. Its operations can
+	// still be rendered, while the inherited server disqualifies the local request form.
+	doc := `openapi: 3.1.0
+paths:
+  /current:
+    $ref: '#/components/pathItems/Shared'
+    servers: [{url: https://example.org}]
+components:
+  pathItems:
+    Shared:
+      get:
+        operationId: currentFeed
+        responses: {'200': {description: OK}}
+`
+	root := t.TempDir()
+	fixture(t, root, "spec.yml", doc)
+	got, err := Expand(root, "page.md", "```openapi\nspec: spec.yml\n```\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "data-docref-form") || !strings.Contains(got, `id="_api_1_id_currentFeed"`) {
+		t.Error(got)
+	}
+}
+func TestMalformedParameterLists(t *testing.T) {
+	for _, parameters := range []string{"{name: q, in: query}", "false", "[{name: q, in: query}, {name: q, in: query}]"} {
+		root := t.TempDir()
+		fixture(t, root, "spec.yml", "openapi: 3.1.0\npaths:\n  /feed:\n    get:\n      parameters: "+parameters+"\n      responses: {'200': {description: OK}}\n")
+		if _, err := Expand(root, "page.md", "```openapi\nspec: spec.yml\n```\n"); err == nil {
+			t.Errorf("accepted %s", parameters)
+		}
+	}
+}
+func TestLocalPointerArrayIndex(t *testing.T) {
+	d := specDoc{object{"entries": []any{object{"description": "OK"}}}}
+	if v, err := d.resolve(object{"$ref": "#/entries/0"}); err != nil || str(v["description"]) != "OK" {
+		t.Fatalf("got %v, %v", v, err)
+	}
+}
+
+func TestOperationFragments(t *testing.T) {
+	root := t.TempDir()
+	fixture(t, root, "spec.yml", spec)
+	body := "## API 1 1\n\n```openapi\nspec: spec.yml\n```\n"
+	expanded, err := Expand(root, "page.md", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var html bytes.Buffer
+	if err := goldmark.New(goldmark.WithParserOptions(parser.WithAutoHeadingID()), goldmark.WithRendererOptions(gmhtml.WithUnsafe())).Convert([]byte(expanded), &html); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(html.String(), `id="api-1-1"`) != 1 || strings.Count(html.String(), `id="_api_1_id_getItem"`) != 1 {
+		t.Error(html.String())
 	}
 }

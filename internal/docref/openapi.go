@@ -1,11 +1,13 @@
 package docref
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"maps"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -70,7 +72,10 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 type specDoc struct{ root object }
 
 // Resolve the object currently needed for display. Recursive schema properties stay lazy.
-func (d specDoc) resolve(value any) (object, error) {
+func (d specDoc) resolve(value any) (object, error) { return d.resolveObject(value, false) }
+
+func (d specDoc) resolveObject(value any, pathItem bool) (object, error) {
+	var referring []object
 	o := obj(value)
 	for depth := 0; depth < 64; depth++ {
 		if o == nil {
@@ -78,7 +83,28 @@ func (d specDoc) resolve(value any) (object, error) {
 		}
 		ref, ok := o["$ref"]
 		if !ok {
-			return o, nil
+			if len(referring) == 0 {
+				return o, nil
+			}
+			merged := maps.Clone(o)
+			for i := len(referring) - 1; i >= 0; i-- {
+				for k, v := range referring[i] {
+					if k == "$ref" {
+						continue
+					}
+					if !pathItem && k != "description" && k != "summary" {
+						return nil, fmt.Errorf("unsupported sibling %q beside $ref; bundle this object explicitly", k)
+					}
+					if _, conflict := merged[k]; conflict && k != "description" && k != "summary" {
+						return nil, fmt.Errorf("ambiguous %s beside $ref; bundle this object explicitly", k)
+					}
+					merged[k] = v
+				}
+			}
+			return merged, nil
+		}
+		if len(o) > 1 {
+			referring = append(referring, o)
 		}
 		target := any(d.root)
 		pointer, err := url.PathUnescape(strings.TrimPrefix(str(ref), "#/"))
@@ -87,7 +113,18 @@ func (d specDoc) resolve(value any) (object, error) {
 		}
 		for _, part := range strings.Split(pointer, "/") {
 			key := jsonPointerEscapes.Replace(part)
-			target = obj(target)[key]
+			switch node := target.(type) {
+			case object:
+				target = node[key]
+			case []any:
+				i, err := strconv.Atoi(key)
+				if err != nil || i < 0 || i >= len(node) || strconv.Itoa(i) != key {
+					return nil, fmt.Errorf("invalid array index in reference %q", ref)
+				}
+				target = node[i]
+			default:
+				target = nil
+			}
 		}
 		o = obj(target)
 		if o == nil {
@@ -127,13 +164,14 @@ func apiReference(root, file string, config []byte, block int) (string, error) {
 		return "", fmt.Errorf("expected OpenAPI 3.0 or 3.1, got %q", version)
 	}
 	paths := obj(d.root["paths"])
+	operationIDs := map[string]bool{}
 	var out strings.Builder
 	count := 0
 	for _, route := range slices.Sorted(maps.Keys(paths)) {
 		if !strings.HasPrefix(route, "/") {
 			continue
 		}
-		item, err := d.resolve(paths[route])
+		item, err := d.resolveObject(paths[route], true)
 		if err != nil {
 			return "", err
 		}
@@ -146,14 +184,18 @@ func apiReference(root, file string, config []byte, block int) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if c.OperationID != "" && str(op["operationId"]) != c.OperationID {
+			id := str(op["operationId"])
+			if id != "" {
+				if operationIDs[id] {
+					return "", fmt.Errorf("duplicate operationId %q", id)
+				}
+				operationIDs[id] = true
+			}
+			if c.OperationID != "" && id != c.OperationID {
 				continue
 			}
 			count++
-			if c.OperationID != "" && count > 1 {
-				return "", fmt.Errorf("duplicate operationId %q", c.OperationID)
-			}
-			if err := d.operation(&out, route, method, item, op, fmt.Sprintf("api-%d-%d", block, count)); err != nil {
+			if err := d.operation(&out, route, method, item, op, operationAnchor(block, id, method, route)); err != nil {
 				return "", fmt.Errorf("%s %s: %w", method, route, err)
 			}
 			if err := checkSize(&out); err != nil {
@@ -168,6 +210,18 @@ func apiReference(root, file string, config []byte, block int) (string, error) {
 		return "", fmt.Errorf("no HTTP operations in specification")
 	}
 	return out.String(), nil
+}
+
+var fragmentName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+
+// Goldmark's automatic heading IDs contain only lowercase alphanumerics and hyphens.
+// Underscores keep these fragments distinct while preserving ordinary CSS selectors.
+func operationAnchor(block int, id, method, route string) string {
+	if fragmentName.MatchString(id) {
+		return fmt.Sprintf("_api_%d_id_%s", block, id)
+	}
+	sum := sha256.Sum256([]byte(route))
+	return fmt.Sprintf("_api_%d_route_%s_%x", block, method, sum[:12])
 }
 
 // Reused parameter and response components can render many times from one small input.
@@ -187,7 +241,16 @@ func (d specDoc) parameters(item, op object) ([]parameter, error) {
 	byKey := map[[2]string]int{}
 	var params []parameter
 	for _, source := range []object{item, op} {
-		for _, entry := range list(source["parameters"]) {
+		raw, exists := source["parameters"]
+		if !exists {
+			continue
+		}
+		items, ok := raw.([]any)
+		if !ok {
+			return nil, fmt.Errorf("parameters must be an array")
+		}
+		seen := map[[2]string]bool{}
+		for _, entry := range items {
 			p, err := d.resolve(entry)
 			if err != nil {
 				return nil, err
@@ -209,6 +272,10 @@ func (d specDoc) parameters(item, op object) ([]parameter, error) {
 			supported := simple && ((loc == "path" && (style == "" || style == "simple")) || (loc == "query" && (style == "" || style == "form"))) && str(p["allowReserved"]) != "true"
 			param := parameter{name, loc, kind, str(p["description"]), str(p["required"]) == "true" || loc == "path", supported}
 			key := [2]string{loc, name}
+			if seen[key] {
+				return nil, fmt.Errorf("duplicate %s parameter %q", loc, name)
+			}
+			seen[key] = true
 			if i, exists := byKey[key]; exists {
 				params[i] = param
 			} else {
