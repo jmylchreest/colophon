@@ -160,7 +160,7 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if err != nil {
 		return nil, err
 	}
-	pages, _, _, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, nil, nil, false, nil)
+	pages, _, _, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, nil, nil, false, nil, nil)
 	if err != nil {
 		return nil, err
 	}

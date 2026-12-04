@@ -76,6 +76,7 @@ func audioVoiceFor(cfg *config.Config) func(postVoice, author, persona string) s
 // audioJob is one post's audio attachment to publish: either a pre-recorded file copied
 // from a source, or a TTS clip generated into the cache. Keyed by its output path.
 type audioJob struct {
+	attempted         bool
 	kind              string // "file" | "tts"
 	outPath           string // output-relative publish path
 	mime              string
@@ -388,8 +389,14 @@ func (ar *audioResolver) run(write func(string, []byte) error, now time.Time) er
 		return nil
 	}
 	keys := make([]string, 0, len(ar.jobs))
-	for k := range ar.jobs {
-		keys = append(keys, k)
+	for k, j := range ar.jobs {
+		if !j.attempted {
+			keys = append(keys, k)
+			j.attempted = true
+		}
+	}
+	if len(keys) == 0 {
+		return nil
 	}
 	sort.Strings(keys)
 
