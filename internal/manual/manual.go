@@ -26,14 +26,17 @@ import (
 // Release contains every visible page at a configured release boundary.
 type Release struct {
 	Version string
-	Pages   []Page
+	// Root contains the files and assets used to render this release. Git snapshots
+	// also record the full ref name, its peeled commit, and the configured branch.
+	Root, Ref, Commit, Branch string
+	Pages                     []Page
 }
 
 // Page contains a resolved revision. File is relative to the manual source
 // directory; Hash addresses the exact body bytes, including line endings.
 type Page struct {
 	Slug, Title, Description string
-	Body, Hash, File         string
+	Body, Hash, File, Since  string
 	Order                    int
 }
 
@@ -52,6 +55,10 @@ var (
 // Load reads a manual directory and resolves releases in the supplied order,
 // oldest first. Multiple releases can share a page's immutable body string.
 func Load(root string, versions []string) ([]Release, error) {
+	return load(root, versions, false)
+}
+
+func load(root string, versions []string, fromGit bool) ([]Release, error) {
 	if len(versions) == 0 {
 		return nil, fmt.Errorf("documentation requires at least one version")
 	}
@@ -102,6 +109,9 @@ func Load(root string, versions []string) ([]Release, error) {
 		if rev == nil {
 			return nil
 		}
+		if fromGit && (rev.since != "" || rev.removed) {
+			return fmt.Errorf("%s: Git snapshots derive release boundaries from commits. Remove docs.since and docs.removed", file)
+		}
 		i := 0
 		if rev.since != "" {
 			var ok bool
@@ -109,6 +119,7 @@ func Load(root string, versions []string) ([]Release, error) {
 				return fmt.Errorf("%s: unknown docs.since %q", file, rev.since)
 			}
 		}
+		rev.page.Since = versions[i]
 		slug := rev.page.Slug
 		if prev, ok := changes[i][slug]; ok {
 			return fmt.Errorf("duplicate documentation slug %q in %s and %s for %s", slug, prev.page.File, file, versions[i])
@@ -136,7 +147,7 @@ func Load(root string, versions []string) ([]Release, error) {
 		snapshot := slices.SortedFunc(maps.Values(pages), func(a, b Page) int {
 			return cmp.Or(cmp.Compare(a.Order, b.Order), cmp.Compare(a.Slug, b.Slug))
 		})
-		releases = append(releases, Release{Version: versions[i], Pages: snapshot})
+		releases = append(releases, Release{Version: versions[i], Root: root, Pages: snapshot})
 	}
 	return releases, nil
 }
