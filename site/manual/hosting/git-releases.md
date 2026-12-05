@@ -56,7 +56,7 @@ Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manu
 
 ```coderef
 file: ./ci/manual.yml
-sha256: 6c058891c07b360da614ca1d875ae7ba04b15ee881417661ad7177d35de8e14e
+sha256: bcebd2d468c763a65db9d8f52f4840e71c597b6045359b5d4b57ce286c45c3f7
 ```
 
 For example, pushing a maintenance fix refreshes its development edition. When your release process creates a stable tag on the approved commit, pushing that tag adds the release edition. To rebuild all historical editions after changing the site theme, run the workflow manually on the trusted branch.

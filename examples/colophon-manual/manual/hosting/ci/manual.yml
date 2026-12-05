@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Colophon
-        uses: jmylchreest/colophon@73aacee7922aaf37dfb7a04c7973d7939562e6d0
+        uses: jmylchreest/colophon@24bc74d20eca3f20974e38f4612c350acf3ed2e5
         with:
           version: v0.0.37
 

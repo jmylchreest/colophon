@@ -2,16 +2,30 @@ name: Set up Colophon
 description: Install a verified Colophon release and add its CLI to PATH.
 inputs:
   version:
-    description: Stable release tag to install (for example v0.0.37).
+    description: Stable release tag (for example v0.0.38) or latest.
     required: true
 runs:
   using: composite
   steps:
+    - name: Check for Go on PATH
+      id: toolchain
+      shell: bash
+      run: |
+        if command -v go >/dev/null; then
+          echo "available=true" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Set up Go for the installer
+      if: steps.toolchain.outputs.available != 'true'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version: stable
+        cache: false
     - name: Install Colophon
-      shell: python
+      shell: bash
       env:
+        GO111MODULE: "off"
+        GOWORK: "off"
+        GOTOOLCHAIN: local
         COLOPHON_VERSION: ${{ inputs.version }}
         SETUP_COLOPHON_DIR: ${{ github.action_path }}
-      run: |
-        import os, runpy
-        runpy.run_path(os.path.join(os.environ["SETUP_COLOPHON_DIR"], "contrib", "actions", "setup.py"), run_name="__main__")
+      run: go run "$SETUP_COLOPHON_DIR/contrib/actions/setup.go"

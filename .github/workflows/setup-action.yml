@@ -14,16 +14,27 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, macos-latest, windows-latest]
+        version: [v0.0.37]
+        include:
+          - runner: ubuntu-latest
+            version: latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./
         with:
-          version: v0.0.37
+          version: ${{ matrix.version }}
       - name: Check the installed CLI
         working-directory: examples/colophon-manual
         shell: bash
+        env:
+          REQUESTED: ${{ matrix.version }}
         run: |
-          test "$(colophon --version)" = v0.0.37
+          installed=$(colophon --version)
+          if [[ "$REQUESTED" == latest ]]; then
+            [[ "$installed" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          else
+            test "$installed" = "$REQUESTED"
+          fi
           colophon docs plan
           colophon build
           test -s public/docs/manifest.json
