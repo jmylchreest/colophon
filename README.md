@@ -59,7 +59,7 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     with:
       fetch-depth: 0 # Include tags and branches for Git-backed manuals.
-  - uses: jmylchreest/colophon@e1c2f2d09d670e335941e0d6173ed8b2e20ead58
+  - uses: jmylchreest/colophon@24bc74d20eca3f20974e38f4612c350acf3ed2e5
     with:
       version: v0.0.37
   - run: colophon build
