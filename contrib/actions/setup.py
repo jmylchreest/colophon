@@ -1,6 +1,7 @@
 """Install a Colophon release on a GitHub Actions runner using Python 3."""
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -13,8 +14,15 @@ import zipfile
 
 def install():
     tag = os.environ["COLOPHON_VERSION"]
+    if tag == "latest":
+        url = "https://api.github.com/repos/jmylchreest/colophon/releases/latest"
+        with urlopen(url, timeout=60) as response:
+            release = json.load(response)
+        if release["draft"] or release["prerelease"]:
+            raise ValueError("Expected the latest published stable release")
+        tag = release["tag_name"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
-        raise ValueError("version must be a stable release tag such as v0.0.37")
+        raise ValueError("version must be latest or a stable release tag such as v0.0.38")
 
     systems = {"Linux": "linux", "macOS": "darwin", "Windows": "windows"}
     arches = {"X64": "amd64", "ARM64": "arm64"}

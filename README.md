@@ -65,6 +65,8 @@ steps:
   - run: colophon build
 ```
 
+Set `version: latest` to follow the latest published stable release. An exact tag keeps repeat builds on the same CLI version.
+
 The action verifies the archive against the release’s SHA-256 manifest and adds the executable to PATH for subsequent steps. It supports Linux and macOS on x64 and ARM64, and Windows on x64. Self-hosted runners need Python 3.8 or later available as `python` and network access to GitHub release assets.
 
 ## Quick start

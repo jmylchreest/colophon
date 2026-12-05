@@ -2,7 +2,7 @@ name: Set up Colophon
 description: Install a verified Colophon release and add its CLI to PATH.
 inputs:
   version:
-    description: Stable release tag to install (for example v0.0.37).
+    description: Stable release tag (for example v0.0.38) or latest.
     required: true
 runs:
   using: composite
