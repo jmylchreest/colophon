@@ -1,2 +1,7 @@
 # Keep upstream browser bundles byte-for-byte, including whitespace in template strings.
 internal/render/themes/default/vendor/** -whitespace
+
+# Manual includes are pinned by the SHA-256 of their checked-out bytes.
+**/manual/hosting/ci/manual.yml text eol=lf
+**/manual/reference/feed.yaml text eol=lf
+**/manual/publishing/testdata/lang.go text eol=lf
