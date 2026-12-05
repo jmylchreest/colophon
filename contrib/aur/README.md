@@ -1,37 +1,21 @@
-# Arch User Repository (AUR) packages
+# Arch Linux packages
 
-PKGBUILDs for colophon. Two flavours, mutually exclusive:
+Install `colophon-bin` for the prebuilt Linux binary or `colophon` to compile the same release from source. Both install `/usr/bin/colophon` and support x86_64 and aarch64.
 
-| Package | Builds | Use when |
-|---------|--------|----------|
-| [`colophon`](colophon/) | from source (`go`, the tagged source tarball) | you want a from-source build |
-| [`colophon-bin`](colophon-bin/) | from the prebuilt release binary | you want a fast install, no Go toolchain |
+The Build Release workflow publishes both packages after a stable GitHub release has uploaded its archives and checksums. The AUR job renders the recipes for that tag in an Arch environment, checks both binary archive hashes against the release manifest, and pushes each package to its own AUR repository. It uses the repository secrets `AUR_SSH_KEY`, `AUR_USERNAME` and `AUR_EMAIL`.
 
-Both `provides=('colophon')` and conflict with each other, so only one is installed at a time.
-
-## Status
-
-These are **not yet wired into the release pipeline** — they're maintained here and published to
-the AUR by hand. Each carries the version + checksums for the matching colophon release.
-
-## Updating for a new release
-
-From the package directory, after a release is published:
+To retry an existing stable release without rebuilding GitHub assets, run:
 
 ```sh
-cd contrib/aur/colophon-bin       # or contrib/aur/colophon
-# bump pkgver, then refresh the sha256sums from the release:
-updpkgsums
-makepkg --printsrcinfo > .SRCINFO
-makepkg -f                        # local build test (validates checksums + packaging)
+gh workflow run aur.yml --ref main -f tag=v0.0.37
 ```
 
-## Publishing to the AUR
-
-One-time per package (requires an AUR account with your SSH key registered):
+Retries skip unchanged packages and refuse to replace a newer AUR version. To check recipes locally on Arch, install `base-devel`, `pacman-contrib` and `curl`, then run:
 
 ```sh
-git clone ssh://aur@aur.archlinux.org/colophon-bin.git aur-colophon-bin
-cp contrib/aur/colophon-bin/{PKGBUILD,.SRCINFO} aur-colophon-bin/
-cd aur-colophon-bin && git commit -am "colophon-bin 0.0.4-1" && git push
+contrib/aur/prepare.sh v0.0.37
+(cd contrib/aur/colophon-bin && makepkg -f)
+(cd contrib/aur/colophon && makepkg -f)
 ```
+
+The packaging directories in this repository are templates for the release workflow. Each AUR repository contains the rendered PKGBUILD and .SRCINFO for its published version.
