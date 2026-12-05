@@ -52,11 +52,11 @@ A build discovers existing release tags in one pass. Tags from before the config
 
 ## Run on release and branch pushes
 
-Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. Set the repository Actions variable `COLOPHON_ENGINE_COMMIT` to the reviewed, full 40-character Colophon commit implementing this feature. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
+Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. The setup step pins the installer by commit and selects the Colophon release with its `version` input. Update that input when upgrading the publishing engine. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
 
 ```coderef
 file: ./ci/manual.yml
-sha256: 0029e4a7b26bf0472cbd986209eeb85e7e5b36986a6e1b6768491b90e7e0396d
+sha256: 6c058891c07b360da614ca1d875ae7ba04b15ee881417661ad7177d35de8e14e
 ```
 
 For example, pushing a maintenance fix refreshes its development edition. When your release process creates a stable tag on the approved commit, pushing that tag adds the release edition. To rebuild all historical editions after changing the site theme, run the workflow manually on the trusted branch.

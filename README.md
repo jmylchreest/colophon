@@ -50,6 +50,23 @@ Prebuilt for Linux, macOS and Windows on amd64/arm64; each release lists `checks
 **Or with Go** (1.26+): `go install github.com/jmylchreest/colophon/cmd/colophon@latest`, or build
 from a clone — `git clone … && cd colophon && go build -o colophon ./cmd/colophon`.
 
+### GitHub Actions
+
+Install the CLI on a runner, then run the same commands you use locally. Pin the setup action by commit and choose the CLI release independently.
+
+```yaml
+steps:
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    with:
+      fetch-depth: 0 # Include tags and branches for Git-backed manuals.
+  - uses: jmylchreest/colophon@73aacee7922aaf37dfb7a04c7973d7939562e6d0
+    with:
+      version: v0.0.37
+  - run: colophon build
+```
+
+The action verifies the archive against the release’s SHA-256 manifest and adds the executable to PATH for subsequent steps. It supports Linux and macOS on x64 and ARM64, and Windows on x64. Self-hosted runners need Python 3.8 or later available as `python` and network access to GitHub release assets.
+
 ## Quick start
 
 ```bash

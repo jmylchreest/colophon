@@ -1,0 +1,29 @@
+name: Test the Colophon setup action
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./
+        with:
+          version: v0.0.37
+      - name: Check the installed CLI
+        working-directory: examples/colophon-manual
+        shell: bash
+        run: |
+          test "$(colophon --version)" = v0.0.37
+          colophon docs plan
+          colophon build
+          test -s public/docs/manifest.json
