@@ -1,0 +1,88 @@
+name: Publish AUR packages
+
+on:
+  pull_request:
+    paths:
+      - 'contrib/aur/**'
+      - '.github/workflows/aur.yml'
+      - '.github/workflows/build-release.yml'
+  workflow_call:
+    secrets:
+      AUR_SSH_KEY: {required: true}
+      AUR_USERNAME: {required: true}
+      AUR_EMAIL: {required: true}
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag (for example v0.0.37)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: colophon-aur-${{ github.event.pull_request.number || 'publication' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - run: pacman -Syu --noconfirm --needed git pacman-contrib curl
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Reproduce committed recipes from the published release
+        shell: bash
+        run: |
+          cp -R contrib/aur /tmp/aur-recipes
+          chown -R nobody /tmp/aur-recipes
+          version=$(awk '$1 == "pkgver" {print $3}' contrib/aur/colophon/.SRCINFO)
+          runuser -u nobody -- /tmp/aur-recipes/prepare.sh "v$version"
+          for package in colophon colophon-bin; do
+            diff -u "contrib/aur/$package/PKGBUILD" "/tmp/aur-recipes/$package/PKGBUILD"
+            diff -u "contrib/aur/$package/.SRCINFO" "/tmp/aur-recipes/$package/.SRCINFO"
+          done
+
+  publish:
+    if: github.repository == 'jmylchreest/colophon' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install Arch packaging tools
+        run: pacman -Syu --noconfirm --needed git openssh pacman-contrib curl
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Generate and verify package metadata
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          cp -R contrib/aur /tmp/aur-recipes
+          chown -R nobody /tmp/aur-recipes
+          runuser -u nobody -- /tmp/aur-recipes/prepare.sh "$RELEASE_TAG"
+
+      - name: Publish source and binary packages
+        shell: bash
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
+          AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir=$(mktemp -d)
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s\n' "$AUR_SSH_KEY" > "$keydir/key"
+          unset AUR_SSH_KEY
+          export GIT_SSH_COMMAND="ssh -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/contrib/aur/known_hosts -i $keydir/key"
+          /tmp/aur-recipes/publish.sh
