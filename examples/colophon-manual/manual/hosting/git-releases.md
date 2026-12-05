@@ -52,7 +52,7 @@ A build discovers existing release tags in one pass. Tags from before the config
 
 ## Run on release and branch pushes
 
-Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. Set the repository Actions variable `COLOPHON_ENGINE_COMMIT` to the reviewed, full 40-character Colophon commit implementing this feature. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
+Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. The setup step pins the installer by commit and selects the Colophon release with its `version` input. Update that input when upgrading the publishing engine. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
 
 ```coderef
 file: ./ci/manual.yml
