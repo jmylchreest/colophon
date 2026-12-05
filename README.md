@@ -67,7 +67,7 @@ steps:
 
 Set `version: latest` to follow the latest published stable release. An exact tag keeps repeat builds on the same CLI version.
 
-The action verifies the archive against the release’s SHA-256 manifest and adds the executable to PATH for subsequent steps. It supports Linux and macOS on x64 and ARM64, and Windows on x64. Self-hosted runners need Bash, Go 1.21 or later on PATH and network access to GitHub release assets.
+The action verifies the archive against the release’s SHA-256 manifest and adds the executable to PATH for subsequent steps. It supports Linux and macOS on x64 and ARM64, and Windows on x64. The installer uses Go from PATH and provisions it with `actions/setup-go` when absent. Self-hosted runners need Bash and network access to fetch the release and any required toolchain.
 
 ## Quick start
 
