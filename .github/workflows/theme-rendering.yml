@@ -1,5 +1,10 @@
 name: Theme rendering
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches-ignore: ['previews/**']
+    tags: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -28,3 +33,77 @@ jobs:
         with:
           name: theme-gallery
           path: ${{ runner.temp }}/theme-gallery
+
+  inline-previews:
+    needs: render
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.body, '<!-- theme-previews:start -->')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: inline-theme-previews-${{ github.event.pull_request.number }}
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: theme-gallery
+          path: gallery
+      - name: Publish the comparison images
+        run: |
+          set -eu
+          branch="previews/pr-${PR}-groups"
+          git init -q images
+          cd images
+          gh auth setup-git
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code origin "refs/heads/$branch"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git checkout --detach FETCH_HEAD
+            git rm -q --ignore-unmatch -- '*.png'
+          fi
+          cp ../gallery/*-collection.png ../gallery/*-collections.png .
+          git add -- '*.png'
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Group previews for $EXPECTED_HEAD"
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+          echo "IMAGE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Refresh the marked section in the PR description
+        shell: python
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          env = os.environ
+          endpoint = f"repos/{env['GITHUB_REPOSITORY']}/pulls/{env['PR']}"
+          pr = json.loads(subprocess.check_output(['gh', 'api', endpoint]))
+          if pr['head']['sha'] != env['EXPECTED_HEAD'] or pr['state'] != 'open':
+              raise SystemExit(0)
+          start, end = '<!-- theme-previews:start -->', '<!-- theme-previews:end -->'
+          body = pr['body'] or ''
+          if body.count(start) != 1 or body.count(end) != 1 or body.index(start) > body.index(end):
+              raise SystemExit('Expected one marked preview section')
+          base = f"https://raw.githubusercontent.com/{env['GITHUB_REPOSITORY']}/{env['IMAGE_COMMIT']}"
+          rows = ['| Theme | Group directory | Building the blog |', '| --- | --- | --- |']
+          for file in sorted(Path('images').glob('*-collections.png')):
+              theme = file.name.removesuffix('-collections.png')
+              assert re.fullmatch(r'[a-z0-9-]+', theme)
+              member = file.with_name(f'{theme}-collection.png')
+              assert member.is_file()
+              cells = []
+              for image, label in [(file, 'Group directory'), (member, 'Building the blog')]:
+                  url = f'{base}/{image.name}'
+                  cells.append(f'[![{theme} {label}]({url})]({url})')
+              rows.append('| ' + ' | '.join([theme, *cells]) + ' |')
+          run = f"https://github.com/{env['GITHUB_REPOSITORY']}/actions/runs/{env['GITHUB_RUN_ID']}"
+          section = '\n'.join([start, '', *rows, '', f'[Full gallery and rendering run]({run})', '', end])
+          updated = body.split(start, 1)[0] + section + body.split(end, 1)[1]
+          subprocess.run(['gh','api','--method','PATCH',endpoint,'--input','-'],
+                         input=json.dumps({'body': updated}), text=True, check=True, stdout=subprocess.DEVNULL)
