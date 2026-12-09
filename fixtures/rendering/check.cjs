@@ -13,7 +13,7 @@ const themes = ['press', 'minimal', ...fs.readdirSync(path.join(root, 'contrib/t
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort()];
 const layouts = {
   home: '', collections: 'groups/', collection: 'groups/navbar/', post: 'posts/hello-world/', standing: 'pages/about/',
-  tag: 'tags/meta/', author: 'authors/me/', showcase: 'showcase/', deck: 'showcase/slides/'
+  manual: 'docs/v/0.0.36/', tag: 'tags/meta/', author: 'authors/me/', showcase: 'showcase/', deck: 'showcase/slides/'
 };
 
 function build(theme, dir) {
@@ -27,8 +27,10 @@ function build(theme, dir) {
   fs.cpSync(path.join(root,'internal/showcase/assets'),path.join(dir,'content/assets'),{recursive:true});
   fs.copyFileSync(path.join(root,'internal/showcase/showcase.md'),path.join(dir,'content/showcase.md'));
   fs.cpSync(path.join(root,'contrib/themes'),path.join(dir,'themes'),{recursive:true});
+  fs.cpSync(path.join(root,'examples/colophon-manual/manual'),path.join(dir,'manual'),{recursive:true});
+  fs.appendFileSync(path.join(dir,'manual/index.md'),'\n[[group:navbar|Browse collection]]\n');
   const config = fs.readFileSync(path.join(fixture,'colophon.yaml'),'utf8')
-    .replace('theme: default', 'theme: '+theme);
+    .replace('theme: default', 'theme: '+theme+'\n    documentation:\n      directory: manual\n      versions: ["0.0.34", "0.0.35", "0.0.36"]');
   fs.writeFileSync(path.join(dir,'colophon.yaml'),config);
   execFileSync(binary,['build'],{cwd:dir,env:{...process.env,SITE_URL:'https://fixture.test'}});
 }
@@ -60,7 +62,7 @@ function checkCollections(dir) {
     const text = fs.readFileSync(path.join(dir,'public',slug,'index.html'),'utf8').trim();
     const listing = slug === '' || slug.startsWith('tags/') || slug.startsWith('authors/');
     const index = slug === 'tags/meta/' ? 'Hello World;' : 'Hello World;Markdown &amp; Style Showcase;';
-    assert.equal(text,'About;Hello World;|About;Hello World;|About;|About;|Now;About;Uses;|Now;About;Uses;|Uses;|'+(listing ? index : '')+'|groups/navbar/|/blog/groups/navbar/|https://fixture.test/blog/groups/navbar/|/blog/pages/about/;/blog/posts/hello-world/;',slug);
+    assert.equal(text,'About;Hello World;|About;Hello World;|About;|About;|Now;About;Uses;Documentation;|Now;About;Uses;Documentation;|Uses;|'+(listing ? index : '')+'|groups/navbar/|/blog/groups/navbar/|https://fixture.test/blog/groups/navbar/|/blog/pages/about/;/blog/posts/hello-world/;',slug);
   }
 }
 
@@ -100,6 +102,10 @@ async function run() {
             assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test/groups/navbar/'+file+'"]').count());
             assert.ok(await page.locator('a[href="/groups/navbar/'+file+'"]').count());
           }
+        }
+        if (layout === 'manual') {
+          const link = page.getByRole('link',{name:'Browse collection'});
+          assert.equal(await link.getAttribute('href'),'/groups/navbar/');
         }
         if (layout === 'standing') {
           assert.equal(await page.locator('nav.standing-links a[rel=prev]').getAttribute('href'),'/pages/now/');
