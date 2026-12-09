@@ -529,6 +529,6 @@ html:not(.js) .topbar .menu { display: none; }
 .tag-subscriptions p { margin: .35rem 0; }
 
 .group-list { list-style: none; max-width: 44rem; margin: 1rem auto 3rem; padding: 0 1rem; }
-.group-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border, currentColor); }
+.group-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .group-list a { color: inherit; font-weight: 600; padding-block: .85rem; overflow-wrap: anywhere; }
 .group-list span { white-space: nowrap; }

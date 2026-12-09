@@ -12,7 +12,7 @@ const output = path.resolve(process.argv[3]);
 const themes = ['press', 'minimal', 'press-gazette', 'press-broadsheet', 'docs', ...fs.readdirSync(path.join(root, 'contrib/themes'), {withFileTypes:true})
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort()];
 const layouts = {
-  home: '', collections: 'groups/', collection: 'groups/navbar/', post: 'posts/hello-world/', standing: 'pages/about/',
+  home: '', collections: 'groups/', collection: 'groups/building-the-blog/', post: 'posts/hello-world/', standing: 'pages/about/',
   manual: 'docs/v/0.0.36/', tag: 'tags/meta/', author: 'authors/me/', showcase: 'showcase/', deck: 'showcase/slides/'
 };
 
@@ -21,6 +21,7 @@ function build(theme, dir) {
   for (const name of ['content','authors','personas']) {
     fs.cpSync(path.join(fixture,name),path.join(dir,name),{recursive:true});
   }
+  fs.cpSync(path.join(__dirname,'content'),path.join(dir,'content'),{recursive:true});
   for (const name of ['now','uses']) {
     fs.copyFileSync(path.join(root,'fixtures/mixed/content/pages',name+'.md'),path.join(dir,'content/pages',name+'.md'));
   }
@@ -31,19 +32,20 @@ function build(theme, dir) {
   fs.cpSync(path.join(root,'examples/colophon-manual/manual'),path.join(dir,'manual'),{recursive:true});
   fs.appendFileSync(path.join(dir,'manual/index.md'),'\n[[group:navbar|Browse group]]\n');
   const config = fs.readFileSync(path.join(fixture,'colophon.yaml'),'utf8')
-    .replace('theme: default', 'theme: '+theme+'\n    documentation:\n      directory: manual\n      versions: ["0.0.34", "0.0.35", "0.0.36"]');
+    .replace('theme: default', 'theme: '+theme+'\n    groups:\n      building-the-blog: {title: Building the blog}\n      navbar: {listed: false}\n    documentation:\n      directory: manual\n      versions: ["0.0.34", "0.0.35", "0.0.36"]');
   fs.writeFileSync(path.join(dir,'colophon.yaml'),config);
   execFileSync(binary,['build'],{cwd:dir,env:{...process.env,SITE_URL:'https://fixture.test'}});
 }
 
 function checkCollections(dir) {
   const base = 'https://fixture.test/blog';
+  for (const name of fs.readdirSync(path.join(__dirname,'content/posts'))) fs.unlinkSync(path.join(dir,'content/posts',name));
   const post = path.join(dir,'content/posts/hello-world.md');
   fs.appendFileSync(post,'\n[[group:navbar|Browse the navbar]]\n');
   const uses = path.join(dir,'content/pages/uses.md');
   fs.writeFileSync(uses,fs.readFileSync(uses,'utf8').replace('type: page','type: page\ngroup: pages'));
   const configPath=path.join(dir,'colophon.yaml');
-  fs.writeFileSync(configPath,fs.readFileSync(configPath,'utf8').replace('theme: press','theme: press\n    groups:\n      nav_pages: {listed: true, title: Site pages}\n      navbar: {listed: false}'));
+  fs.writeFileSync(configPath,fs.readFileSync(configPath,'utf8').replace('    groups:', '    groups:\n      nav_pages: {listed: true, title: Site pages}'));
   execFileSync(binary,['build'],{cwd:dir,env:{...process.env,SITE_URL:base}});
   const directory=fs.readFileSync(path.join(dir,'public/groups/index.html'),'utf8');
   assert.ok(directory.includes('href="/blog/groups/nav-pages/">Site pages</a>'));
@@ -101,13 +103,15 @@ async function run() {
         const html = await response.text();
         hashes[key] = crypto.createHash('sha256').update(html).digest('hex');
         if (layout === 'collection' || layout === 'collections') {
-          const expected = layout === 'collection' ? ['/pages/about/','/posts/hello-world/'] : ['/groups/navbar/','/groups/topbar/'];
+          const expected = layout === 'collection' ? ['/posts/a-colophon-blog-on-cloudflare-pages-and-r2/', '/posts/i-wrote-my-own-site-generator-should-you-use-it/', '/posts/wiring-the-blog-into-the-indieweb/'] : ['/groups/building-the-blog/','/groups/topbar/'];
+          assert.ok(await page.locator('.group-list li').evaluateAll(rows => rows.every(row => getComputedStyle(row).borderBottomWidth === '0px')),key);
+          if (layout === 'collections') assert.equal(await page.locator('.group-list li').first().innerText().then(text => text.replace(/\s+/g,' ').trim()), 'Building the blog 3 entries');
           assert.deepEqual(await page.locator('.group-list a').evaluateAll(links => links.map(a=>a.getAttribute('href'))),expected,key);
         }
         if (layout === 'collection') {
           for (const file of ['rss.xml','atom.xml','feed.json']) {
-            assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test/groups/navbar/'+file+'"]').count());
-            assert.ok(await page.locator('a[href="/groups/navbar/'+file+'"]').count());
+            assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test/groups/building-the-blog/'+file+'"]').count());
+            assert.ok(await page.locator('a[href="/groups/building-the-blog/'+file+'"]').count());
           }
         }
         if (layout === 'home') {
@@ -145,7 +149,7 @@ async function run() {
       await page.close();
       if (theme === "press") checkCollections(dir);
     }
-    const rows = Object.keys(layouts).map(layout => '<h2>'+layout+'</h2><div>'+themes.map(theme => {
+    const rows = Object.keys(layouts).map(layout => '<h2 id="'+layout+'">'+({collections:'Group directory',collection:'Building the blog'}[layout] || layout)+'</h2><div>'+themes.map(theme => {
       const file = theme+'-'+layout+'.png';
       return '<figure><figcaption>'+theme+'</figcaption><a href="'+file+'"><img alt="'+theme+' '+layout+'" src="'+file+'"></a></figure>';
     }).join('')+'</div>');
