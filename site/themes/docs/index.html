@@ -60,13 +60,13 @@
 
 <main id="main">
 <section class="home-hero">
-  <h1 class="ink">{{ heading|default:site_title }}</h1>
+  <h1 class="ink">{{ heading|default:site_title }}</h1>{% if tag_feeds %}{% include "layouts/tag-subscriptions.html" %}{% endif %}
   {% if not group_index and heading == site_title %}<p><a href="{{ base_path }}docs/">Read the versioned Colophon manual</a> · <a href="{{ base_path }}showcase/">Style showcase</a></p>{% endif %}
-  {% if tagline %}<p class="lede">{{ tagline }}</p>{% endif %}
+  {% if tagline and not group_index %}<p class="lede">{{ tagline }}</p>{% endif %}
 </section>
 
   <div class="wrap">
-  <ul class="post-list h-feed">
+  {% if group_index %}{% include "layouts/group-list.html" %}{% else %}<ul class="post-list h-feed">
   {% for p in pages %}
     <li class="post-row h-entry">
       <span class="doc-sec">{% ifchanged %}{{ p.tags.0.name }}{% endifchanged %}</span>
@@ -76,7 +76,7 @@
       </div>
     </li>
   {% endfor %}
-  </ul>
+  </ul>{% endif %}
   </div>
 </main>
 

@@ -227,7 +227,7 @@ contains chronological post cards, and tag and author listings get their own
 filtered cards. A group changes neither listing membership nor feed inclusion.
 
 The standard themes link to the group directory at `/groups/` from the home
-page. Each nonempty group has an index in menu order. For example,
+page. The directory omits the built-in nav_pages group by default. On a site, set `groups.nav_pages.listed: true` to include it or set `listed: false` for another group. Set `groups.navbar.title` to give that group a reader-facing title. Templates can use `groups.navbar.listed` and `groups.navbar.count`. Directory visibility affects discovery only. Each nonempty group has an index in menu order. For example,
 `[Navbar](/groups/navbar/)` links to the navbar on a root-hosted site.
 Group names use lowercase URL slugs (`nav_pages` becomes `nav-pages`).
 Both levels use the listing template with `group_index` set to true.
@@ -254,7 +254,7 @@ Standing entries use `layouts/standing.html`, which extends the theme's
 Override it to render previous and next links, a disclosure menu, or a
 JavaScript-enhanced popup. The optional `previous_page` and `next_page` values
 each provide a title and URL. Use `site_nav` to render the theme menu including
-the Groups directory. Tag pages advertise the main site feeds. Group indexes
+the Groups directory. Tag pages advertise tag-specific feeds and provide subscription links for both the tag and the whole blog. For example, `/tags/hardware/rss.xml` contains the posts listed at `/tags/hardware/`. Themes can iterate over `tag_feeds` and `blog_feeds`, each containing a label and href per configured format. Group indexes
 advertise the group's feeds.
 
 ## The templating language

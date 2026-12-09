@@ -1,0 +1,3 @@
+{% if pages %}<ul class="group-list">
+{% for item in pages %}<li><a href="{{ item.href }}">{{ item.title }}</a>{% if group_directory %}<span>{{ item.count }} {% if item.count == 1 %}entry{% else %}entries{% endif %}</span>{% endif %}</li>{% endfor %}
+</ul>{% else %}<p>No public groups yet.</p>{% endif %}

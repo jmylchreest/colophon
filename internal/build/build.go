@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
@@ -442,6 +443,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	collections := make(map[string]map[string]any, len(indexes))
+	directory := make([]map[string]any, 0, len(indexes))
 	for _, index := range indexes {
 		members := customPages[index.name]
 		for _, m := range members {
@@ -449,11 +451,26 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			path := strings.TrimPrefix(href, basePath)
 			m["path"], m["href"], m["permalink"] = path, href, absURL(site.BaseURL, path)
 		}
-		collections[index.name] = map[string]any{"name": index.name, "title": index.name, "path": index.path, "href": basePath + index.path, "permalink": absURL(site.BaseURL, index.path), "items": members, "feeds": feedLinks(formats, basePath+index.path)}
+		settings := site.Groups[index.name]
+		title := settings.Title
+		if title == "" {
+			title = strings.NewReplacer("_", " ", "-", " ").Replace(index.name)
+			r := []rune(title)
+			r[0] = unicode.ToUpper(r[0])
+			title = string(r)
+		}
+		listed := index.name != "nav_pages"
+		if settings.Listed != nil {
+			listed = *settings.Listed
+		}
+		collections[index.name] = map[string]any{"listed": listed, "count": len(members), "url": index.path, "name": index.name, "title": title, "path": index.path, "href": basePath + index.path, "permalink": absURL(site.BaseURL, index.path), "items": members, "feeds": feedLinks(formats, basePath+index.path)}
+		if listed {
+			directory = append(directory, collections[index.name])
+		}
 	}
 	navPages := customPages["nav_pages"]
 	siteNav := navPages
-	if len(indexes) > 0 {
+	if len(directory) > 0 {
 		siteNav = append(append([]map[string]any{}, navPages...), map[string]any{"title": "Groups", "url": basePath + "groups/"})
 	}
 	navIndex := make(map[string]int, len(navPages))
@@ -746,7 +763,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		for i := range menuPages {
 			byHref[basePath+menuPages[i].URL] = &menuPages[i]
 		}
-		directory := make([]map[string]any, 0, len(indexes))
 		for _, index := range indexes {
 			links := customPages[index.name]
 			members := make([]map[string]any, 0, len(links))
@@ -757,14 +773,14 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 				items = append(items, pageFeedItem(p, absURL(site.BaseURL, p.URL)))
 			}
 			sort.SliceStable(items, func(i, j int) bool { return items[i].Published.After(items[j].Published) })
-			fs := feed.Site{Title: site.Title + " · " + index.name, BaseURL: absURL(site.BaseURL, index.path), Author: feedByline(cfg)}
+			title := collections[index.name]["title"].(string)
+			fs := feed.Site{Title: site.Title + " · " + title, BaseURL: absURL(site.BaseURL, index.path), Author: feedByline(cfg)}
 			if err := writeFeedFiles(write, fs, formats, index.path, items); err != nil {
 				return Result{}, err
 			}
-			if err := chrome.writeCollection(write, eng, index.path, index.name, members); err != nil {
+			if err := chrome.writeCollection(write, eng, index.path, title, members); err != nil {
 				return Result{}, err
 			}
-			directory = append(directory, map[string]any{"title": index.name, "url": index.path, "path": index.path, "href": basePath + index.path, "permalink": fs.BaseURL})
 		}
 		if err := chrome.writeCollection(write, eng, "groups/", "Groups", directory); err != nil {
 			return Result{}, err
@@ -773,7 +789,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 
 	// Tag pages: one post listing per tag, reusing the index template with a heading. Tag
 	// chips on each post (page.html) link here, so tags become cross-entry navigation.
-	if err := writeTagPages(write, eng, chrome, listPosts, list); err != nil {
+	if err := writeTagPages(write, eng, chrome, listPosts, list, feedByline(cfg)); err != nil {
 		return Result{}, err
 	}
 
@@ -1476,19 +1492,22 @@ func listingItem(p *page, basePath, baseURL string) map[string]any {
 	return m
 }
 
-func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome listingChrome, pages []page, list []map[string]any) error {
+func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome listingChrome, pages []page, list []map[string]any, author string) error {
 	type group struct {
-		name  string
-		items []map[string]any
+		name    string
+		items   []map[string]any
+		entries []feed.Item
 	}
 	groups := map[string]*group{}
 	var slugs []string
 	for i, p := range pages {
+		seen := make(map[string]bool, len(p.Tags))
 		for _, t := range p.Tags {
 			s := normalizeSlug(t)
-			if s == "" {
+			if s == "" || seen[s] {
 				continue
 			}
+			seen[s] = true
 			g := groups[s]
 			if g == nil {
 				g = &group{name: t}
@@ -1496,19 +1515,30 @@ func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome l
 				slugs = append(slugs, s)
 			}
 			g.items = append(g.items, list[i])
+			g.entries = append(g.entries, pageFeedItem(&p, absURL(chrome.baseURL, p.URL)))
 		}
 	}
 	sort.Strings(slugs)
 	for _, s := range slugs {
 		g := groups[s]
 		heading := "Tagged “" + g.name + "”"
+		route := "tags/" + s + "/"
+		site := chrome.site
+		site.BaseURL = absURL(chrome.baseURL, route)
+		site.Title += " · " + heading
+		formats := feedFormats(site)
+		if err := writeFeedFiles(write, feed.Site{Title: site.Title, BaseURL: site.BaseURL, Author: author}, formats, route, g.entries); err != nil {
+			return err
+		}
 		html, err := chrome.render(eng, heading, g.items, map[string]any{
-			"seo_head": chrome.seoHead("tags/"+s+"/", heading, false),
+			"seo_head":  chrome.seoHead(route, heading, false),
+			"feed_head": feedDiscoveryLinks(site, formats) + webmentionHead(chrome.site),
+			"tag_feeds": feedLinks(formats, chrome.basePath+route), "blog_feeds": feedLinks(formats, chrome.basePath),
 		})
 		if err != nil {
 			return err
 		}
-		if err := write("tags/"+s+"/index.html", html); err != nil {
+		if err := write(route+"index.html", html); err != nil {
 			return err
 		}
 	}

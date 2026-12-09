@@ -42,6 +42,12 @@ function checkCollections(dir) {
   fs.appendFileSync(post,'\n[[group:navbar|Browse the navbar]]\n');
   const uses = path.join(dir,'content/pages/uses.md');
   fs.writeFileSync(uses,fs.readFileSync(uses,'utf8').replace('type: page','type: page\ngroup: pages'));
+  const configPath=path.join(dir,'colophon.yaml');
+  fs.writeFileSync(configPath,fs.readFileSync(configPath,'utf8').replace('theme: press','theme: press\n    groups:\n      nav_pages: {listed: true, title: Site pages}\n      navbar: {listed: false}'));
+  execFileSync(binary,['build'],{cwd:dir,env:{...process.env,SITE_URL:base}});
+  const directory=fs.readFileSync(path.join(dir,'public/groups/index.html'),'utf8');
+  assert.ok(directory.includes('href="/blog/groups/nav-pages/">Site pages</a>'));
+  assert.ok(!directory.includes('href="/blog/groups/navbar/"'));
   const theme = path.join(dir,'themes','press');
   fs.mkdirSync(theme,{recursive:true});
   for (const file of ['index.html','page.html']) {
@@ -95,8 +101,8 @@ async function run() {
         const html = await response.text();
         hashes[key] = crypto.createHash('sha256').update(html).digest('hex');
         if (layout === 'collection' || layout === 'collections') {
-          const expected = layout === 'collection' ? ['/pages/about/','/posts/hello-world/'] : ['/groups/nav-pages/','/groups/navbar/','/groups/topbar/'];
-          assert.deepEqual(await page.locator('a.u-url.p-name, a.post-row-link').evaluateAll(links => links.map(a=>a.getAttribute('href'))),expected,key);
+          const expected = layout === 'collection' ? ['/pages/about/','/posts/hello-world/'] : ['/groups/navbar/','/groups/topbar/'];
+          assert.deepEqual(await page.locator('.group-list a').evaluateAll(links => links.map(a=>a.getAttribute('href'))),expected,key);
         }
         if (layout === 'collection') {
           for (const file of ['rss.xml','atom.xml','feed.json']) {
@@ -108,7 +114,14 @@ async function run() {
           assert.ok(await page.locator('header a[href="/groups/"], nav a[href="/groups/"]').count(),key);
         }
         if (layout === 'tag') {
-          assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test/rss.xml"]').count(),key);
+          for (const file of ['rss.xml','atom.xml','feed.json']) {
+            const route='/tags/meta/'+file;
+            assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test'+route+'"]').count(),key);
+            for (const href of [route,'/'+file]) assert.ok(await page.locator('nav.tag-subscriptions a[href="'+href+'"]').isVisible(),key);
+          }
+          const tagFeed=JSON.parse(fs.readFileSync(path.join(dir,'public/tags/meta/feed.json')));
+          assert.deepEqual(tagFeed.items.map(item=>item.title),['Hello World']);
+          assert.equal(tagFeed.feed_url,'https://fixture.test/tags/meta/feed.json');
         }
         if (layout === 'manual') {
           if(theme === 'signal') {
