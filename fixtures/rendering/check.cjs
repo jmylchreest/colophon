@@ -144,7 +144,7 @@ async function run() {
           }
         }
         await page.evaluate(() => document.fonts.ready);
-        await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled'});
+        await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',fullPage:layout === 'tag'});
       }
       await page.close();
       if (theme === "press") checkCollections(dir);

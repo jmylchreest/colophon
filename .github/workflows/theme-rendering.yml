@@ -68,10 +68,10 @@ jobs:
             git checkout --detach FETCH_HEAD
             git rm -q --ignore-unmatch -- '*.png'
           fi
-          cp ../gallery/*-collection.png ../gallery/*-collections.png .
+          cp ../gallery/*-collection.png ../gallery/*-collections.png ../gallery/*-tag.png .
           git add -- '*.png'
           if ! git diff --cached --quiet; then
-            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Group previews for $EXPECTED_HEAD"
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Theme previews for $EXPECTED_HEAD"
           fi
           git push origin "HEAD:refs/heads/$branch"
           echo "IMAGE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -91,14 +91,15 @@ jobs:
           if body.count(start) != 1 or body.count(end) != 1 or body.index(start) > body.index(end):
               raise SystemExit('Expected one marked preview section')
           base = f"https://raw.githubusercontent.com/{env['GITHUB_REPOSITORY']}/{env['IMAGE_COMMIT']}"
-          rows = ['| Theme | Group directory | Building the blog |', '| --- | --- | --- |']
+          rows = ['| Theme | Group directory | Building the blog | Tag and blog feeds (meta) |', '| --- | --- | --- | --- |']
           for file in sorted(Path('images').glob('*-collections.png')):
               theme = file.name.removesuffix('-collections.png')
               assert re.fullmatch(r'[a-z0-9-]+', theme)
               member = file.with_name(f'{theme}-collection.png')
-              assert member.is_file()
+              tag = file.with_name(f'{theme}-tag.png')
+              assert member.is_file() and tag.is_file()
               cells = []
-              for image, label in [(file, 'Group directory'), (member, 'Building the blog')]:
+              for image, label in [(file, 'Group directory'), (member, 'Building the blog'), (tag, 'Tag and blog feeds for meta')]:
                   url = f'{base}/{image.name}'
                   cells.append(f'[![{theme} {label}]({url})]({url})')
               rows.append('| ' + ' | '.join([theme, *cells]) + ' |')
