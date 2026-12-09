@@ -51,10 +51,10 @@ func (f fakeEngine) Meta() render.ThemeMeta                        { return rend
 func TestTemplateFor(t *testing.T) {
 	eng := fakeEngine{have: map[string]bool{"project.html": true}}
 	var _ render.Engine = eng // fakeEngine satisfies the interface
-	if got := templateFor(eng, "project"); got != "project.html" {
+	if got := templateFor(eng, "project", false); got != "project.html" {
 		t.Errorf("custom type with a template = %q, want project.html", got)
 	}
-	if got := templateFor(eng, "post"); got != "page.html" {
+	if got := templateFor(eng, "post", false); got != "page.html" {
 		t.Errorf("type without a template = %q, want page.html fallback", got)
 	}
 }

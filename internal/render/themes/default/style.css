@@ -109,3 +109,7 @@ notts, tts { display: contents; }
    syndication via the engine-provided mentions.css (loaded only when those are enabled). */
 @font-face { font-family: "Colophon Silos"; src: url("silos.woff2") format("woff2"); font-display: swap; }
 .silo { font-family: "Colophon Silos"; line-height: 1; }
+
+.standing-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.standing-links a { color: inherit; text-decoration: underline; }
+.standing-links a[rel="next"] { margin-inline-start: auto; }

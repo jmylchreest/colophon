@@ -31,7 +31,7 @@
   <div class="header-feeds">{% if feeds %}{% for f in feeds %}<a href="{{ f.href }}">{{ f.label }}</a>{% endfor %}{% endif %}</div>
 </div>
 
-<main class="article-container">
+<main class="article-container">{% if collection_index %}<h1>{{ heading }}</h1>{% endif %}
   <ul class="post-list h-feed">
   {% for p in pages %}
     <li class="h-entry">
@@ -41,7 +41,7 @@
     </li>
   {% endfor %}
   </ul>
-</main>
+{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</main>
 <script>document.getElementById('theme-switch').addEventListener('change', (e) => { document.documentElement.dataset.theme = e.target.checked ? 'dark' : 'light'; });</script>
 {% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}

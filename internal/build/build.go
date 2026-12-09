@@ -24,6 +24,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/feed"
 	"github.com/jmylchreest/colophon/internal/render"
 	"github.com/jmylchreest/colophon/internal/showcase"
 	"github.com/jmylchreest/colophon/internal/source"
@@ -133,6 +134,9 @@ type page struct {
 	Draft        bool   // included only because this is a preview build
 	Embargoed    bool   // included only because this is a preview build
 	EmbargoUntil string // formatted publish_after, when Embargoed
+	Position     *int
+	Group        string
+	NavHidden    bool
 	Static       bool   // standing page (e.g. About): kept out of the chronological list + feeds, surfaced in nav
 	Type         string // page type (post|page|custom): selects the template and placement
 	Lang         string // per-post language override (BCP-47); empty → the site language
@@ -226,10 +230,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		routes = resolveRoutesFromConfig(site.Routing, cfg)
 	}
 	router := core.NewRouter(routes, opts.Publishers)
-	manuals, err := loadManual(cfg, site, basePath, outDir, router)
-	if err != nil {
-		return Result{}, err
-	}
 	docs, err := gatherDocuments(cfg, opts.Log)
 	if err != nil {
 		return Result{}, err
@@ -244,6 +244,11 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		} else {
 			docs = append(docs, sourceDoc{doc: c, src: s})
 		}
+	}
+	manualLinks := manualCollectionLinks(docs, basePath, opts.IncludeDrafts, now)
+	manuals, err := loadManual(cfg, site, basePath, outDir, router, manualLinks)
+	if err != nil {
+		return Result{}, err
 	}
 	// Where the browser reader loads the search index from: the routed object-store URL when
 	// _search/ is routed, else the local base_path. The manifest name is environment-specific so
@@ -427,9 +432,29 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// Dateless pages (About, Now, …) are standing chrome, not dated posts: they surface in
 	// the nav menu rather than the chronological list/feeds. Posts drive the list, tags,
 	// authors and feeds; every page (post or static) still renders its own document.
-	navPages := navLinks(pages, basePath)
+	menuPages := pages
 	if manuals != nil {
-		navPages = append(navPages, map[string]any{"title": "Documentation", "url": basePath + "docs/"})
+		menuPages = append(append([]page{}, pages...), page{Title: "Documentation", URL: "docs/", Type: "page", Static: true})
+	}
+	customPages := navigationGroups(menuPages, basePath)
+	indexes, err := collectionIndexes(customPages, pages)
+	if err != nil {
+		return Result{}, err
+	}
+	collections := make(map[string]map[string]any, len(indexes))
+	for _, index := range indexes {
+		members := customPages[index.name]
+		for _, m := range members {
+			href := m["url"].(string)
+			path := strings.TrimPrefix(href, basePath)
+			m["path"], m["href"], m["permalink"] = path, href, absURL(site.BaseURL, path)
+		}
+		collections[index.name] = map[string]any{"name": index.name, "title": index.name, "path": index.path, "href": basePath + index.path, "permalink": absURL(site.BaseURL, index.path), "items": members, "feeds": feedLinks(formats, basePath+index.path)}
+	}
+	navPages := customPages["nav_pages"]
+	navIndex := make(map[string]int, len(navPages))
+	for i, link := range navPages {
+		navIndex[link["url"].(string)] = i
 	}
 
 	// Reconstruct post series from backward predecessor links, attaching each member's computed
@@ -459,16 +484,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// positionally, so they must see the same filtered set.
 	list := make([]map[string]any, 0, len(posts))
 	listPosts := make([]page, 0, len(posts))
-	for i, p := range posts {
+	for _, p := range posts {
 		hasDefault, isDefault := defaultTranslation(p.Translations)
 		if hasDefault && !isDefault {
 			continue
 		}
-		m := map[string]any{"title": p.Title, "url": p.URL, "date": p.Date, "type": p.Type, "draft": p.Draft, "embargoed": p.Embargoed, "embargo_until": p.EmbargoUntil, "image": p.Image, "image_alt": p.ImageAlt, "image_style": imageStyle(p.ImageFit, p.ImagePos), "audio": p.Audio, "has_audio": p.HasAudio, "has_attachments": p.HasAttachments, "has_slides": p.HasSlides, "slides": p.Slides, "tags": tagLinks(p.Tags, basePath), "series": seriesListName(&posts[i])}
-		if len(p.Translations) > 1 {
-			m["langs"] = transVars(p.Translations)
-		}
-		list = append(list, m)
+		list = append(list, listingItem(&p, basePath, site.BaseURL))
 		listPosts = append(listPosts, p)
 	}
 	// Publish file-path author avatars through the same asset pipeline as markdown embeds,
@@ -528,8 +549,14 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			pageGlossary = glossaryHeadTag(basePath, !p.GlossaryOff)
 		}
 		ctx := map[string]any{
-			"lang":             pageLang,
-			"nav_pages":        navPages,
+			"lang":         pageLang,
+			"nav_pages":    navPages,
+			"custom_pages": customPages,
+			"collections":  collections,
+			"path":         p.URL, "href": basePath + p.URL,
+			"nav_bar":          customPages["navbar"],
+			"top_bar":          customPages["topbar"],
+			"is_static":        p.Static,
 			"authors":          authors,
 			"site_title":       site.Title,
 			"base_url":         site.BaseURL,
@@ -637,7 +664,15 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 				ctx["mentions_attrs"] = mentionsAttrs(wmReadEndpoint, absURL(site.BaseURL, p.URL), wmBlockJSON)
 			}
 		}
-		html, err := eng.Render(templateFor(eng, p.Type), ctx)
+		if i, ok := navIndex[basePath+p.URL]; p.Static && ok {
+			if i > 0 {
+				ctx["previous_page"] = navPages[i-1]
+			}
+			if i+1 < len(navPages) {
+				ctx["next_page"] = navPages[i+1]
+			}
+		}
+		html, err := eng.Render(templateFor(eng, p.Type, p.Static), ctx)
 		if err != nil {
 			return Result{}, err
 		}
@@ -683,12 +718,13 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		description: site.Description, shareImage: siteShareImage(site),
 		feedHead: feedHead, analyticsHead: analyticsListing, favicon: favicon,
 		search: searchEnabled(site), searchBase: searchURL, searchManifest: searchManifest,
-		authors: authors, navPages: navPages,
+		authors: authors, customPages: customPages, collections: collections,
 	}
 
 	index, err := chrome.render(eng, site.Title, list, map[string]any{
-		"feeds":    feedLinks(formats, basePath),
-		"seo_head": chrome.seoHead("", site.Title, true),
+		"feeds":           feedLinks(formats, basePath),
+		"has_collections": len(indexes) > 0,
+		"seo_head":        chrome.seoHead("", site.Title, true),
 	})
 	if err != nil {
 		return Result{}, err
@@ -698,6 +734,36 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 	if err := write("index.html", index); err != nil {
 		return Result{}, err
+	}
+
+	if len(indexes) > 0 {
+		byHref := make(map[string]*page, len(pages))
+		for i := range menuPages {
+			byHref[basePath+menuPages[i].URL] = &menuPages[i]
+		}
+		directory := make([]map[string]any, 0, len(indexes))
+		for _, index := range indexes {
+			links := customPages[index.name]
+			members := make([]map[string]any, 0, len(links))
+			items := make([]feed.Item, 0, len(links))
+			for _, link := range links {
+				p := byHref[link["url"].(string)]
+				members = append(members, listingItem(p, basePath, site.BaseURL))
+				items = append(items, pageFeedItem(p, absURL(site.BaseURL, p.URL)))
+			}
+			sort.SliceStable(items, func(i, j int) bool { return items[i].Published.After(items[j].Published) })
+			fs := feed.Site{Title: site.Title + " · " + index.name, BaseURL: absURL(site.BaseURL, index.path), Author: feedByline(cfg)}
+			if err := writeFeedFiles(write, fs, formats, index.path, items); err != nil {
+				return Result{}, err
+			}
+			if err := chrome.writeCollection(write, eng, index.path, index.name, members); err != nil {
+				return Result{}, err
+			}
+			directory = append(directory, map[string]any{"title": index.name, "url": index.path, "path": index.path, "href": basePath + index.path, "permalink": fs.BaseURL})
+		}
+		if err := chrome.writeCollection(write, eng, "groups/", "Collections", directory); err != nil {
+			return Result{}, err
+		}
 	}
 
 	// Tag pages: one post listing per tag, reusing the index template with a heading. Tag
@@ -916,6 +982,12 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		// `/<lang>/…`. An explicit frontmatter `lang:` still applies when there's no filename infix.
 		slug, transKey, lang := resolveLangSlug(c.SourcePath, fm, langs, defLang)
 		links.add(c.SourcePath, slug, basePath)
+		if !fm.NavHidden {
+			typ := resolvePageType(fm)
+			for group := range groupMembership(typ, fm.Static || standingType(typ), strings.ToLower(strings.TrimSpace(fm.Group))) {
+				links["group:"+group] = basePath + collectionPath(group)
+			}
+		}
 		items = append(items, included{position: len(items), c: c, src: sd.src, slug: slug, lang: lang, transKey: transKey, embargoed: embargoed})
 	}
 
@@ -995,7 +1067,9 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 		slidesEnabled, slidesSplit := resolveSlides(siteSlides, fm.Slides)
 		// A site-wide default deck applies to listed content (posts/custom), not standing pages
 		// (About, etc.) — those opt in explicitly with `slides: true`.
-		if slidesEnabled && standingType(resolvePageType(fm)) && (fm.Slides == nil || fm.Slides.Enabled == nil) {
+		pageType := resolvePageType(fm)
+		static := fm.Static || standingType(pageType)
+		if slidesEnabled && static && (fm.Slides == nil || fm.Slides.Enabled == nil) {
 			slidesEnabled = false
 		}
 		deckSource := ""
@@ -1007,11 +1081,11 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 		if desc == "" {
 			desc = excerpt(html, 200)
 		}
-		pageType := resolvePageType(fm)
 		p := page{
-			Title:       title,
-			Date:        formatDate(fm.Date),
-			Published:   fm.Date,
+			Title:     title,
+			Date:      formatDate(fm.Date),
+			Published: fm.Date, Position: fm.Position, NavHidden: fm.NavHidden,
+			Group:       strings.ToLower(strings.TrimSpace(fm.Group)),
 			Description: desc,
 			URL:         it.slug + "/", // base_path-relative; templates prepend base_path
 			Slug:        it.slug,
@@ -1021,7 +1095,7 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 			Draft:       fm.Draft,
 			Embargoed:   it.embargoed,
 			Type:        pageType,
-			Static:      standingType(pageType), // standing types (page) → nav; posts/custom → list
+			Static:      static,
 		}
 		if it.embargoed {
 			p.EmbargoUntil = fm.PublishAfter.Format("2006-01-02 15:04 MST")
@@ -1113,7 +1187,7 @@ func resolvePageType(fm markdown.Frontmatter) string {
 	if t := strings.ToLower(strings.TrimSpace(fm.Type)); t != "" {
 		return t
 	}
-	if fm.Date.IsZero() {
+	if fm.Static || fm.Date.IsZero() {
 		return "page"
 	}
 	return "post"
@@ -1142,9 +1216,12 @@ func resolveSlides(site core.SlidesConfig, fm *markdown.SlidesConfig) (bool, []s
 
 // templateFor picks the per-page-type template: the theme's "<type>.html" if it provides one,
 // else the default single-entry template "page.html".
-func templateFor(eng render.Engine, pageType string) string {
-	if name := pageType + ".html"; eng.HasTemplate(name) {
+func templateFor(eng render.Engine, pageType string, static bool) string {
+	if name := pageType + ".html"; pageType != "page" && eng.HasTemplate(name) {
 		return name
+	}
+	if static && eng.HasTemplate("layouts/standing.html") {
+		return "layouts/standing.html"
 	}
 	return "page.html"
 }
@@ -1336,7 +1413,9 @@ type listingChrome struct {
 	feedHead, analyticsHead, favicon   string
 	search                             bool
 	searchBase, searchManifest         string
-	authors, navPages                  []map[string]any
+	authors                            []map[string]any
+	customPages                        map[string][]map[string]any
+	collections                        map[string]map[string]any
 }
 
 // seoHead builds the SEO <head> block for one listing page. urlPath is the page's site-root-
@@ -1362,7 +1441,11 @@ func (c listingChrome) render(eng render.Engine, heading string, pages []map[str
 		"heading":         heading,
 		"tagline":         c.site.Tagline,
 		"authors":         c.authors,
-		"nav_pages":       c.navPages,
+		"nav_pages":       c.customPages["nav_pages"],
+		"custom_pages":    c.customPages,
+		"collections":     c.collections,
+		"nav_bar":         c.customPages["navbar"],
+		"top_bar":         c.customPages["topbar"],
 		"pages":           pages,
 		"search":          c.search,
 		"search_base":     c.searchBase,
@@ -1376,6 +1459,14 @@ func (c listingChrome) render(eng render.Engine, heading string, pages []map[str
 		return nil, err
 	}
 	return []byte(html), nil
+}
+
+func listingItem(p *page, basePath, baseURL string) map[string]any {
+	m := map[string]any{"path": p.URL, "href": basePath + p.URL, "permalink": absURL(baseURL, p.URL), "title": p.Title, "url": p.URL, "date": p.Date, "type": p.Type, "draft": p.Draft, "embargoed": p.Embargoed, "embargo_until": p.EmbargoUntil, "image": p.Image, "image_alt": p.ImageAlt, "image_style": imageStyle(p.ImageFit, p.ImagePos), "audio": p.Audio, "has_audio": p.HasAudio, "has_attachments": p.HasAttachments, "has_slides": p.HasSlides, "slides": p.Slides, "tags": tagLinks(p.Tags, basePath), "series": seriesListName(p)}
+	if len(p.Translations) > 1 {
+		m["langs"] = transVars(p.Translations)
+	}
+	return m
 }
 
 func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome listingChrome, pages []page, list []map[string]any) error {

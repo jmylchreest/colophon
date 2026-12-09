@@ -1,0 +1,30 @@
+name: Theme rendering
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Render the pinned Pongo2 function, filter and tag fixtures
+        run: go test github.com/flosch/pongo2/v6
+      - name: Build the fixture renderer
+        run: go build -o "$RUNNER_TEMP/colophon" ./cmd/colophon
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/theme-tools" playwright@1.55.0
+          "$RUNNER_TEMP/theme-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Compare rendered layouts
+        run: NODE_PATH="$RUNNER_TEMP/theme-tools/node_modules" node fixtures/rendering/check.cjs "$RUNNER_TEMP/colophon" "$RUNNER_TEMP/theme-gallery"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-gallery
+          path: ${{ runner.temp }}/theme-gallery

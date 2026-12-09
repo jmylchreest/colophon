@@ -49,7 +49,8 @@
     </div>
     <div class="file-main">
       {% if category %}<div class="post-type">{{ category }}</div>{% endif %}
-      <h1 class="hero-title">{{ title }}</h1>
+      {% block standing_navigation %}{% endblock %}
+<h1 class="hero-title">{{ title }}</h1>
       {% if description %}<p class="hero-desc">{{ description }}</p>{% endif %}
     </div>
   </div>

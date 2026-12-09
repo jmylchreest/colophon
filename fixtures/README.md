@@ -72,3 +72,16 @@ go run ./cmd/colophon init fixtures/<name>
 # edit fixtures/<name>/colophon.yaml — publishers (mechanism) + environments (what/where);
 # keep secrets in env vars
 ```
+
+### Theme rendering
+
+The Theme rendering CI job builds the local fixture with the showcase, a slide
+deck and an explicit standing-page menu. Download the theme-gallery artifact
+and open index.html for a side-by-side view of each layout. Select a screenshot
+to inspect it at full size. The job compares complete generated HTML and theme
+stylesheets against the checked-in hashes and runs the pinned Pongo2 test corpus.
+
+To reproduce locally, build the CLI, make Playwright available to Node, install
+its Chromium, and run `node fixtures/rendering/check.cjs /path/to/colophon /tmp/theme-gallery`.
+After reviewing an intentional change, rerun with `--update` to refresh the
+baselines and include the expected.json diff with the change.

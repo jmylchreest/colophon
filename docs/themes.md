@@ -166,11 +166,94 @@ template can switch on it without a separate file:
 {% endif %}
 ```
 
-**Placement.** A custom type is *listed* (post-like) by default; the built-in `page` is the only
+**Placement.** A custom type is *listed* (post-like) by default; the built-in `page` is the default
 *standing* (nav) type. So `type: page` makes a dated entry standing (it appears in `nav_pages`,
 not in the index list or feeds), and `type: post` makes a dateless one listed. You don't render
 the nav/list yourself per type — the build routes entries into `nav_pages` (standing) vs `pages`
 (listed) for you; your per-type template only styles the single entry.
+
+### Standing-page navigation
+
+Loop over `nav_pages` in any entry or listing template to place the menu in a header,
+sidebar or footer. Each link has a title and a URL that includes the site's base path.
+Dateless entries are standing pages by default. Set `type: page` to include a dated entry.
+
+Declare a static page and its menu position in its Markdown frontmatter:
+
+```yaml
+---
+title: About
+type: page
+position: 20
+---
+```
+
+Lower integer positions come first, followed by pages without a position.
+Pages sharing a position sort by title in case-sensitive lexical order, then by
+frontmatter date (newest first), then by URL. Unpositioned pages use the same
+tie-breakers. Set `nav_hidden: true` to publish a static page outside the menu.
+
+For a named collection, declare a custom type and mark it static:
+
+```yaml
+---
+title: About
+type: topbar
+static: true
+position: 20
+---
+```
+
+```html
+{% for page in custom_pages["topbar"] %}
+  <a href="{{ page.url }}">{{ page.title }}</a>
+{% endfor %}
+```
+
+Entry and listing templates receive `custom_pages` keyed by lowercase type name.
+Collections use the same ordering as `nav_pages`. Both listed and static entries
+join their custom type’s collection. Set `group: navbar` on any entry to
+include it in the navbar as well. The template shortcuts `nav_bar` and `top_bar`
+refer to `custom_pages["navbar"]` and `custom_pages["topbar"]` respectively.
+Every visible standing page automatically joins `nav_pages`. The template variable
+`nav_pages` is shorthand for `custom_pages["nav_pages"]`. Explicit membership is
+additive: a standing page with `group: navbar` appears in both menus, and a post
+with `group: nav_pages` joins the existing dropdown. Each entry appears once per
+group, even if its type and explicit group have the same name.
+
+User group names live under `custom_pages`. For instance, `group: pages` creates
+or joins `custom_pages["pages"]`. The home template’s top-level `pages` still
+contains chronological post cards, and tag and author listings get their own
+filtered cards. A group changes neither listing membership nor feed inclusion.
+
+The standard themes link to the collection directory at `/groups/` from the home
+page. Each nonempty group has an index in menu order. For example,
+`[Navbar](/groups/navbar/)` links to the navbar on a root-hosted site.
+Group names use lowercase URL slugs (`nav_pages` becomes `nav-pages`).
+Both levels use the listing template with `collection_index` set to true.
+
+Use `[[group:navbar|Browse the navbar]]` in Markdown to resolve a collection
+under the current site mount. Templates can use `collections.navbar.href`
+directly in a link, `collections.navbar.path` for its mount-relative path,
+and `collections.navbar.permalink` for its absolute URL. Its `items` are
+ordered menu links with the same three properties. Its `feeds` lists the
+configured formats with a label and href.
+
+Each populated group publishes subscriptions under its index path, for example
+`/groups/navbar/rss.xml`, `atom.xml` and `feed.json` in that directory.
+Membership changes and menu reordering preserve those addresses. Entry IDs
+use the original content permalinks across feeds. Dated members appear newest
+first, followed by undated members in menu order. Renaming the group slug
+changes its subscription URLs.
+
+A theme can provide `topbar.html` for these pages. Otherwise they use the
+standing layout. Custom types without `static: true` retain post placement.
+
+Standing entries use `layouts/standing.html`. The bundled layout extends the
+active theme's `page.html` and fills its `standing_navigation` block. Override
+the layout to change the entire page, or add that block to a custom entry
+template to use the bundled links. The optional `previous_page` and `next_page`
+objects have the same fields as a menu link. The sequence ends at either edge.
 
 ## The templating language
 

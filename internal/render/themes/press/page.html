@@ -28,15 +28,17 @@
         {% if draft %}<span class="eyebrow">Draft</span>{% endif %}
         {% if embargoed %}<span class="eyebrow">Embargoed · {{ embargo_until }}</span>{% endif %}
       </div>
-      <h1 class="p-name">{{ title }}</h1>
+      {% block standing_navigation %}{% endblock %}
+<h1 class="p-name">{{ title }}</h1>
       {% if description %}<p class="dek p-summary">{{ description }}</p>{% endif %}
-      <div class="byline">
+      {% if not is_static %}<div class="byline">
         <div class="av">{% if author_avatar %}<img src="{{ author_avatar }}" alt="{{ author_name }}"{% if author_avatar_style %} style="{{ author_avatar_style }}"{% endif %}>{% else %}{{ author_initials|default:"·" }}{% endif %}</div>
         <div>
           <div class="nm">{{ author_name|default:site_title }}</div>
           <div class="mt">{% if date %}<time class="dt-published" datetime="{{ date }}">{{ date }}</time> · {% endif %}{{ read_time }} min read</div>
         </div>
       </div>
+      {% endif %}
       {% if has_translations %}<nav class="post-langs" aria-label="Available languages">{% for t in translations %}{% if t.current %}<span class="post-lang is-current" aria-current="true" lang="{{ t.lang }}">{{ t.label }}</span>{% else %}<a class="post-lang" href="{{ t.url }}" hreflang="{{ t.lang }}" lang="{{ t.lang }}">{{ t.label }}</a>{% endif %}{% endfor %}</nav>{% endif %}
     </header>
 

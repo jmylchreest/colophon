@@ -42,7 +42,8 @@
       {% if date %}<span class="hero-date">{{ date }}</span><span class="hero-dot">·</span>{% endif %}
       <span class="hero-readtime">{{ read_time }} min read</span>
     </div>
-    <h1 class="hero-title">{{ title }}</h1>
+    {% block standing_navigation %}{% endblock %}
+<h1 class="hero-title">{{ title }}</h1>
     {% if description %}<p class="hero-sub">{{ description }}</p>{% endif %}
     <div class="hero-author">
       <div class="hero-avatar">{{ author_initials|default:"·" }}</div>

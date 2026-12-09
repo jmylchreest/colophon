@@ -57,7 +57,7 @@
 
 <main id="main">
 <section class="home-hero">
-  <h1 class="ink">{{ heading|default:site_title }}</h1>
+  {% if collection_index and feeds %}<nav aria-label="Collection feeds">{% for f in feeds %}<a href="{{ f.href }}">{{ f.label }}</a> {% endfor %}</nav>{% endif %}<h1 class="ink">{{ heading|default:site_title }}</h1>
   {% if tagline %}<p class="lede">{{ tagline }}</p>{% endif %}
 </section>
 
@@ -95,7 +95,7 @@
   </ul>
   <div class="reveal-sentinel" aria-hidden="true"></div>
   </div>
-</main>
+{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</main>
 
 <footer class="foot"><span>Published with colophon</span></footer>
 

@@ -47,5 +47,5 @@
 
 {% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
-</body>
+{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</body>
 </html>

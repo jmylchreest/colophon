@@ -40,7 +40,8 @@
     {% if category %}<span class="article-section">{{ category }}</span>{% endif %}
     {% if draft %}<span class="article-section">Draft</span>{% endif %}
     {% if embargoed %}<span class="article-section">Embargoed · {{ embargo_until }}</span>{% endif %}
-    <h1 class="article-title p-name">{{ title }}</h1>
+    {% block standing_navigation %}{% endblock %}
+<h1 class="article-title p-name">{{ title }}</h1>
     {% if description %}<p class="article-dek p-summary">{{ description }}</p>{% endif %}
     <div class="byline"><span class="p-author h-card">{% if author_url %}<a class="p-name u-url" href="{{ author_url }}" rel="me">{{ author_name|default:site_title }}</a>{% else %}<span class="p-name">{{ author_name|default:site_title }}</span>{% endif %}</span>{% if date %} · <time class="dt-published" datetime="{{ date }}">{{ date }}</time>{% endif %} · {{ read_time }} min read</div>
   </header>

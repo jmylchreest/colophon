@@ -7,18 +7,60 @@ import (
 	"github.com/jmylchreest/colophon/internal/render"
 )
 
-// navLinks lists the dateless (static) pages as {title, url} entries for the nav menu,
-// sorted by title so the menu order is stable across builds. url already includes basePath.
-func navLinks(pages []page, basePath string) []map[string]any {
-	out := make([]map[string]any, 0)
-	for _, p := range pages {
-		if !p.Static {
-			continue
+// navigationGroups builds each menu in the same order, with one link per entry per group.
+func navigationGroups(pages []page, basePath string) map[string][]map[string]any {
+	var menu []*page
+	for i := range pages {
+		p := &pages[i]
+		if !p.NavHidden && (p.Static || p.Group != "" || isCustomType(p.Type)) {
+			menu = append(menu, p)
 		}
-		out = append(out, map[string]any{"title": p.Title, "url": basePath + p.URL})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i]["title"].(string) < out[j]["title"].(string) })
-	return out
+	sort.Slice(menu, func(i, j int) bool {
+		a, b := menu[i], menu[j]
+		if a.Position == nil && b.Position != nil {
+			return false
+		}
+		if a.Position != nil && b.Position == nil {
+			return true
+		}
+		if a.Position != nil && *a.Position != *b.Position {
+			return *a.Position < *b.Position
+		}
+		if a.Title != b.Title {
+			return a.Title < b.Title
+		}
+		if !a.Published.Equal(b.Published) {
+			return a.Published.After(b.Published)
+		}
+		return a.URL < b.URL
+	})
+	groups := make(map[string][]map[string]any)
+	for _, p := range menu {
+		link := map[string]any{"title": p.Title, "url": basePath + p.URL}
+		for name := range groupMembership(p.Type, p.Static, p.Group) {
+			groups[name] = append(groups[name], link)
+		}
+	}
+	return groups
+}
+
+func groupMembership(typ string, static bool, group string) map[string]bool {
+	membership := map[string]bool{}
+	if static {
+		membership["nav_pages"] = true
+	}
+	if isCustomType(typ) {
+		membership[typ] = true
+	}
+	if group != "" {
+		membership[group] = true
+	}
+	return membership
+}
+
+func isCustomType(t string) bool {
+	return t != "" && t != "page" && t != "post"
 }
 
 // authorGroup is one author that wrote at least one published page, together with the

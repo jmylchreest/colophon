@@ -1,5 +1,7 @@
 ---
 title: Uses
+type: page
+position: 20
 persona: default
 ---
 

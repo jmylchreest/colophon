@@ -520,3 +520,6 @@ html:not(.js) .topbar .menu { display: none; }
   background: var(--surface); color: var(--text); border: 1px solid var(--border);
 }
 .plain-menu nav a { display: block; padding: .75rem 1rem; color: var(--link); }
+.standing-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.standing-links a { color: inherit; text-decoration: underline; }
+.standing-links a[rel="next"] { margin-inline-start: auto; }
