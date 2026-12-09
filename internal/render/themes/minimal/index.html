@@ -10,14 +10,14 @@
 {{ feed_head|safe }}
 </head>
 <body>
-<header><a href="{{ base_path }}">{{ site_title }}</a>{% if nav_pages %} · <nav>{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</nav>{% endif %}</header>
+<header><a href="{{ base_path }}">{{ site_title }}</a>{% if site_nav %} · <nav>{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</nav>{% endif %}</header>
 <main>
-<h1>{{ heading|default:site_title }}</h1>
-<ul class="h-feed">
+<h1>{{ heading|default:site_title }}</h1>{% if tag_feeds %}{% include "layouts/tag-subscriptions.html" %}{% endif %}
+{% if group_index %}{% include "layouts/group-list.html" %}{% else %}<ul class="h-feed">
 {% for p in pages %}
   <li class="h-entry"><a class="u-url p-name" href="{{ base_path }}{{ p.url }}">{{ p.title }}</a>{% if p.date %} — <time class="meta dt-published" datetime="{{ p.date }}">{{ p.date }}</time>{% endif %}{% if p.draft %} [draft]{% endif %}{% if p.embargoed %} [embargoed]{% endif %}{% for tg in p.tags %} <a href="{{ tg.url }}">#{{ tg.name }}</a>{% endfor %}</li>
 {% endfor %}
-</ul>
+</ul>{% endif %}
 {% if feeds %}<p class="meta">Subscribe:{% for f in feeds %} <a href="{{ f.href }}">{{ f.label }}</a>{% endfor %}</p>{% endif %}
 </main>
 <footer>Built with colophon</footer>

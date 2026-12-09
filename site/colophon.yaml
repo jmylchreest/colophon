@@ -10,6 +10,8 @@ sites:
     tagline: "Guides and reference for the colophon static site generator"
     base_url: "{env:SITE_URL:-https://docs.colophon.blog}"
     theme: docs                  # local override of press — see themes/docs/
+    groups:
+      doc: {title: Documentation articles}
     documentation:
       directory: manual
       git:

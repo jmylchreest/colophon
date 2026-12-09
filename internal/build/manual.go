@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 
 	"github.com/jmylchreest/colophon/internal/config"
@@ -94,7 +95,7 @@ func canonicalDirectory(directory string) (string, error) {
 	}
 }
 
-func loadManual(cfg *config.Config, site core.Site, base, outDir string, router *core.Router) (*manualCollection, error) {
+func loadManual(cfg *config.Config, site core.Site, base, outDir string, router *core.Router, links linkResolver) (*manualCollection, error) {
 	if site.Documentation == nil {
 		return nil, nil
 	}
@@ -117,7 +118,7 @@ func loadManual(cfg *config.Config, site core.Site, base, outDir string, router 
 	}
 	expanded := make(map[string]string)
 	for _, r := range releases {
-		if err := m.compileRelease(r, base, slugs[r.Root], expanded); err != nil {
+		if err := m.compileRelease(r, base, slugs[r.Root], expanded, links); err != nil {
 			return nil, err
 		}
 	}
@@ -174,7 +175,7 @@ func manualSources(cfg *config.Config, site core.Site, outDir string) ([]manual.
 	return releases, func() {}, nil
 }
 
-func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlugs, expanded map[string]string) error {
+func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlugs, expanded map[string]string, links linkResolver) error {
 	files, err := os.OpenRoot(r.Root)
 	if err != nil {
 		return err
@@ -200,7 +201,9 @@ func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlu
 			expanded[file] = body
 		}
 		src := []byte(preprocessCallouts(body))
-		node := sharedMarkdown.Parser().Parse(text.NewReader(src))
+		ctx := parser.NewContext()
+		ctx.Set(groupLinksKey, links)
+		node := sharedMarkdown.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
 		// The template supplies the page title. A leading Markdown H1 serves the same role.
 		if h, ok := node.FirstChild().(*ast.Heading); ok && h.Level == 1 {
 			node.RemoveChild(node, h)
@@ -417,8 +420,10 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		for _, p := range r.pages {
 			card := page{Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
 			ctx := map[string]any{
-				"site_title":            c.siteTitle,
-				"nav_pages":             c.navPages,
+				"site_title": c.siteTitle,
+				"site_nav":   c.siteNav, "groups": c.collections,
+				"nav_pages": c.customPages["nav_pages"], "nav_bar": c.customPages["navbar"], "top_bar": c.customPages["topbar"], "custom_pages": c.customPages, "collections": c.collections,
+				"href": c.basePath + p.route, "path": p.route,
 				"base_path":             c.basePath,
 				"base_url":              c.baseURL,
 				"lang":                  c.lang,

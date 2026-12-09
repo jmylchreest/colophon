@@ -24,3 +24,13 @@ operationId: getFeed
 ```
 
 You can [open the feed directly](../../../../../feed.json) or inspect `public/feed.json` after a local build.
+
+## Subscribe to a group or tag
+
+On this documentation site, [[group:doc|Documentation articles]] collects the
+guides and reference pages. Its RSS feed is at `/groups/doc/rss.xml`.
+Open the [Guides tag](/tags/guides/) to choose between subscriptions for
+that tag and for the whole site. Each offers RSS, Atom and JSON Feed.
+
+The [authoring guide](/start/content/#groups-and-tag-subscriptions) shows the
+frontmatter for adding a post to a group or tag.

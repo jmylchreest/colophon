@@ -31,7 +31,11 @@ type Frontmatter struct {
 	// is derived from the presence of a date (dated → post, dateless → page). A theme may add a
 	// "<type>.html" template to style a type; otherwise it renders with "page.html". This is
 	// distinct from seo.type (the schema.org type).
-	Type string `yaml:"type,omitempty"`
+	Type      string `yaml:"type,omitempty"`
+	Static    bool   `yaml:"static,omitempty"` // Give a custom type standing-page placement.
+	Position  *int   `yaml:"position,omitempty"`
+	NavHidden bool   `yaml:"nav_hidden,omitempty"`
+	Group     string `yaml:"group,omitempty"`
 
 	// Docs identifies a page revision in a site's versioned documentation collection.
 	Docs *DocsConfig `yaml:"docs,omitempty"`

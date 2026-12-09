@@ -109,3 +109,16 @@ notts, tts { display: contents; }
    syndication via the engine-provided mentions.css (loaded only when those are enabled). */
 @font-face { font-family: "Colophon Silos"; src: url("silos.woff2") format("woff2"); font-display: swap; }
 .silo { font-family: "Colophon Silos"; line-height: 1; }
+
+.standing-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.standing-links a { color: inherit; text-decoration: underline; }
+.standing-links a[rel="next"] { margin-inline-start: auto; }
+
+.tag-subscriptions { max-width: 68rem; margin: 1rem auto; padding-inline: 1rem; font-size: 1rem; }
+.tag-subscriptions a { color: inherit; text-decoration: underline; }
+.tag-subscriptions p { margin: .35rem 0; }
+
+.group-list { list-style: none; max-width: 44rem; margin: 1rem auto 3rem; padding: 0 1rem; }
+.group-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.group-list a { color: inherit; font-weight: 600; padding-block: .85rem; overflow-wrap: anywhere; }
+.group-list span { white-space: nowrap; }

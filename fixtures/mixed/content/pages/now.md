@@ -1,5 +1,7 @@
 ---
 title: Now
+type: page
+position: 10
 persona: default
 ---
 

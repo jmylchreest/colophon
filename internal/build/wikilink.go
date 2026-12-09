@@ -51,7 +51,8 @@ func resolveWikilinks(body string, r linkResolver) string {
 		}
 		target = strings.TrimSpace(target)
 
-		if embed {
+		// Goldmark resolves group links in prose and preserves literal code examples.
+		if embed || strings.HasPrefix(strings.ToLower(target), "group:") {
 			return m // embeds need the asset pipeline; leave as-is for now
 		}
 

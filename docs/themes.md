@@ -166,11 +166,97 @@ template can switch on it without a separate file:
 {% endif %}
 ```
 
-**Placement.** A custom type is *listed* (post-like) by default; the built-in `page` is the only
+**Placement.** A custom type is *listed* (post-like) by default; the built-in `page` is the default
 *standing* (nav) type. So `type: page` makes a dated entry standing (it appears in `nav_pages`,
 not in the index list or feeds), and `type: post` makes a dateless one listed. You don't render
 the nav/list yourself per type — the build routes entries into `nav_pages` (standing) vs `pages`
 (listed) for you; your per-type template only styles the single entry.
+
+### Standing-page navigation
+
+Loop over `nav_pages` in any entry or listing template to place the menu in a header,
+sidebar or footer. Each link has a title and a URL that includes the site's base path.
+Entries without a date or explicit type are standing pages by default. Set `type: page` to include a dated entry.
+
+Declare a static page and its menu position in its Markdown frontmatter:
+
+```yaml
+---
+title: About
+type: page
+position: 20
+---
+```
+
+Lower integer positions come first, followed by pages without a position.
+Pages sharing a position sort by title in case-sensitive lexical order, then by
+frontmatter date (newest first), then by URL. Unpositioned pages use the same
+tie-breakers. Set `nav_hidden: true` to publish a static page outside the menu.
+
+For a named group, declare a custom type and mark it static:
+
+```yaml
+---
+title: About
+type: topbar
+static: true
+position: 20
+---
+```
+
+```html
+{% for page in groups.topbar.items %}
+  <a href="{{ page.url }}">{{ page.title }}</a>
+{% endfor %}
+```
+
+Entry and listing templates receive a group descriptor for each lowercase group name.
+Use its `items` list to iterate members.
+Groups use the same ordering as `nav_pages`. Both listed and static entries
+join their custom type’s group. Set `group: navbar` on any entry to
+include it in the navbar as well. The template shortcuts `nav_bar` and `top_bar`
+refer to `groups.navbar.items` and `groups.topbar.items` respectively.
+Every visible standing page automatically joins `nav_pages`. The template variable
+`nav_pages` is shorthand for `groups.nav_pages.items`. Explicit membership is
+additive: a standing page with `group: navbar` appears in both menus, and a post
+with `group: nav_pages` joins the existing dropdown. Each entry appears once per
+group, even if its type and explicit group have the same name.
+
+User group names live under `groups`. For instance, `group: pages` creates
+or joins `groups["pages"]`. The home template’s top-level `pages` still
+contains chronological post cards, and tag and author listings get their own
+filtered cards. Posts keep their place on the blog index and in the main feed when they join a group.
+
+The standard themes link to the group directory at `/groups/` from the home
+page. The directory omits the built-in nav_pages group by default. On a site, set `groups.nav_pages.listed: true` to include it or set `listed: false` for another group. Set `groups.navbar.title` to give that group a reader-facing title. Templates can use `groups.navbar.listed` and `groups.navbar.count`. Directory visibility affects discovery only. Each nonempty group has an index in menu order. For example,
+`[Navbar](/groups/navbar/)` links to the navbar on a root-hosted site.
+Group names use lowercase URL slugs (`nav_pages` becomes `nav-pages`).
+Both levels use the listing template with `group_index` set to true.
+
+Use `[[group:navbar|Browse the navbar]]` in Markdown to resolve a group
+under the current site mount. Templates can use `groups.navbar.href`
+directly in a link, `groups.navbar.path` for its mount-relative path,
+and `groups.navbar.permalink` for its absolute URL. Its `items` are
+ordered menu links with the same three properties. Its `feeds` lists the
+configured formats with a label and href.
+
+Each populated group publishes subscriptions under its index path, for example
+`/groups/navbar/rss.xml`, `atom.xml` and `feed.json` in that directory.
+Membership changes and menu reordering preserve those addresses. Entry IDs
+use the original content permalinks across feeds. Dated members appear newest
+first, followed by undated members in menu order. Renaming the group slug
+changes its subscription URLs.
+
+A theme can provide `topbar.html` for these pages. Otherwise they use the
+standing layout. Custom types without `static: true` retain post placement.
+
+Standing entries use `layouts/standing.html`, which extends the theme's
+`page.html`. The bundled themes leave the `standing_navigation` block empty.
+Override it to render previous and next links, a disclosure menu, or a
+JavaScript-enhanced popup. The optional `previous_page` and `next_page` values
+each provide a title and URL. Use `site_nav` to render the theme menu including
+the Groups directory. Tag pages advertise tag-specific feeds and provide subscription links for both the tag and the whole blog. For example, `/tags/hardware/rss.xml` contains the posts listed at `/tags/hardware/`. Themes can iterate over `tag_feeds` and `blog_feeds`, each containing a label and href per configured format. Group indexes
+advertise the group's feeds.
 
 ## The templating language
 

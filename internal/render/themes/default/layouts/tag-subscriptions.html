@@ -1,0 +1,4 @@
+<nav class="tag-subscriptions" aria-label="Subscriptions">
+  <p>This tag · {% for f in tag_feeds %}<a href="{{ f.href }}">{{ f.label }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</p>
+  <p>All posts · {% for f in blog_feeds %}<a href="{{ f.href }}">{{ f.label }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</p>
+</nav>

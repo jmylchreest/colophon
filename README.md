@@ -193,7 +193,7 @@ See [`contrib/skills/`](contrib/skills/README.md) for the full list.
 
 | Guide | |
 |-------|--|
-| [Authoring content](docs/content.md) | Frontmatter, Markdown, rich blocks, media embeds, attachments, wikilinks |
+| [Authoring content](docs/content.md) | Frontmatter, standing pages, navigation groups, tag feeds, Markdown, media embeds, attachments, wikilinks |
 | [Themes](docs/themes.md) | Selecting/writing themes, template variables, progressive enhancement |
 | [Publishing](docs/publishing.md) | Environments vs publishers, credentials, object-storage routing |
 | [Image & audio generation](docs/image-generation.md) | `gen:` prompts, TTS readings, providers, caching |

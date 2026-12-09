@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ base_path }}style.css">
 {% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
 {{ feed_head|safe }}
+{% block extra_head %}{% endblock %}
 </head>
 <body>
 <div id="progress"></div>
@@ -31,16 +32,18 @@
       <input id="theme-switch" class="toggle" type="checkbox" role="switch" checked><label for="theme-switch" class="sr">Dark mode</label>
     </div>
   </div>
-  {% if nav_pages %}<nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
+  {% if site_nav %}<nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
 </div>
 
+{% block entry_body %}
 <main class="article-container h-entry">
   <a class="u-url u-uid" href="{{ permalink }}" hidden aria-hidden="true"></a>
   <header class="article-header">
     {% if category %}<span class="article-section">{{ category }}</span>{% endif %}
     {% if draft %}<span class="article-section">Draft</span>{% endif %}
     {% if embargoed %}<span class="article-section">Embargoed · {{ embargo_until }}</span>{% endif %}
-    <h1 class="article-title p-name">{{ title }}</h1>
+    {% block standing_navigation %}{% endblock %}
+<h1 class="article-title p-name">{{ title }}</h1>
     {% if description %}<p class="article-dek p-summary">{{ description }}</p>{% endif %}
     <div class="byline"><span class="p-author h-card">{% if author_url %}<a class="p-name u-url" href="{{ author_url }}" rel="me">{{ author_name|default:site_title }}</a>{% else %}<span class="p-name">{{ author_name|default:site_title }}</span>{% endif %}</span>{% if date %} · <time class="dt-published" datetime="{{ date }}">{{ date }}</time>{% endif %} · {{ read_time }} min read</div>
   </header>
@@ -60,6 +63,7 @@
     {% if tags %}<div class="footer-tags">{% for tg in tags %}<a class="ftag" href="{{ tg.url }}">{{ tg.name }}</a>{% endfor %}</div>{% endif %}
   </footer>
 </main>
+{% endblock %}
 
 <script>
 window.addEventListener('scroll', () => { const d = document.documentElement; document.getElementById('progress').style.width = (d.scrollTop / (d.scrollHeight - d.clientHeight) * 100) + '%'; });

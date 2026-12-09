@@ -89,50 +89,13 @@ func writeFeeds(write func(string, []byte) error, site core.Site, cfg *config.Co
 		// Feed items are chronological posts (standing pages like About are nav chrome, not
 		// feed entries) that carry a date to order by.
 		if !p.Static && !p.Published.IsZero() {
-			it := feed.Item{
-				Title:       p.Title,
-				URL:         abs,
-				Description: p.Description,
-				Content:     p.HTML,
-				Published:   p.Published,
-			}
-			// Collect every feed-eligible media file: the audio reading plus any attachment
-			// flagged feed: true. RSS carries one <enclosure> (audio wins, else the first
-			// attachment); Atom and JSON Feed list the rest too.
-			var encs []feed.Enclosure
-			if p.HasAudio && p.AudioAbs != "" {
-				encs = append(encs, feed.Enclosure{URL: p.AudioAbs, Type: p.AudioType, Length: p.AudioBytes})
-			}
-			for _, a := range p.Attachments {
-				if a.Feed && a.Abs != "" {
-					encs = append(encs, feed.Enclosure{URL: a.Abs, Type: a.Type, Length: a.Bytes})
-				}
-			}
-			if len(encs) > 0 {
-				it.Enclosure = &encs[0]
-				it.Attachments = encs[1:]
-			}
-			items = append(items, it)
+			items = append(items, pageFeedItem(&p, abs))
 		}
 	}
 
 	fs := feed.Site{Title: site.Title, BaseURL: base, Author: feedByline(cfg), Hubs: webSubHubs(site)}
-	renderers := map[string]func(feed.Site, []feed.Item) ([]byte, error){
-		"rss": feed.RSS, "atom": feed.Atom, "json": feed.JSON,
-	}
-	for _, f := range formats {
-		spec, ok := feedSpec[f]
-		if !ok {
-			continue
-		}
-		fs.Self = base + "/" + spec.file // rel="self": this format's own URL (WebSub)
-		data, err := renderers[f](fs, items)
-		if err != nil {
-			return fmt.Errorf("render %s feed: %w", f, err)
-		}
-		if err := write(spec.file, data); err != nil {
-			return err
-		}
+	if err := writeFeedFiles(write, fs, formats, "", items); err != nil {
+		return err
 	}
 
 	sm, err := feed.Sitemap(sitemap)
@@ -146,6 +109,54 @@ func writeFeeds(write func(string, []byte) error, site core.Site, cfg *config.Co
 	// robots.txt makes the sitemap discoverable to crawlers (the standard mechanism).
 	robots := fmt.Sprintf("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n", base)
 	return write("robots.txt", []byte(robots))
+}
+
+func pageFeedItem(p *page, abs string) feed.Item {
+	it := feed.Item{
+		Title:       p.Title,
+		URL:         abs,
+		Description: p.Description,
+		Content:     p.HTML,
+		Published:   p.Published,
+	}
+	// Collect every feed-eligible media file: the audio reading plus any attachment
+	// flagged feed: true. RSS carries one <enclosure> (audio wins, else the first
+	// attachment); Atom and JSON Feed list the rest too.
+	var encs []feed.Enclosure
+	if p.HasAudio && p.AudioAbs != "" {
+		encs = append(encs, feed.Enclosure{URL: p.AudioAbs, Type: p.AudioType, Length: p.AudioBytes})
+	}
+	for _, a := range p.Attachments {
+		if a.Feed && a.Abs != "" {
+			encs = append(encs, feed.Enclosure{URL: a.Abs, Type: a.Type, Length: a.Bytes})
+		}
+	}
+	if len(encs) > 0 {
+		it.Enclosure = &encs[0]
+		it.Attachments = encs[1:]
+	}
+	return it
+}
+
+func writeFeedFiles(write func(string, []byte) error, fs feed.Site, formats []string, prefix string, items []feed.Item) error {
+	renderers := map[string]func(feed.Site, []feed.Item) ([]byte, error){
+		"rss": feed.RSS, "atom": feed.Atom, "json": feed.JSON,
+	}
+	for _, f := range formats {
+		spec, ok := feedSpec[f]
+		if !ok {
+			continue
+		}
+		fs.Self = strings.TrimRight(fs.BaseURL, "/") + "/" + spec.file // rel="self": this format's own URL (WebSub)
+		data, err := renderers[f](fs, items)
+		if err != nil {
+			return fmt.Errorf("render %s feed: %w", f, err)
+		}
+		if err := write(prefix+spec.file, data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // feedByline derives the feed-level byline from the first configured author. It is the

@@ -33,9 +33,10 @@
       {% endif %}
       <div class="feeds" data-open="false">
         <div class="feeds-track"><div class="feeds-inner" id="feedsTrack">
+          {% if group_index and feeds %}{% for f in feeds %}<a class="feed" href="{{ f.href }}" data-tip="{{ f.label }}" aria-label="{{ f.label }} group feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>{% endfor %}{% else %}
           <a class="feed" href="{{ base_path }}rss.xml" data-tip="RSS" aria-label="RSS feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
           <a class="feed" href="{{ base_path }}atom.xml" data-tip="Atom" aria-label="Atom feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
-          <a class="feed" href="{{ base_path }}feed.json" data-tip="JSON" aria-label="JSON feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>
+          <a class="feed" href="{{ base_path }}feed.json" data-tip="JSON" aria-label="JSON feed"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.18" cy="17.82" r="2.18"/><path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83C19.56 11.41 12.59 4.44 4 4.44zM4 10.1v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83C13.9 14.53 9.47 10.1 4 10.1z"/></svg></a>{% endif %}
         </div></div>
         <button class="feeds-toggle" id="feedsToggle" type="button" aria-expanded="false" aria-controls="feedsTrack" aria-label="Show subscribe links"><svg class="feeds-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
       </div>
@@ -43,7 +44,7 @@
         <button class="menu-btn" id="menuToggle" type="button" aria-expanded="false" aria-controls="menuPanel" aria-label="Open menu"><svg class="menu-ico" viewBox="0 0 64 48" aria-hidden="true"><path d="M19,15 L45,15 C72,15 58,50 42,34 L19,11"></path><path d="M19,24 L45,24"></path><path d="M45,33 L19,33 C-6,33 6,50 14.9822874,41 L45,11"></path></svg></button>
         <nav class="menu-panel" id="menuPanel" aria-label="Menu">
           <div class="menu-inner">
-            {% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
+            {% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
             <div class="menu-foot">
               <span class="menu-foot-label">Theme</span>
               {% include "layouts/appearance.html" %}
@@ -57,11 +58,11 @@
 
 <main id="main">
 <section class="home-hero">
-  <h1 class="ink">{{ heading|default:site_title }}</h1>
-  {% if tagline %}<p class="lede">{{ tagline }}</p>{% endif %}
+  <h1 class="ink">{{ heading|default:site_title }}</h1>{% if tag_feeds %}{% include "layouts/tag-subscriptions.html" %}{% endif %}
+  {% if tagline and not group_index %}<p class="lede">{{ tagline }}</p>{% endif %}
 </section>
 
-{% if authors|length > 1 %}
+{% if authors|length > 1 and not group_index %}
 <nav class="home-authors wrap" aria-label="Authors">
   <div class="author-card">
     <span class="author-card-label">Authors</span>
@@ -81,7 +82,7 @@
 {% endif %}
 
   <div class="wrap">
-  <ul class="post-list h-feed" data-reveal="8">
+  {% if group_index %}{% include "layouts/group-list.html" %}{% else %}<ul class="post-list h-feed" data-reveal="8">
   {% for p in pages %}
     <li class="post-row h-entry{% if p.has_audio and p.has_attachments and p.has_slides %} has-media-3{% elif (p.has_audio and p.has_attachments) or (p.has_audio and p.has_slides) or (p.has_attachments and p.has_slides) %} has-media-2{% elif p.has_audio or p.has_attachments or p.has_slides %} has-media-1{% endif %}">
       {% if p.has_audio or p.has_attachments or p.has_slides %}<span class="post-flags">{% if p.has_audio %}<span class="pf" role="img" aria-label="Has an audio reading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>{% endif %}{% if p.has_attachments %}<span class="pf" role="img" aria-label="Has downloadable files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span>{% endif %}{% if p.has_slides %}<span class="pf" role="img" aria-label="Has a slide deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>{% endif %}</span>{% endif %}
@@ -92,7 +93,7 @@
       </div>
     </li>
   {% endfor %}
-  </ul>
+  </ul>{% endif %}
   <div class="reveal-sentinel" aria-hidden="true"></div>
   </div>
 </main>

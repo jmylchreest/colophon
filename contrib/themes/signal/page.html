@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ base_path }}style.css">
 {% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
 {{ feed_head|safe }}
+{% block extra_head %}{% endblock %}
 </head>
 <body>
 <div id="progress"></div>
@@ -30,15 +31,16 @@
     </div>
   </div>
   <div class="site-sub">
-    {% if nav_pages %}<nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
-    <nav class="breadcrumb" aria-label="Breadcrumb">
+    {% if site_nav %}<nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
+    {% if page_type != "documentation" %}<nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="{{ base_path }}">home</a><span class="sep">/</span>
       <a href="{{ base_path }}">posts</a><span class="sep">/</span>
       <span class="current">{{ title }}</span>
-    </nav>
+    </nav>{% endif %}
   </div>
 </header>
 
+{% block entry_body %}
 <div class="hero-block">
   <div class="file-header">
     <div class="file-sidebar">
@@ -49,7 +51,8 @@
     </div>
     <div class="file-main">
       {% if category %}<div class="post-type">{{ category }}</div>{% endif %}
-      <h1 class="hero-title">{{ title }}</h1>
+      {% block standing_navigation %}{% endblock %}
+<h1 class="hero-title">{{ title }}</h1>
       {% if description %}<p class="hero-desc">{{ description }}</p>{% endif %}
     </div>
   </div>
@@ -92,6 +95,7 @@
   </aside>
 </div>
 
+{% endblock %}
 <script>
 window.addEventListener('scroll',function(){var d=document.documentElement;document.getElementById('progress').style.width=(d.scrollTop/(d.scrollHeight-d.clientHeight)*100)+'%';});
 

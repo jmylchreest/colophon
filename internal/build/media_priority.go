@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/yuin/goldmark/parser"
+
 	"github.com/jmylchreest/colophon/internal/core"
 )
 
@@ -16,7 +18,9 @@ type mediaSchedule struct {
 func renderPostBody(it included, links linkResolver, basePath, baseURL string, router *core.Router, gr *genResolver) (string, error) {
 	var buf bytes.Buffer
 	body := preprocessCallouts(resolveWikilinks(rewriteAssetURLs(rewriteGenRefs(it.c.Body, it.c.Frontmatter.ImageProfile, basePath, baseURL, router, gr), it.slug, router), links))
-	if err := sharedMarkdown.Convert([]byte(body), &buf); err != nil {
+	ctx := parser.NewContext()
+	ctx.Set(groupLinksKey, links)
+	if err := sharedMarkdown.Convert([]byte(body), &buf, parser.WithContext(ctx)); err != nil {
 		return "", fmt.Errorf("%s: %w", it.c.SourcePath, err)
 	}
 	return buf.String(), nil

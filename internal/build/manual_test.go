@@ -27,8 +27,8 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 	root := t.TempDir()
 	cfg := &config.Config{Root: root, Sites: []core.Site{{ID: "demo", Title: "Demo", BaseURL: "https://example.org/site", Theme: "press", Search: core.SearchConfig{Mode: "lexical"}, Documentation: &core.DocumentationConfig{Directory: "manual", Versions: []string{"1", "2", "3"}}}}}
 	put := func(name, content string) { manualFixture(t, filepath.Join(root, name), content) }
-	put("content/news.md", "---\ntitle: Release news\ndate: 2025-01-20\n---\nNewsroom.\n")
-	put("manual/index.md", "# Handbook\n\nSee [build](guides/build.md#run).\n")
+	put("content/news.md", "---\ntitle: Release news\ndate: 2025-01-20\ngroup: releases\n---\nNewsroom.\n")
+	put("manual/index.md", "# Handbook\n\nSee [build](guides/build.md#run) and [[group:releases|Release collection]]. Example: `[[group:releases]]`.\n")
 	put("manual/guides/build.md", "---\ntitle: Build the project\n---\n## Run\n\nOldfeature.\n")
 	put("manual/new.md", "---\ntitle: Build the project\ndocs: {slug: guides/build, since: '2'}\n---\n## Run\n\nNewfeature.\n")
 	put("manual/three.md", "---\ntitle: Third release\ndocs: {since: '3'}\n---\nThird release.\n")
@@ -74,6 +74,14 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 	for _, name := range []string{"feed.json", "atom.xml", "rss.xml"} {
 		contains(read(name), "Release news")
 		lacks(read(name), "Handbook", "Newfeature")
+	}
+	for _, version := range []string{"1", "2", "3"} {
+		contains(read("docs/v/"+version+"/index.html"), `href="/site/groups/releases/">Release collection</a>`, `<code>[[group:releases]]</code>`)
+	}
+	for _, format := range []string{"rss.xml", "atom.xml", "feed.json"} {
+		body := read("groups/releases/" + format)
+		contains(body, "https://example.org/site/groups/releases/"+format, "https://example.org/site/news/")
+		lacks(body, "https://example.org/site/docs/v/")
 	}
 	var hashes []string
 	for _, version := range []string{"1", "2", "3"} {

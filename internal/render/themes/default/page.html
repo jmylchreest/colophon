@@ -13,7 +13,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <a class="site-name" href="{{ base_path }}">{{ site_title }}</a>
-  {% if nav_pages %}<nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
+  {% if site_nav %}<nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
 </header>
 <main id="main">
 <article class="h-entry">
@@ -21,6 +21,7 @@
 {% if draft %}<p class="draft">Draft — not published</p>{% endif %}
 {% if embargoed %}<p class="embargo">Embargoed until {{ embargo_until }} — not yet public</p>{% endif %}
 {% if hero %}<img class="hero" src="{{ hero }}" alt="{{ hero_alt }}"{% if hero_style %} style="{{ hero_style }}"{% endif %}>{% endif %}
+{% block standing_navigation %}{% endblock %}
 <h1 class="p-name">{{ title }}</h1>
 {% if date %}<p class="meta"><time class="dt-published" datetime="{{ date }}">{{ date }}</time></p>{% endif %}
 <div class="e-content">{{ content|safe }}</div>

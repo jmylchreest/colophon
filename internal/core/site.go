@@ -2,13 +2,20 @@ package core
 
 import "strings"
 
+// GroupDisplay controls how an existing group appears in the public directory.
+type GroupDisplay struct {
+	Title  string `yaml:"title,omitempty"`
+	Listed *bool  `yaml:"listed,omitempty"`
+}
+
 // Site is a published blog target: a theme, a set of personas allowed to publish
 // to it, and the publishers its output deploys to.
 type Site struct {
-	ID      string `yaml:"id"`
-	Title   string `yaml:"title"`
-	BaseURL string `yaml:"base_url"`
-	Theme   string `yaml:"theme"`
+	Groups  map[string]GroupDisplay `yaml:"groups,omitempty"`
+	ID      string                  `yaml:"id"`
+	Title   string                  `yaml:"title"`
+	BaseURL string                  `yaml:"base_url"`
+	Theme   string                  `yaml:"theme"`
 	// Description is the site's one-line summary for search and social: the home/listing pages'
 	// meta description, Open Graph/Twitter description, and WebSite/Blog JSON-LD. Empty omits those.
 	Description string `yaml:"description,omitempty"`

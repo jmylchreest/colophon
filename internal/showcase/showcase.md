@@ -13,9 +13,7 @@ slides:
   split: [h2]     # one slide per top-level topic
 ---
 
-A built-in reference, rendered from markdown embedded in colophon itself — it is
-not a file in your content and is never published. Run `colophon serve --showcase`
-to view it in your active theme. Each section shows the **source** first, then how
+This reference is published on the Colophon documentation site. Run `colophon serve --showcase` to preview it in your own theme. Each section shows the **source** first, then how
 it **renders**. (Media/links here point at placeholder paths — they won't load, but
 the rendering is real.)
 
@@ -34,6 +32,10 @@ tags: [meta, demo]
 draft: false                    # true → built only in draft-including environments
 publish: true                   # source-level publish flag (e.g. Obsidian)
 type: post                      # post | page | <custom> — selects template + placement
+group: building-the-blog        # a named group with its own index and feeds
+position: 20                    # lower numbers come first in menus and groups
+nav_hidden: false               # true omits this entry from navigation groups
+static: false                   # use true for standing placement with a custom type
 lang: en                        # BCP-47; overrides the site language for this post
 
 hero: "gen:a lighthouse at dusk"   # banner: a path, [[embed]], or gen: prompt
