@@ -202,7 +202,7 @@ func (m *manualCollection) compileRelease(r manual.Release, base string, fileSlu
 		}
 		src := []byte(preprocessCallouts(body))
 		ctx := parser.NewContext()
-		ctx.Set(manualGroupKey, links)
+		ctx.Set(groupLinksKey, links)
 		node := sharedMarkdown.Parser().Parse(text.NewReader(src), parser.WithContext(ctx))
 		// The template supplies the page title. A leading Markdown H1 serves the same role.
 		if h, ok := node.FirstChild().(*ast.Heading); ok && h.Level == 1 {

@@ -25,6 +25,10 @@ All fields are optional unless noted.
 | `title` | Post title. If omitted, falls back to a leading `# heading` or the file name. |
 | `date` | Publish date (`YYYY-MM-DD`). If omitted (Obsidian), the file's modified time is used. |
 | `type` | Page type (`post`, `page`, or a custom value). Overrides the date-based default — see [Page types](#page-types). |
+| `group` | One named group to join, such as `building-the-blog`. Members share a page and feeds. |
+| `position` | Integer menu and group position. Lower numbers appear first. |
+| `static` | Set to `true` for standing-page placement with a custom type. An ordinary `type: page` already has this placement. |
+| `nav_hidden` | Set to `true` to omit this entry from all navigation groups while keeping its own page published. |
 | `slug` | Overrides the final URL segment (otherwise derived from the file path). |
 | `aliases` | Old/alternate URL paths that redirect here (e.g. after a rename) — see [Redirects](#redirects-aliases). |
 | `description` | Summary for feeds, `<meta name="description">` and `og:description`. |
@@ -61,7 +65,7 @@ Every entry has a **type** that decides how it's placed and which theme template
 - A **`post`** is chronological — listed on the index, included in feeds, and shown on its tag
   pages.
 - A **`page`** is standing chrome — surfaced in the theme's nav menu instead, and kept out of
-  the list and feeds (e.g. About, Now).
+  the blog index and site-wide feeds (e.g. About, Now).
 
 By default the type is inferred: an entry **with a date** is a `post`, one **without** is a
 `page`. Set `type:` in frontmatter to override that, or to use a custom type:
@@ -78,6 +82,50 @@ type: project        # a custom type; styled by a theme's project.html if it has
 - A custom type (e.g. `project`) is listed like a post, but a theme can give it its own look —
   see [Themes → Page types](themes.md#page-types). This `type` is unrelated to `seo.type`
   (the schema.org type).
+
+## Groups and tag subscriptions
+
+To put an About page in the default menu, give it `type: page`. Add an integer
+`position` to place it before unpositioned entries. Ties sort by title, then
+newest date, then URL. To collect posts into a reading list, give each post the
+same `group` in its Markdown frontmatter:
+
+```yaml
+---
+title: Wiring the blog into the IndieWeb
+date: 2026-06-22
+group: building-the-blog
+tags: [hardware, indieweb]
+---
+```
+
+Readers can browse the group at `/groups/building-the-blog/`. Link to it from
+another entry with `[[group:building-the-blog|Building the blog]]`.
+Group indexes follow menu order. Group feeds put dated entries first, newest
+first. Placing a post in a group keeps it on the blog index.
+
+Each tag page also offers subscriptions. On `/tags/hardware/`, **This tag**
+links to feeds for hardware posts and **All posts** links to the main blog feeds.
+For RSS the two addresses are `/tags/hardware/rss.xml` and `/rss.xml`.
+Groups and tags use the site's enabled feed formats.
+
+Use the site's `groups` settings in `colophon.yaml` to name a group or control
+its appearance in the directory. These settings apply to groups with members:
+
+```yaml
+sites:
+  - id: main
+    groups:
+      building-the-blog:
+        title: Building the blog
+      navbar:
+        listed: false
+```
+
+Standing pages automatically join `nav_pages`, which is hidden from the
+directory by default. A hidden group's index and feeds remain accessible by URL.
+See [Standing-page navigation](themes.md#standing-page-navigation) for custom menus
+and the template variables available on group and tag pages.
 
 ## Post series
 

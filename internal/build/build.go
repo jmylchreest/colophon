@@ -430,6 +430,17 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	glossRE := glossaryMatcher(glossary)
 	anyGlossary := false
 
+	// Reconstruct post series from backward predecessor links, attaching each member's computed
+	// series state to its page (in place, so the posts copies + list maps below carry it). Only
+	// chronological posts participate; standing pages are skipped.
+	seriesPosts := make([]*page, 0, len(pages))
+	for i := range pages {
+		if !pages[i].Static {
+			seriesPosts = append(seriesPosts, &pages[i])
+		}
+	}
+	computeSeries(seriesPosts, opts.Log)
+
 	// Dateless pages (About, Now, …) are standing chrome, not dated posts: they surface in
 	// the nav menu rather than the chronological list/feeds. Posts drive the list, tags,
 	// authors and feeds; every page (post or static) still renders its own document.
@@ -477,17 +488,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	for i, link := range navPages {
 		navIndex[link["url"].(string)] = i
 	}
-
-	// Reconstruct post series from backward predecessor links, attaching each member's computed
-	// series state to its page (in place, so the posts copies + list maps below carry it). Only
-	// chronological posts participate; standing pages are skipped.
-	seriesPosts := make([]*page, 0, len(pages))
-	for i := range pages {
-		if !pages[i].Static {
-			seriesPosts = append(seriesPosts, &pages[i])
-		}
-	}
-	computeSeries(seriesPosts, opts.Log)
 
 	posts := make([]page, 0, len(pages))
 	for _, p := range pages {

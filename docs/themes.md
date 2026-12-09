@@ -176,7 +176,7 @@ the nav/list yourself per type — the build routes entries into `nav_pages` (st
 
 Loop over `nav_pages` in any entry or listing template to place the menu in a header,
 sidebar or footer. Each link has a title and a URL that includes the site's base path.
-Dateless entries are standing pages by default. Set `type: page` to include a dated entry.
+Entries without a date or explicit type are standing pages by default. Set `type: page` to include a dated entry.
 
 Declare a static page and its menu position in its Markdown frontmatter:
 
@@ -205,18 +205,19 @@ position: 20
 ```
 
 ```html
-{% for page in groups["topbar"] %}
+{% for page in groups.topbar.items %}
   <a href="{{ page.url }}">{{ page.title }}</a>
 {% endfor %}
 ```
 
-Entry and listing templates receive `groups` keyed by lowercase type name.
+Entry and listing templates receive a group descriptor for each lowercase group name.
+Use its `items` list to iterate members.
 Groups use the same ordering as `nav_pages`. Both listed and static entries
 join their custom type’s group. Set `group: navbar` on any entry to
 include it in the navbar as well. The template shortcuts `nav_bar` and `top_bar`
-refer to `groups["navbar"]` and `groups["topbar"]` respectively.
+refer to `groups.navbar.items` and `groups.topbar.items` respectively.
 Every visible standing page automatically joins `nav_pages`. The template variable
-`nav_pages` is shorthand for `groups["nav_pages"]`. Explicit membership is
+`nav_pages` is shorthand for `groups.nav_pages.items`. Explicit membership is
 additive: a standing page with `group: navbar` appears in both menus, and a post
 with `group: nav_pages` joins the existing dropdown. Each entry appears once per
 group, even if its type and explicit group have the same name.
@@ -224,7 +225,7 @@ group, even if its type and explicit group have the same name.
 User group names live under `groups`. For instance, `group: pages` creates
 or joins `groups["pages"]`. The home template’s top-level `pages` still
 contains chronological post cards, and tag and author listings get their own
-filtered cards. A group changes neither listing membership nor feed inclusion.
+filtered cards. Posts keep their place on the blog index and in the main feed when they join a group.
 
 The standard themes link to the group directory at `/groups/` from the home
 page. The directory omits the built-in nav_pages group by default. On a site, set `groups.nav_pages.listed: true` to include it or set `listed: false` for another group. Set `groups.navbar.title` to give that group a reader-facing title. Templates can use `groups.navbar.listed` and `groups.navbar.count`. Directory visibility affects discovery only. Each nonempty group has an index in menu order. For example,

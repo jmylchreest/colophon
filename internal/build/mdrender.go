@@ -36,7 +36,7 @@ var codeBlockRE = regexp.MustCompile(`<pre\b[^>]*>\s*<code\b`)
 func newMarkdown() goldmark.Markdown {
 	return goldmark.New(
 		goldmark.WithExtensions(extension.GFM, mathExtension{}, mediaExtension{}),
-		goldmark.WithParserOptions(parser.WithAutoHeadingID(), parser.WithInlineParsers(util.Prioritized(manualGroupParser{}, 100))),
+		goldmark.WithParserOptions(parser.WithAutoHeadingID(), parser.WithInlineParsers(util.Prioritized(groupLinkParser{}, 100))),
 		goldmark.WithRendererOptions(
 			ghtml.WithUnsafe(),
 			renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 10), util.Prioritized(tableRenderer{}, 10), util.Prioritized(taskCheckBoxRenderer{}, 10)),

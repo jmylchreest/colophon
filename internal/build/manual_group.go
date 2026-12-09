@@ -10,17 +10,18 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-var manualGroupKey = parser.NewContextKey()
+var groupLinksKey = parser.NewContextKey()
 
 // The Markdown parser invokes this only in inline prose, leaving code examples and
 // the original versioned Markdown objects intact.
-type manualGroupParser struct{}
+type groupLinkParser struct{}
 
-func (manualGroupParser) Trigger() []byte { return []byte{'['} }
-func (manualGroupParser) Parse(_ ast.Node, r text.Reader, ctx parser.Context) ast.Node {
-	links, _ := ctx.Get(manualGroupKey).(linkResolver)
+func (groupLinkParser) Trigger() []byte { return []byte{'['} }
+func (groupLinkParser) Parse(_ ast.Node, r text.Reader, ctx parser.Context) ast.Node {
+	links, _ := ctx.Get(groupLinksKey).(linkResolver)
 	line, _ := r.PeekLine()
-	if len(links) == 0 || !bytes.HasPrefix(line, []byte("[[group:")) {
+	const prefix = "[[group:"
+	if links == nil || r.PrecendingCharacter() == '!' || len(line) < len(prefix) || !bytes.EqualFold(line[:len(prefix)], []byte(prefix)) {
 		return nil
 	}
 	end := bytes.Index(line, []byte("]]"))

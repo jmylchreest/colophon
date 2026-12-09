@@ -42,7 +42,14 @@ jobs:
           test -s public/docs/branches/dev/index.html
           test -s public/cli/index.html
           grep -Fq "Markdown &amp; Style Showcase" public/showcase/index.html
-          test -s public/groups/index.html
+          grep -Fq 'Documentation articles' public/groups/index.html
+          grep -Fq '[[group:building-the-blog|Building the blog]]' public/start/content/index.html
+          grep -Fq 'href="/groups/doc/"' public/docs/branches/dev/reference/feed/index.html
+          for feed in rss.xml atom.xml feed.json; do
+            test -s "public/groups/doc/$feed"
+            test -s "public/tags/guides/$feed"
+            test -s "public/$feed"
+          done
       - name: Publish to docs.colophon.blog
         if: github.event_name != 'pull_request'
         working-directory: site

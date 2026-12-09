@@ -32,6 +32,10 @@ tags: [meta, demo]
 draft: false                    # true → built only in draft-including environments
 publish: true                   # source-level publish flag (e.g. Obsidian)
 type: post                      # post | page | <custom> — selects template + placement
+group: building-the-blog        # a named group with its own index and feeds
+position: 20                    # lower numbers come first in menus and groups
+nav_hidden: false               # true omits this entry from navigation groups
+static: false                   # use true for standing placement with a custom type
 lang: en                        # BCP-47; overrides the site language for this post
 
 hero: "gen:a lighthouse at dusk"   # banner: a path, [[embed]], or gen: prompt

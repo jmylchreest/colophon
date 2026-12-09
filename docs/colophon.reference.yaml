@@ -24,6 +24,11 @@ sites:
     title: "My Blog"                           # [required]
     base_url: "{env:SITE_URL:-http://localhost:8080}"  # [required] canonical origin
     theme: press                               # [optional] default: the bundled "default" theme
+    # Optional labels and directory visibility for groups populated by Markdown entries.
+    # groups:
+    #   building-the-blog: {title: Building the blog}
+    #   navbar: {listed: false}                # keep index and feeds accessible by URL
+    #   nav_pages: {listed: true}              # the default navigation group is unlisted
     # Optional release manual beside the blog, ordered from oldest to latest.
     # documentation:
     #   directory: manual
@@ -40,7 +45,7 @@ sites:
                                                #   theme language selector. The default lang stays at /.
     personas: [default]                        # [optional] writing voices available to the agent
     federation:
-      feeds: [rss, atom, json]                 # [optional] default: none; emit at least one
+      feeds: [rss, atom, json]                 # [optional] defaults to all three formats
     # search accepts a bare mode string OR a block. Bare form: `search: lexical`.
     search:
       mode: lexical                            # [optional] lexical | semantic | off (default off)
