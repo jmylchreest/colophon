@@ -193,7 +193,7 @@ Pages sharing a position sort by title in case-sensitive lexical order, then by
 frontmatter date (newest first), then by URL. Unpositioned pages use the same
 tie-breakers. Set `nav_hidden: true` to publish a static page outside the menu.
 
-For a named collection, declare a custom type and mark it static:
+For a named group, declare a custom type and mark it static:
 
 ```yaml
 ---
@@ -205,37 +205,37 @@ position: 20
 ```
 
 ```html
-{% for page in custom_pages["topbar"] %}
+{% for page in groups["topbar"] %}
   <a href="{{ page.url }}">{{ page.title }}</a>
 {% endfor %}
 ```
 
-Entry and listing templates receive `custom_pages` keyed by lowercase type name.
-Collections use the same ordering as `nav_pages`. Both listed and static entries
-join their custom type’s collection. Set `group: navbar` on any entry to
+Entry and listing templates receive `groups` keyed by lowercase type name.
+Groups use the same ordering as `nav_pages`. Both listed and static entries
+join their custom type’s group. Set `group: navbar` on any entry to
 include it in the navbar as well. The template shortcuts `nav_bar` and `top_bar`
-refer to `custom_pages["navbar"]` and `custom_pages["topbar"]` respectively.
+refer to `groups["navbar"]` and `groups["topbar"]` respectively.
 Every visible standing page automatically joins `nav_pages`. The template variable
-`nav_pages` is shorthand for `custom_pages["nav_pages"]`. Explicit membership is
+`nav_pages` is shorthand for `groups["nav_pages"]`. Explicit membership is
 additive: a standing page with `group: navbar` appears in both menus, and a post
 with `group: nav_pages` joins the existing dropdown. Each entry appears once per
 group, even if its type and explicit group have the same name.
 
-User group names live under `custom_pages`. For instance, `group: pages` creates
-or joins `custom_pages["pages"]`. The home template’s top-level `pages` still
+User group names live under `groups`. For instance, `group: pages` creates
+or joins `groups["pages"]`. The home template’s top-level `pages` still
 contains chronological post cards, and tag and author listings get their own
 filtered cards. A group changes neither listing membership nor feed inclusion.
 
-The standard themes link to the collection directory at `/groups/` from the home
+The standard themes link to the group directory at `/groups/` from the home
 page. Each nonempty group has an index in menu order. For example,
 `[Navbar](/groups/navbar/)` links to the navbar on a root-hosted site.
 Group names use lowercase URL slugs (`nav_pages` becomes `nav-pages`).
-Both levels use the listing template with `collection_index` set to true.
+Both levels use the listing template with `group_index` set to true.
 
-Use `[[group:navbar|Browse the navbar]]` in Markdown to resolve a collection
-under the current site mount. Templates can use `collections.navbar.href`
-directly in a link, `collections.navbar.path` for its mount-relative path,
-and `collections.navbar.permalink` for its absolute URL. Its `items` are
+Use `[[group:navbar|Browse the navbar]]` in Markdown to resolve a group
+under the current site mount. Templates can use `groups.navbar.href`
+directly in a link, `groups.navbar.path` for its mount-relative path,
+and `groups.navbar.permalink` for its absolute URL. Its `items` are
 ordered menu links with the same three properties. Its `feeds` lists the
 configured formats with a label and href.
 
@@ -249,11 +249,13 @@ changes its subscription URLs.
 A theme can provide `topbar.html` for these pages. Otherwise they use the
 standing layout. Custom types without `static: true` retain post placement.
 
-Standing entries use `layouts/standing.html`. The bundled layout extends the
-active theme's `page.html` and fills its `standing_navigation` block. Override
-the layout to change the entire page, or add that block to a custom entry
-template to use the bundled links. The optional `previous_page` and `next_page`
-objects have the same fields as a menu link. The sequence ends at either edge.
+Standing entries use `layouts/standing.html`, which extends the theme's
+`page.html`. The bundled themes leave the `standing_navigation` block empty.
+Override it to render previous and next links, a disclosure menu, or a
+JavaScript-enhanced popup. The optional `previous_page` and `next_page` values
+each provide a title and URL. Use `site_nav` to render the theme menu including
+the Groups directory. Tag pages advertise the main site feeds. Group indexes
+advertise the group's feeds.
 
 ## The templating language
 

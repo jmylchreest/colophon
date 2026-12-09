@@ -10,7 +10,7 @@
 {{ feed_head|safe }}
 </head>
 <body>
-<header><a href="{{ base_path }}">{{ site_title }}</a>{% if nav_pages %} · <nav>{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</nav>{% endif %}</header>
+<header><a href="{{ base_path }}">{{ site_title }}</a>{% if site_nav %} · <nav>{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}</nav>{% endif %}</header>
 <main>
 <h1>{{ heading|default:site_title }}</h1>
 <ul class="h-feed">
@@ -19,7 +19,7 @@
 {% endfor %}
 </ul>
 {% if feeds %}<p class="meta">Subscribe:{% for f in feeds %} <a href="{{ f.href }}">{{ f.label }}</a>{% endfor %}</p>{% endif %}
-{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</main>
+</main>
 <footer>Built with colophon</footer>
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
 </body>

@@ -48,7 +48,7 @@ func collectionIndexes(groups map[string][]map[string]any, pages []page) ([]coll
 }
 
 func (c listingChrome) writeCollection(write func(string, []byte) error, eng render.Engine, route, title string, items []map[string]any) error {
-	extra := map[string]any{"collection_index": true, "path": route, "href": c.basePath + route, "permalink": absURL(c.baseURL, route), "seo_head": c.seoHead(route, title, false)}
+	extra := map[string]any{"group_index": true, "collection_index": true, "path": route, "href": c.basePath + route, "permalink": absURL(c.baseURL, route), "seo_head": c.seoHead(route, title, false)}
 	if route != "groups/" {
 		site := c.site
 		site.BaseURL = absURL(c.baseURL, route)

@@ -13,7 +13,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <a class="site-name" href="{{ base_path }}">{{ site_title }}</a>
-  {% if nav_pages %}<nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
+  {% if site_nav %}<nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
 </header>
 <main id="main">
 <h1>{{ heading|default:site_title }}</h1>
@@ -23,7 +23,7 @@
 {% endfor %}
 </ul>
 {% if feeds %}<p class="feeds">Subscribe:{% for f in feeds %} <a href="{{ f.href }}">{{ f.label }}</a>{% endfor %}</p>{% endif %}
-{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</main>
+</main>
 <footer class="site-footer">Built with <a href="https://github.com/jmylchreest/colophon">colophon</a></footer>
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
 </body>

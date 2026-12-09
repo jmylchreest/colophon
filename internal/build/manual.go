@@ -421,7 +421,8 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 			card := page{Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
 			ctx := map[string]any{
 				"site_title": c.siteTitle,
-				"nav_pages":  c.customPages["nav_pages"], "nav_bar": c.customPages["navbar"], "top_bar": c.customPages["topbar"], "custom_pages": c.customPages, "collections": c.collections,
+				"site_nav":   c.siteNav, "groups": c.collections,
+				"nav_pages": c.customPages["nav_pages"], "nav_bar": c.customPages["navbar"], "top_bar": c.customPages["topbar"], "custom_pages": c.customPages, "collections": c.collections,
 				"href": c.basePath + p.route, "path": p.route,
 				"base_path":             c.basePath,
 				"base_url":              c.baseURL,

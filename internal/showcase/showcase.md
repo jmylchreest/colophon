@@ -13,9 +13,7 @@ slides:
   split: [h2]     # one slide per top-level topic
 ---
 
-A built-in reference, rendered from markdown embedded in colophon itself — it is
-not a file in your content and is never published. Run `colophon serve --showcase`
-to view it in your active theme. Each section shows the **source** first, then how
+This reference is published on the Colophon documentation site. Run `colophon serve --showcase` to preview it in your own theme. Each section shows the **source** first, then how
 it **renders**. (Media/links here point at placeholder paths — they won't load, but
 the rendering is real.)
 

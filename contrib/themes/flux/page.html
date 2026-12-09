@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ base_path }}style.css">
 {% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
 {{ feed_head|safe }}
+{% block extra_head %}{% endblock %}
 </head>
 <body>
 <div id="progress"></div>
@@ -31,9 +32,10 @@
       <input id="theme-switch" class="toggle" type="checkbox" role="switch" checked><label for="theme-switch" class="sr">Dark mode</label>
     </div>
   </div>
-  {% if nav_pages %}<nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
+  {% if site_nav %}<nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>{% endif %}
 </div>
 
+{% block entry_body %}
 <main class="article-container h-entry">
   <a class="u-url u-uid" href="{{ permalink }}" hidden aria-hidden="true"></a>
   <header class="article-header">
@@ -61,6 +63,7 @@
     {% if tags %}<div class="footer-tags">{% for tg in tags %}<a class="ftag" href="{{ tg.url }}">{{ tg.name }}</a>{% endfor %}</div>{% endif %}
   </footer>
 </main>
+{% endblock %}
 
 <script>
 window.addEventListener('scroll', () => { const d = document.documentElement; document.getElementById('progress').style.width = (d.scrollTop / (d.scrollHeight - d.clientHeight) * 100) + '%'; });

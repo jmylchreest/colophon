@@ -41,6 +41,8 @@ jobs:
           "$RUNNER_TEMP/colophon" build
           test -s public/docs/branches/dev/index.html
           test -s public/cli/index.html
+          grep -Fq "Markdown &amp; Style Showcase" public/showcase/index.html
+          test -s public/groups/index.html
       - name: Publish to docs.colophon.blog
         if: github.event_name != 'pull_request'
         working-directory: site

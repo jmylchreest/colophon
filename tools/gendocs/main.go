@@ -192,6 +192,18 @@ func run(bin, site string) error {
 			return err
 		}
 	}
+	// Publish the same showcase content and media used by local theme previews.
+	showcase := filepath.Join(filepath.Dir(docsDir), "internal", "showcase")
+	raw, err := os.ReadFile(filepath.Join(showcase, "showcase.md"))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(contentDir, "showcase.md"), raw, 0644); err != nil {
+		return err
+	}
+	if err := os.CopyFS(filepath.Join(contentDir, "assets"), os.DirFS(filepath.Join(showcase, "assets"))); err != nil {
+		return err
+	}
 	fmt.Printf("gendocs: wrote %d pages under %s\n", len(pages), contentDir)
 
 	warnUnmapped()

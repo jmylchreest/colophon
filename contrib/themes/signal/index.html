@@ -27,12 +27,12 @@
       {% include "layouts/appearance.html" %}
     </div>
   </div>
-  {% if nav_pages %}
+  {% if site_nav %}
   <div class="site-sub">
-    <nav class="site-nav" aria-label="Pages">{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>
+    <nav class="site-nav" aria-label="Pages">{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}</nav>
   </div>
   {% endif %}
-</header>{% if collection_index %}<h1>{{ heading }}</h1>{% endif %}
+</header>{% if group_index %}<h1 class="post-list">{{ heading }}</h1>{% endif %}
 
 <ul class="post-list h-feed">
 {% for p in pages %}
@@ -46,5 +46,5 @@
 {% if feeds %}<p class="post-list" style="color:var(--text-muted);font-size:.78rem">// subscribe:{% for f in feeds %} <a class="ctag" href="{{ f.href }}">{{ f.label }}</a>{% endfor %}</p>{% endif %}
 {% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
-{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</body>
+</body>
 </html>

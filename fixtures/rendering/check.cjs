@@ -9,7 +9,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '../..');
 const binary = path.resolve(process.argv[2]);
 const output = path.resolve(process.argv[3]);
-const themes = ['press', 'minimal', ...fs.readdirSync(path.join(root, 'contrib/themes'), {withFileTypes:true})
+const themes = ['press', 'minimal', 'press-gazette', 'press-broadsheet', 'docs', ...fs.readdirSync(path.join(root, 'contrib/themes'), {withFileTypes:true})
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort()];
 const layouts = {
   home: '', collections: 'groups/', collection: 'groups/navbar/', post: 'posts/hello-world/', standing: 'pages/about/',
@@ -26,9 +26,10 @@ function build(theme, dir) {
   }
   fs.cpSync(path.join(root,'internal/showcase/assets'),path.join(dir,'content/assets'),{recursive:true});
   fs.copyFileSync(path.join(root,'internal/showcase/showcase.md'),path.join(dir,'content/showcase.md'));
+  fs.cpSync(path.join(root,'site/themes/docs'),path.join(dir,'themes/docs'),{recursive:true});
   fs.cpSync(path.join(root,'contrib/themes'),path.join(dir,'themes'),{recursive:true});
   fs.cpSync(path.join(root,'examples/colophon-manual/manual'),path.join(dir,'manual'),{recursive:true});
-  fs.appendFileSync(path.join(dir,'manual/index.md'),'\n[[group:navbar|Browse collection]]\n');
+  fs.appendFileSync(path.join(dir,'manual/index.md'),'\n[[group:navbar|Browse group]]\n');
   const config = fs.readFileSync(path.join(fixture,'colophon.yaml'),'utf8')
     .replace('theme: default', 'theme: '+theme+'\n    documentation:\n      directory: manual\n      versions: ["0.0.34", "0.0.35", "0.0.36"]');
   fs.writeFileSync(path.join(dir,'colophon.yaml'),config);
@@ -103,13 +104,22 @@ async function run() {
             assert.ok(await page.locator('a[href="/groups/navbar/'+file+'"]').count());
           }
         }
+        if (layout === 'home') {
+          assert.ok(await page.locator('header a[href="/groups/"], nav a[href="/groups/"]').count(),key);
+        }
+        if (layout === 'tag') {
+          assert.ok(await page.locator('link[rel="alternate"][href="https://fixture.test/rss.xml"]').count(),key);
+        }
         if (layout === 'manual') {
-          const link = page.getByRole('link',{name:'Browse collection'});
+          if(theme === 'signal') {
+            assert.ok(await page.locator('header.site .site-logo').isVisible(),key);
+            assert.equal(await page.locator('.manual-outline a').first().evaluate(a=>getComputedStyle(a).display),'block');
+          }
+          const link = page.getByRole('link',{name:'Browse group'});
           assert.equal(await link.getAttribute('href'),'/groups/navbar/');
         }
         if (layout === 'standing') {
-          assert.equal(await page.locator('nav.standing-links a[rel=prev]').getAttribute('href'),'/pages/now/');
-          assert.equal(await page.locator('nav.standing-links a[rel=next]').getAttribute('href'),'/pages/uses/');
+          assert.equal(await page.locator('nav.standing-links').count(),0);
         }
         if (layout === 'showcase') {
           for (const selector of ['.e-content pre','.e-content table','.e-content img']) {

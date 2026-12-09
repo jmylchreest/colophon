@@ -139,3 +139,6 @@ body.manual-minimal { max-width: 88rem; }
   .docref-actions { align-items: start; }
   [data-docref-form] input { font-size: 1rem; }
 }
+
+.manual-outline a { display: block; overflow-wrap: anywhere; color: inherit; }
+.manual-layout .prose a { color: var(--link, inherit); text-decoration: underline; }

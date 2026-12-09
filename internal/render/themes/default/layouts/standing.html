@@ -1,7 +1,1 @@
 {% extends "page.html" %}
-{% block standing_navigation %}
-{% if previous_page or next_page %}<nav class="standing-links" aria-label="Adjacent pages">
-  {% if previous_page %}<a rel="prev" href="{{ previous_page.url }}">← Previous: {{ previous_page.title }}</a>{% endif %}
-  {% if next_page %}<a rel="next" href="{{ next_page.url }}">Next: {{ next_page.title }} →</a>{% endif %}
-</nav>{% endif %}
-{% endblock %}

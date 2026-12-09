@@ -452,6 +452,10 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		collections[index.name] = map[string]any{"name": index.name, "title": index.name, "path": index.path, "href": basePath + index.path, "permalink": absURL(site.BaseURL, index.path), "items": members, "feeds": feedLinks(formats, basePath+index.path)}
 	}
 	navPages := customPages["nav_pages"]
+	siteNav := navPages
+	if len(indexes) > 0 {
+		siteNav = append(append([]map[string]any{}, navPages...), map[string]any{"title": "Groups", "url": basePath + "groups/"})
+	}
 	navIndex := make(map[string]int, len(navPages))
 	for i, link := range navPages {
 		navIndex[link["url"].(string)] = i
@@ -549,7 +553,8 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			pageGlossary = glossaryHeadTag(basePath, !p.GlossaryOff)
 		}
 		ctx := map[string]any{
-			"lang":         pageLang,
+			"lang":     pageLang,
+			"site_nav": siteNav, "groups": collections,
 			"nav_pages":    navPages,
 			"custom_pages": customPages,
 			"collections":  collections,
@@ -718,7 +723,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		description: site.Description, shareImage: siteShareImage(site),
 		feedHead: feedHead, analyticsHead: analyticsListing, favicon: favicon,
 		search: searchEnabled(site), searchBase: searchURL, searchManifest: searchManifest,
-		authors: authors, customPages: customPages, collections: collections,
+		siteNav: siteNav, authors: authors, customPages: customPages, collections: collections,
 	}
 
 	index, err := chrome.render(eng, site.Title, list, map[string]any{
@@ -761,7 +766,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			}
 			directory = append(directory, map[string]any{"title": index.name, "url": index.path, "path": index.path, "href": basePath + index.path, "permalink": fs.BaseURL})
 		}
-		if err := chrome.writeCollection(write, eng, "groups/", "Collections", directory); err != nil {
+		if err := chrome.writeCollection(write, eng, "groups/", "Groups", directory); err != nil {
 			return Result{}, err
 		}
 	}
@@ -1407,6 +1412,7 @@ func tagLinks(tags []string, basePath string) []map[string]any {
 // shared chrome here keeps that 13-key map in one place and spares the writers a long, position-
 // sensitive parameter list.
 type listingChrome struct {
+	siteNav                            []map[string]any
 	site                               core.Site
 	lang, siteTitle, baseURL, basePath string
 	description, shareImage            string // site tagline + absolute default share image (og:)
@@ -1431,16 +1437,17 @@ func (c listingChrome) seoHead(urlPath, title string, home bool) string {
 // heading and posts, overlaid with any extra keys (the home page's feed links).
 func (c listingChrome) render(eng render.Engine, heading string, pages []map[string]any, extra map[string]any) ([]byte, error) {
 	ctx := map[string]any{
-		"lang":            c.lang,
-		"site_title":      c.siteTitle,
-		"base_url":        c.baseURL,
-		"base_path":       c.basePath,
-		"feed_head":       c.feedHead,
-		"analytics_head":  c.analyticsHead,
-		"favicon":         c.favicon,
-		"heading":         heading,
-		"tagline":         c.site.Tagline,
-		"authors":         c.authors,
+		"lang":           c.lang,
+		"site_title":     c.siteTitle,
+		"base_url":       c.baseURL,
+		"base_path":      c.basePath,
+		"feed_head":      c.feedHead,
+		"analytics_head": c.analyticsHead,
+		"favicon":        c.favicon,
+		"heading":        heading,
+		"tagline":        c.site.Tagline,
+		"authors":        c.authors,
+		"site_nav":       c.siteNav, "groups": c.collections,
 		"nav_pages":       c.customPages["nav_pages"],
 		"custom_pages":    c.customPages,
 		"collections":     c.collections,

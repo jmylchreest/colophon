@@ -14,7 +14,7 @@
   <div class="topbar-inner">
     <a class="logo" href="{{ base_path }}">{{ site_title }}</a>
     <div class="nav">
-      {% if nav_pages %}{% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}{% endif %}
+      {% if site_nav %}{% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}{% endif %}
       {% if search %}
       <div class="search" data-search data-search-base="{{ search_base }}" data-search-manifest="{{ search_manifest }}">
         <button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="searchPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
@@ -47,5 +47,5 @@
 
 {% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
-{% if has_collections %}<p><a href="{{ base_path }}groups/">Collections</a></p>{% endif %}</body>
+</body>
 </html>

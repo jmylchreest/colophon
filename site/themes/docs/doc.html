@@ -42,7 +42,7 @@
         <button class="menu-btn" id="menuToggle" type="button" aria-expanded="false" aria-controls="menuPanel" aria-label="Open menu"><svg class="menu-ico" viewBox="0 0 64 48" aria-hidden="true"><path d="M19,15 L45,15 C72,15 58,50 42,34 L19,11"></path><path d="M19,24 L45,24"></path><path d="M45,33 L19,33 C-6,33 6,50 14.9822874,41 L45,11"></path></svg></button>
         <nav class="menu-panel" id="menuPanel" aria-label="Menu">
           <div class="menu-inner">
-            {% for n in nav_pages %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
+            {% for n in site_nav %}<a href="{{ n.url }}">{{ n.title }}</a>{% endfor %}
             <div class="menu-foot">
               <span class="menu-foot-label">Theme</span>
               {% include "layouts/appearance.html" %}
