@@ -7,7 +7,7 @@ hero: assets/sample-image.jpg
 hero_alt: An editorial illustration of an open dictionary, a microphone and a small printing press
 audio_file: assets/reading.wav
 attachments:
-  - { path: assets/sample.txt, label: "Sample download", description: "A placeholder file shipped with the showcase" }
+  - { path: assets/sample.txt, label: "Sample download", description: "A placeholder file shipped with the showcase", show_source: true }
 slides:
   enabled: true   # this page is itself a deck
   split: [h2]     # one slide per top-level topic
@@ -336,13 +336,13 @@ Renders as (a real embedded clip plays):
 
 Listed in frontmatter; colophon copies/routes each file like an image and renders a
 **Downloads** block with size and filetype badge. `feed: true` also emits it as a
-feed enclosure.
+feed enclosure. Set `show_source: true` on a text attachment to add a **View source** link.
 
 ```yaml
 ---
 attachments:
   - changelog.txt                                   # label = file name
-  - { path: build.sh, label: "Build script", description: "Sets up the toolchain" }
+  - { path: build.sh, label: "Build script", description: "Sets up the toolchain", show_source: true }
   - { path: dataset.zip, label: "Dataset", feed: true }
 ---
 ```

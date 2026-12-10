@@ -281,7 +281,7 @@ mapping:
 title: Release Notes
 attachments:
   - changelog.txt                                   # label defaults to the file name
-  - { path: build.sh, label: "Build script", description: "Sets up the toolchain" }
+  - { path: build.sh, label: "Build script", description: "Sets up the toolchain", show_source: true }
   - { path: dataset.zip, label: "Dataset", description: "Raw measurements", feed: true }
 ---
 ```
@@ -290,6 +290,8 @@ attachments:
 - `label` sets the link text (defaults to the file name); `description` adds a one-line note
   beneath it. The file's **size** and a short **filetype** badge (ZIP, PDF, MP4…) are shown
   automatically.
+- `show_source: true` adds a **View source** link for a local UTF-8 text file up to 4 MiB.
+  The source page works without JavaScript and links to the original download.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
   file is downloadable on the page but stays out of the feeds.
 - Posts with attachments get a small paperclip marker in the listing (alongside the audio

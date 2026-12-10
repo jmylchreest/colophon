@@ -832,10 +832,20 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
+	attachmentSources, err := indexAttachmentSources(pages, assets)
+	if err != nil {
+		return Result{}, err
+	}
 	// Copy referenced assets through their owning source. A missing asset warns (a likely
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
+		if source := attachmentSources[a.outPath]; source != nil {
+			if err := write(a.outPath, source.data); err != nil {
+				return Result{}, err
+			}
+			continue
+		}
 		rc, err := a.src.Open(ctx, a.srcPath)
 		if err != nil {
 			opts.Log.Step("ASSET", a.src.ID(), "missing", a.srcPath)
@@ -871,6 +881,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			return Result{}, err
 		}
 		manualCount = len(feedPages) - len(pages)
+	}
+	if err := emitAttachmentSources(write, pages, siteLang, basePath, site.BaseURL, router, func(name string) bool {
+		_, exists := written[filepath.Join(outDir, name)]
+		return exists
+	}); err != nil {
+		return Result{}, err
 	}
 	if err := sweep(outDir, written); err != nil {
 		return Result{}, err
@@ -1163,7 +1179,10 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 			p.Slides = basePath + it.slug + "/slides/"
 			p.HasSlides = true
 		}
-		p.Attachments = resolveAttachments(context.Background(), it, basePath, baseURL, router)
+		p.Attachments, err = resolveAttachments(context.Background(), it, basePath, baseURL, router)
+		if err != nil {
+			return err
+		}
 		p.HasAttachments = len(p.Attachments) > 0 // real files only → post-list paperclip marker
 		p.Aliases = normalizeAliases(fm.Aliases)
 		p.Lang = it.lang

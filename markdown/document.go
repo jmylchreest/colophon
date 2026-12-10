@@ -163,6 +163,7 @@ type Attachment struct {
 	Label       string `yaml:"label,omitempty"`       // link text; defaults to the file name
 	Description string `yaml:"description,omitempty"` // one-line description shown under the label
 	Feed        bool   `yaml:"feed,omitempty"`        // also emit as a feed enclosure/attachment
+	ShowSource  bool   `yaml:"show_source,omitempty"` // also publish a plain-text source view
 }
 
 // SyndicateChoice is a post's `syndicate:` setting: `false` (opt out), a list of syndicator ids

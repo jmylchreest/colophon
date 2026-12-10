@@ -27,7 +27,9 @@ type pageAttachment struct {
 	Bytes     int64  // file size, 0 if unknown (external link)
 	Size      string // human-readable size, "" if unknown
 	Feed      bool   // also list as a feed enclosure/attachment
-	View      bool   // open in the browser (no download attr) — e.g. the slide deck page
+	SourceURL string
+	source    *attachmentSource
+	View      bool // open in the browser (no download attr) — e.g. the slide deck page
 }
 
 // slidesAttachment is the synthetic Downloads-box entry for a post's derived slide deck. It opens
@@ -45,10 +47,13 @@ func slidesAttachment(url string, bytes int) pageAttachment {
 // object store when a route binds them — so they ship through the existing asset copy (their
 // paths are also returned by docRefs). An absolute/external ref is linked as-is, not copied.
 // File sizes are read here (before feeds are written) so the enclosure length is available.
-func resolveAttachments(ctx context.Context, it included, basePath, baseURL string, router *core.Router) []pageAttachment {
+func resolveAttachments(ctx context.Context, it included, basePath, baseURL string, router *core.Router) ([]pageAttachment, error) {
 	var out []pageAttachment
 	for _, a := range it.c.Frontmatter.Attachments {
 		ref := a.Path
+		if a.ShowSource && !localRef(ref) {
+			return nil, fmt.Errorf("%s: show_source requires a local attachment path, got %q", it.c.SourcePath, ref)
+		}
 		if ref == "" {
 			continue
 		}
@@ -67,14 +72,30 @@ func resolveAttachments(ctx context.Context, it included, basePath, baseURL stri
 			url = basePath + outPath
 			abs = absURL(baseURL, outPath)
 		}
-		sz := attachmentSize(ctx, it.src, path.Clean(path.Join(path.Dir(it.c.SourcePath), ref)))
-		out = append(out, pageAttachment{
+		srcPath := path.Join(path.Dir(it.c.SourcePath), ref)
+		entry := pageAttachment{
 			URL: url, Abs: abs, Label: attachmentLabel(a, ref), Desc: a.Description,
 			Name: path.Base(ref), Type: mimeForName(ref), TypeLabel: typeLabel(ref),
-			Bytes: sz, Size: humanSize(sz), Feed: a.Feed,
-		})
+			Feed: a.Feed,
+		}
+		if a.ShowSource {
+			source, err := readAttachmentSource(ctx, it, srcPath, outPath)
+			if err != nil {
+				return nil, fmt.Errorf("%s: attachment %q: %w", it.c.SourcePath, ref, err)
+			}
+			entry.source = source
+			entry.SourceURL = router.AssetURL(source.viewPath)
+			if entry.SourceURL == "" {
+				entry.SourceURL = basePath + source.viewPath
+			}
+			entry.Bytes = int64(len(source.data))
+		} else {
+			entry.Bytes = attachmentSize(ctx, it.src, srcPath)
+		}
+		entry.Size = humanSize(entry.Bytes)
+		out = append(out, entry)
 	}
-	return out
+	return out, nil
 }
 
 // attachmentVars projects resolved attachments into the template context as a structured list,
@@ -86,7 +107,7 @@ func attachmentVars(as []pageAttachment) []map[string]any {
 		out[i] = map[string]any{
 			"url": a.URL, "label": a.Label, "description": a.Desc, "name": a.Name,
 			"type": a.Type, "type_label": a.TypeLabel, "size": a.Size, "bytes": a.Bytes,
-			"view": a.View,
+			"view": a.View, "source_url": a.SourceURL,
 		}
 	}
 	return out
@@ -134,7 +155,12 @@ func attachmentsHTML(as []pageAttachment) string {
 			b.WriteString(html.EscapeString(a.Size))
 			b.WriteString(`</span>`)
 		}
-		b.WriteString(`</span></a></li>`)
+		b.WriteString(`</span></a>`)
+		if a.SourceURL != "" {
+			b.WriteString(`<a class="dl-source" href="` + html.EscapeString(a.SourceURL) +
+				`" aria-label="View source for ` + html.EscapeString(a.Label) + `">View source</a>`)
+		}
+		b.WriteString(`</li>`)
 	}
 	b.WriteString(`</ul></aside>`)
 	return b.String()

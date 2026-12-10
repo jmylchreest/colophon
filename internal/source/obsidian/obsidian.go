@@ -347,6 +347,22 @@ func (s *Source) resolveEmbeds(c *core.Content, root string, idx *attachmentInde
 	if r, ok := rel(c.Frontmatter.Image); ok {
 		c.Frontmatter.Image = r
 	}
+	for i := range c.Frontmatter.Attachments {
+		a := &c.Frontmatter.Attachments[i]
+		wikilink := strings.HasPrefix(strings.TrimPrefix(strings.TrimSpace(a.Path), "!"), "[[")
+		if !wikilink {
+			if !a.ShowSource || a.Path == "" || strings.HasPrefix(a.Path, "/") || strings.HasPrefix(a.Path, "#") || strings.Contains(a.Path, ":") {
+				continue
+			}
+			ref := filepath.Join(root, filepath.Dir(filepath.FromSlash(c.SourcePath)), filepath.FromSlash(a.Path))
+			if info, err := os.Stat(ref); err == nil && !info.IsDir() {
+				continue // An explicit note-relative file takes precedence.
+			}
+		}
+		if r, ok := rel(a.Path); ok {
+			a.Path = r
+		}
+	}
 }
 
 // stripEmbed unwraps an Obsidian [[wikilink]] / ![[embed]] to its inner target, so a
