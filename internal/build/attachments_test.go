@@ -3,9 +3,12 @@ package build
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/markdown"
 )
@@ -40,7 +43,10 @@ func TestResolveAttachments(t *testing.T) {
 	}}
 	it := included{c: doc, src: src, slug: "posts/media"}
 
-	got := resolveAttachments(context.Background(), it, "/", "https://x.test", core.NewRouter(nil, nil))
+	got, err := resolveAttachments(context.Background(), it, "/", "https://x.test", core.NewRouter(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got) != 2 {
 		t.Fatalf("want 2 attachments, got %d", len(got))
 	}
@@ -116,5 +122,45 @@ func TestHumanSize(t *testing.T) {
 		if got := humanSize(in); got != want {
 			t.Errorf("humanSize(%d) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestBuildAttachmentSource(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	const code = "const text = \"</script><img>☃\";\n"
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("page.md", "---\ntitle: Demo\nattachments:\n  - path: sample.js\n    show_source: true\n---\nA demo.\n")
+	write("sample.js", code)
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", Lang: "fr", BaseURL: "https://example.test/preview/"}}}
+	if _, err := Run(cfg, Options{OutDir: out}); err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	page := read("page/index.html")
+	prefix := `href="/preview/page/_source/`
+	_, suffix, ok := strings.Cut(page, prefix)
+	if !ok {
+		t.Fatalf("source link missing from post: %s", page)
+	}
+	name, _, _ := strings.Cut(suffix, `"`)
+	view := read("page/_source/" + name)
+	if !strings.Contains(view, `<html lang="en">`) {
+		t.Fatal("English source viewer must declare its language on a French site")
+	}
+	if !strings.Contains(view, `href="/preview/page/sample.js"`) || !strings.Contains(view, "&lt;/script&gt;&lt;img&gt;☃") {
+		t.Fatalf("source view does not contain escaped code and a download link: %s", view)
+	}
+	if got := read("page/sample.js"); got != code {
+		t.Fatalf("download changed: %q", got)
 	}
 }
