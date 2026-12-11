@@ -135,7 +135,7 @@ func TestBuildAttachmentSource(t *testing.T) {
 	}
 	write("page.md", "---\ntitle: Demo\nattachments:\n  - path: sample.js\n    show_source: true\n---\nA demo.\n")
 	write("sample.js", code)
-	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", BaseURL: "https://example.test/preview/"}}}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", Lang: "fr", BaseURL: "https://example.test/preview/"}}}
 	if _, err := Run(cfg, Options{OutDir: out}); err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +154,9 @@ func TestBuildAttachmentSource(t *testing.T) {
 	}
 	name, _, _ := strings.Cut(suffix, `"`)
 	view := read("page/_source/" + name)
+	if !strings.Contains(view, `<html lang="en">`) {
+		t.Fatal("English source viewer must declare its language on a French site")
+	}
 	if !strings.Contains(view, `href="/preview/page/sample.js"`) || !strings.Contains(view, "&lt;/script&gt;&lt;img&gt;☃") {
 		t.Fatalf("source view does not contain escaped code and a download link: %s", view)
 	}

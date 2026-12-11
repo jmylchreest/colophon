@@ -882,7 +882,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		manualCount = len(feedPages) - len(pages)
 	}
-	if err := emitAttachmentSources(write, pages, siteLang, basePath, site.BaseURL, router, func(name string) bool {
+	if err := emitAttachmentSources(write, pages, basePath, site.BaseURL, router, func(name string) bool {
 		_, exists := written[filepath.Join(outDir, name)]
 		return exists
 	}); err != nil {

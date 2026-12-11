@@ -47,7 +47,7 @@ func readAttachmentSource(ctx context.Context, it included, ref, outPath string)
 	if err != nil {
 		return nil, err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	if file, ok := rc.(fs.File); ok {
 		info, err := file.Stat()
 		if err != nil {
@@ -100,7 +100,7 @@ func indexAttachmentSources(pages []page, assets []assetRef) (map[string]*attach
 	return sources, nil
 }
 
-func emitAttachmentSources(write func(string, []byte) error, pages []page, siteLang, basePath, baseURL string, router *core.Router, exists func(string) bool) error {
+func emitAttachmentSources(write func(string, []byte) error, pages []page, basePath, baseURL string, router *core.Router, exists func(string) bool) error {
 	views := make(map[string]string)
 	for _, p := range pages {
 		for _, a := range p.Attachments {
@@ -114,15 +114,11 @@ func emitAttachmentSources(write func(string, []byte) error, pages []page, siteL
 			if exists(s.viewPath) {
 				return fmt.Errorf("%s: attachment source view %q conflicts with another output", p.SourcePath, s.viewPath)
 			}
-			lang := p.Lang
-			if lang == "" {
-				lang = siteLang
-			}
 			post, download, themeBase := basePath+p.URL, a.URL, basePath
 			if router.AssetURL(s.viewPath) != "" {
 				post, download, themeBase = absURL(baseURL, p.URL), a.Abs, strings.TrimRight(baseURL, "/")+"/"
 			}
-			view := renderAttachmentSource(a, post, download, themeBase, lang, s.data)
+			view := renderAttachmentSource(a, post, download, themeBase, s.data)
 			if err := write(s.viewPath, []byte(view)); err != nil {
 				return fmt.Errorf("%s: write source view for %q: %w", p.SourcePath, s.ref, err)
 			}
@@ -132,7 +128,7 @@ func emitAttachmentSources(write func(string, []byte) error, pages []page, siteL
 	return nil
 }
 
-func renderAttachmentSource(a pageAttachment, post, download, basePath, lang string, data []byte) string {
+func renderAttachmentSource(a pageAttachment, post, download, basePath string, data []byte) string {
 	title := html.EscapeString("Source for " + a.Label)
 	base := html.EscapeString(basePath)
 	class := "language-plaintext"
@@ -153,7 +149,7 @@ func renderAttachmentSource(a pageAttachment, post, download, basePath, lang str
 	// Encode carriage returns so the HTML parser does not normalize CRLF in the source.
 	code := strings.ReplaceAll(html.EscapeString(string(data)), "\r", "&#13;")
 	return `<!doctype html>
-<html lang="` + html.EscapeString(lang) + `"><head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + title + `</title>
