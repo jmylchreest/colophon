@@ -148,6 +148,10 @@ func renderAttachmentSource(a pageAttachment, post, download, basePath string, d
 	}
 	// Encode carriage returns so the HTML parser does not normalize CRLF in the source.
 	code := strings.ReplaceAll(html.EscapeString(string(data)), "\r", "&#13;")
+	action := "Download"
+	if a.inline {
+		action = "Open"
+	}
 	return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -160,7 +164,7 @@ func renderAttachmentSource(a pageAttachment, post, download, basePath string, d
 </head><body>
 <main class="prose" style="max-inline-size:75rem;margin-inline:auto;padding:1rem;">
 <h1>` + title + `</h1>
-<p><a href="` + html.EscapeString(post) + `">Back to post</a> · <a href="` + html.EscapeString(download) + `"` + a.downloadAttr() + `>Download ` + html.EscapeString(a.Name) + `</a></p>
+<p><a href="` + html.EscapeString(post) + `">Back to post</a> · <a href="` + html.EscapeString(download) + `"` + a.downloadAttr() + `>` + action + ` ` + html.EscapeString(a.Name) + `</a></p>
 <button type="button" id="copy-source" hidden>Copy source</button>
 <span id="copy-status" role="status"></span>
 <pre tabindex="0" aria-label="File source" style="overflow:auto;"><code class="` + class + `">` + code + `</code></pre>

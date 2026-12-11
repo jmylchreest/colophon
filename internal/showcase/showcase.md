@@ -7,7 +7,7 @@ hero: assets/sample-image.jpg
 hero_alt: An editorial illustration of an open dictionary, a microphone and a small printing press
 audio_file: assets/reading.wav
 attachments:
-  - { path: assets/sample.txt, label: "Sample download", description: "A placeholder file shipped with the showcase", show_source: true }
+  - { path: assets/sample.txt, label: "Sample download", description: "A placeholder file shipped with the showcase", show_source: true, disposition: attachment, content_type: text/plain }
 slides:
   enabled: true   # this page is itself a deck
   split: [h2]     # one slide per top-level topic

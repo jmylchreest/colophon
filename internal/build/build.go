@@ -1052,21 +1052,21 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 	// Collect referenced assets, co-located beside their page so the relative ref still
 	// resolves: a ref in posts/hello.md becomes a file under the posts/hello/ output dir.
 	var assets []assetRef
-	seen := map[string]bool{}
+	seen := map[string]assetRef{}
+	differentSource := map[string]bool{}
 	addAsset := func(it included, ref string) {
 		if !localRef(ref) {
 			return
 		}
-		out := path.Clean(path.Join(it.slug, ref))
-		if seen[out] {
+		a := assetRef{src: it.src, srcPath: path.Join(path.Dir(it.c.SourcePath), ref), outPath: path.Join(it.slug, ref)}
+		if prior, ok := seen[a.outPath]; ok {
+			if prior.src.ID() != a.src.ID() || prior.srcPath != a.srcPath {
+				differentSource[a.outPath] = true
+			}
 			return
 		}
-		seen[out] = true
-		assets = append(assets, assetRef{
-			src:     it.src,
-			srcPath: path.Clean(path.Join(path.Dir(it.c.SourcePath), ref)),
-			outPath: out,
-		})
+		seen[a.outPath] = a
+		assets = append(assets, a)
 	}
 	groups := [][]included{items}
 	if schedule != nil && (imageGen || ar.generateAI) {
@@ -1101,6 +1101,15 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		}
 	}
 
+	if len(differentSource) > 0 {
+		for _, p := range pages {
+			for _, a := range p.Attachments {
+				if differentSource[a.outputPath] && (a.headers != (AttachmentHeaders{}) || a.source != nil) {
+					return nil, nil, nil, fmt.Errorf("%s: attachment %q shares its output path with a different source file", p.SourcePath, a.outputPath)
+				}
+			}
+		}
+	}
 	sort.SliceStable(pages, func(i, j int) bool { return pages[i].Date > pages[j].Date })
 	groupTranslations(pages, defLang, basePath, baseURL)
 	return pages, assets, next, nil

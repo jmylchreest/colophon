@@ -175,3 +175,11 @@ func TestInvalidAttachmentHeaders(t *testing.T) {
 		}
 	}
 }
+
+func TestInlineAttachmentSourceAction(t *testing.T) {
+	a := pageAttachment{Name: "sample.html", inline: true}
+	view := renderAttachmentSource(a, "/note/", "/note/sample.html", "/", nil)
+	if !strings.Contains(view, `href="/note/sample.html">Open sample.html</a>`) {
+		t.Fatal("inline source link should identify the open action")
+	}
+}
