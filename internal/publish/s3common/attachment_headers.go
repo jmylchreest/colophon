@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -19,9 +20,9 @@ func markerKey(name string) string {
 	return fmt.Sprintf("%s%x", headerMarkerPrefix, sha256.Sum256([]byte(name)))
 }
 
-// S3 ETags describe the bytes alone. A companion object's ETag identifies the
-// last completed header update. A pending marker makes interrupted updates
-// detectable even when the next deploy rolls back to the earlier headers.
+// CommitAttachments reconciles object bytes and response headers. The marker records
+// membership only. The fingerprint travels with the object's PUT, so overlapping
+// deploys cannot leave a separate state record claiming the wrong headers.
 func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.Plan, deleteOrphaned bool) (core.Result, error) {
 	headers := core.Delivery(tree).Headers
 	markers := map[string]string{}
@@ -45,24 +46,47 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 	res := core.Result{Total: len(plan.Desired)}
 	for _, name := range slices.Sorted(maps.Keys(plan.Desired)) {
 		key := markerKey(name)
-		previous, tracked := markers[key]
+		_, tracked := markers[key]
 		delete(markers, key)
 		h, explicit := headers[name]
 		// The newline separator cannot occur in either validated HTTP field.
-		stamp := []byte(h.ContentType + "\n" + h.ContentDisposition)
-		if !changed[name] && explicit == tracked && (!explicit || previous == publish.MD5Hex(stamp)) {
-			continue
+		stamp := ""
+		if explicit {
+			stamp = fmt.Sprintf("%x", sha256.Sum256([]byte(h.ContentType+"\n"+h.ContentDisposition)))
+		}
+		if !changed[name] {
+			if !tracked && !explicit {
+				continue
+			}
+			if tracked {
+				resp, err := c.do(ctx, http.MethodHead, c.objectPath(name), nil)
+				if err != nil {
+					return res, err
+				}
+				actual := resp.Header.Get("X-Amz-Meta-Colophon-Headers")
+				status := resp.StatusCode
+				drain(resp)
+				if status/100 == 2 && actual == stamp {
+					continue
+				}
+				if status/100 != 2 && status != http.StatusNotFound {
+					return res, fmt.Errorf("head attachment %q: %s", name, resp.Status)
+				}
+			}
 		}
 		data, err := fs.ReadFile(tree, name)
 		if err != nil {
 			return res, err
 		}
-		if explicit || tracked {
-			if err := c.Put(ctx, key, []byte("pending")); err != nil {
+		if explicit && !tracked {
+			if err := c.Put(ctx, key, []byte("managed")); err != nil {
 				return res, err
 			}
 		}
 		extra := map[string]string{}
+		if explicit {
+			extra["x-amz-meta-colophon-headers"] = stamp
+		}
 		if h.ContentType != "" {
 			extra["content-type"] = h.ContentType
 		}
@@ -71,15 +95,6 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 		}
 		if err := c.putObject(ctx, name, data, extra); err != nil {
 			return res, err
-		}
-		if explicit {
-			if err := c.Put(ctx, key, stamp); err != nil {
-				return res, err
-			}
-		} else if tracked {
-			if err := c.Delete(ctx, key); err != nil {
-				return res, err
-			}
 		}
 		res.Uploaded++
 		res.Bytes += int64(len(data))
@@ -93,6 +108,9 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 				return res, err
 			}
 			res.Deleted++
+		}
+		if core.Delivery(tree).Scope != nil {
+			return res, nil
 		}
 		for _, key := range slices.Sorted(maps.Keys(markers)) {
 			if err := c.Delete(ctx, key); err != nil {

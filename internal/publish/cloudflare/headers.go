@@ -44,6 +44,7 @@ func deploymentHeaders(tree core.DeliveryTree) (string, error) {
 		}
 		path = strings.Join(parts, "/")
 		present := false
+		reset := false
 		matches := false
 		hostSpecific := false
 		for _, line := range strings.Split(string(raw), "\n") {
@@ -70,13 +71,14 @@ func deploymentHeaders(tree core.DeliveryTree) (string, error) {
 				return "", fmt.Errorf("_headers conflicts with disposition for %s", path)
 			}
 			if strings.EqualFold(key, "Content-Disposition") {
-				if hostSpecific || present {
-					return "", fmt.Errorf("_headers has overlapping disposition rules for %s", path)
-				}
+				reset = reset || hostSpecific || present
 				present = true
 			}
 		}
-		if !present && h.ContentDisposition != "" {
+		if reset {
+			fmt.Fprintf(&result, "\n%s\n  ! Content-Disposition\n  Content-Disposition: %s\n", path, h.ContentDisposition)
+			rules++
+		} else if !present && h.ContentDisposition != "" {
 			fmt.Fprintf(&result, "\n%s\n  Content-Disposition: %s\n", path, h.ContentDisposition)
 			rules++
 		}

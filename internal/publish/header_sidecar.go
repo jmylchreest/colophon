@@ -16,7 +16,11 @@ const HeaderSidecar = ".well-known/colophon-attachment-headers.json"
 
 // WriteHeaderSidecar describes the response headers a static file host must apply.
 func WriteHeaderSidecar(dir string, tree fs.FS) error {
-	headers := core.Delivery(tree).Headers
+	delivery := core.Delivery(tree)
+	if delivery.Scope != nil {
+		return nil
+	} // A partial refresh does not own the full-site manifest.
+	headers := delivery.Headers
 	path := filepath.Join(dir, filepath.FromSlash(HeaderSidecar))
 	if _, err := fs.Stat(tree, HeaderSidecar); err == nil {
 		if len(headers) > 0 {

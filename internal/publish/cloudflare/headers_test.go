@@ -34,3 +34,11 @@ func TestDeploymentAttachmentRules(t *testing.T) {
 		})
 	}
 }
+
+func TestEquivalentHostRuleAlsoAppliesToAliases(t *testing.T) {
+	tree := core.DeliveryTree{FS: fstest.MapFS{"_headers": {Data: []byte("https://example.com/*\n  Content-Disposition: inline\n")}}, Headers: map[string]core.AttachmentHeaders{"sample.txt": {ContentDisposition: "inline"}}}
+	got, err := deploymentHeaders(tree)
+	if err != nil || !strings.Contains(got, "/sample.txt\n  ! Content-Disposition\n  Content-Disposition: inline") {
+		t.Fatalf("rules=%q error=%v", got, err)
+	}
+}

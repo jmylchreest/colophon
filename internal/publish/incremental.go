@@ -40,7 +40,11 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 	}
 	if enumerable {
 		var orphans []string
+		scope := core.Delivery(tree).Scope
 		for name := range have {
+			if scope != nil && !scope(name) {
+				continue
+			}
 			if _, kept := plan.Desired[name]; !kept && !p.Protected(name) {
 				orphans = append(orphans, name)
 			}

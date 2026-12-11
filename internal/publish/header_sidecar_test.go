@@ -22,6 +22,15 @@ func TestExportAttachmentSidecar(t *testing.T) {
 		t.Fatalf("sidecar %s: %v", b, err)
 	}
 	tree.Headers = nil
+	tree.Scope = func(p string) bool { return strings.HasPrefix(p, "_mentions/") }
+	if err := WriteHeaderSidecar(dir, tree); err != nil {
+		t.Fatal(err)
+	}
+	preserved, err := fs.ReadFile(os.DirFS(dir), HeaderSidecar)
+	if err != nil || string(preserved) != string(b) {
+		t.Fatalf("partial publish changed site manifest: %v", err)
+	}
+	tree.Scope = nil
 	if err := WriteHeaderSidecar(dir, tree); err != nil {
 		t.Fatal(err)
 	}

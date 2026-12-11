@@ -18,9 +18,13 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	const payload = "unchanged attachment"
 	hashes := core.State{name: publish.MD5Hex([]byte(payload))}
 	var served http.Header
-	var failMarker bool
+	var failObject bool
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		key := strings.TrimPrefix(r.URL.Path, "/b/")
+		if r.Method == "HEAD" {
+			w.Header().Set("X-Amz-Meta-Colophon-Headers", served.Get("X-Amz-Meta-Colophon-Headers"))
+			return
+		}
 		if r.Method == "DELETE" {
 			delete(hashes, key)
 			return
@@ -30,7 +34,7 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if key == markerKey(name) && failMarker && string(b) != "pending" {
+		if key == name && failObject {
 			w.WriteHeader(503)
 			return
 		}
@@ -65,11 +69,11 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	}
 	h.ContentDisposition = "inline"
 	tree.Headers[name] = h
-	failMarker = true
+	failObject = true
 	if _, err := deploy(); err == nil {
 		t.Fatal("expected interrupted publish")
 	}
-	failMarker = false
+	failObject = false
 	check(1)
 	check(0)
 	if served.Get("Content-Disposition") != "inline" {
