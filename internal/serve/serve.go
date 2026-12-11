@@ -70,7 +70,8 @@ type target struct {
 // independently (a slow env doesn't block another), the time of the last build for the TTL
 // check, and a dirty flag the watcher sets so the next request rebuilds promptly.
 type buildState struct {
-	mu        sync.Mutex  // serialises this target's rebuilds; guards lastBuilt
+	mu        sync.Mutex // serialises this target's rebuilds; guards lastBuilt
+	headers   map[string]build.AttachmentHeaders
 	lastBuilt time.Time   // when build() last completed for this target
 	dirty     atomic.Bool // a watched file changed since lastBuilt → rebuild on next request
 }
@@ -362,7 +363,7 @@ func (s *Server) buildStateFor(name string) *buildState {
 
 // build runs the actual build for t. The caller must hold the target's buildState.mu so two
 // requests for the same env don't race on its output tree.
-func (s *Server) build(t target) error {
+func (s *Server) build(t target, bs *buildState) error {
 	s.mu.RLock()
 	cfg := s.cfg
 	s.mu.RUnlock()
@@ -373,9 +374,11 @@ func (s *Server) build(t target) error {
 	opts.BaseURL = "http://localhost" + port(s.addr) + strings.TrimSuffix(t.prefix, "/")
 	// build internals stay quiet here (no opts.Log) — serve emits one concise rebuilt line
 	// instead, so navigating doesn't replay the whole SOURCE/BUILD breakdown per request.
-	if _, err := build.Run(cfg, opts); err != nil {
+	result, err := build.Run(cfg, opts)
+	if err != nil {
 		return err
 	}
+	bs.headers = result.AttachmentHeaders
 	s.log.Detail("SERVE", "", "env", t.name, "rebuilt", true)
 	return nil
 }
@@ -385,7 +388,7 @@ func (s *Server) forceBuild(t target) error {
 	bs := s.buildStateFor(t.name)
 	bs.mu.Lock()
 	defer bs.mu.Unlock()
-	if err := s.build(t); err != nil {
+	if err := s.build(t, bs); err != nil {
 		return err
 	}
 	bs.lastBuilt = time.Now()
@@ -403,7 +406,7 @@ func (s *Server) ensureBuilt(t target) error {
 	if !bs.lastBuilt.IsZero() && !bs.dirty.Load() && time.Since(bs.lastBuilt) < rebuildTTL {
 		return nil
 	}
-	if err := s.build(t); err != nil {
+	if err := s.build(t, bs); err != nil {
 		return err
 	}
 	bs.lastBuilt = time.Now()
@@ -437,11 +440,40 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, t.prefix) {
 			continue
 		}
-		if isPage(r.URL.Path) {
+		bs := s.buildStateFor(t.name)
+		page := isPage(r.URL.Path)
+		if page || bs.dirty.Load() {
 			if err := s.ensureBuilt(t); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+		}
+		rel := strings.TrimPrefix(r.URL.Path, t.prefix)
+		bs.mu.Lock()
+		h, override := bs.headers[rel]
+		bs.mu.Unlock()
+		if override {
+			f, err := os.Open(filepath.Join(t.opts.OutDir, filepath.FromSlash(rel)))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer func() { _ = f.Close() }()
+			info, err := f.Stat()
+			if err != nil || !info.Mode().IsRegular() {
+				http.NotFound(w, r)
+				return
+			}
+			if h.ContentType != "" {
+				w.Header().Set("Content-Type", h.ContentType)
+			}
+			if h.ContentDisposition != "" {
+				w.Header().Set("Content-Disposition", h.ContentDisposition)
+			}
+			http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+			return
+		}
+		if page {
 			s.servePage(w, r, t)
 			return
 		}

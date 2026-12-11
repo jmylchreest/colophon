@@ -164,3 +164,14 @@ func TestBuildAttachmentSource(t *testing.T) {
 		t.Fatalf("download changed: %q", got)
 	}
 }
+
+func TestInvalidAttachmentHeaders(t *testing.T) {
+	for _, a := range []markdown.Attachment{
+		{ContentType: "text"}, {ContentType: "text/*"}, {ContentType: "text/plain\r\nX: y"},
+		{Disposition: "download"}, {Filename: "../note"}, {Filename: `dir\note`}, {Filename: "bad\nname"},
+	} {
+		if _, err := attachmentHeaders(a); err == nil {
+			t.Errorf("accepted invalid metadata %+v", a)
+		}
+	}
+}

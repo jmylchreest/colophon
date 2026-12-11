@@ -38,9 +38,10 @@ import (
 
 // Result summarises a build.
 type Result struct {
-	EligibleRoutes []string // included content routes eligible for public release
-	Pages          int
-	OutDir         string
+	AttachmentHeaders map[string]AttachmentHeaders // explicit overrides by site-relative output path
+	EligibleRoutes    []string                     // included content routes eligible for public release
+	Pages             int
+	OutDir            string
 	// NextEmbargo is the soonest future publish_after across non-draft content (the
 	// next time a production build would reveal a new post), or nil if none pending.
 	NextEmbargo *time.Time
@@ -832,6 +833,23 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
+	headers := make(map[string]AttachmentHeaders)
+	for _, p := range pages {
+		for _, a := range p.Attachments {
+			if a.outputPath == "" {
+				continue
+			}
+			if prev, ok := headers[a.outputPath]; ok && prev != a.headers {
+				return Result{}, fmt.Errorf("%s: conflicting attachment headers for %q", p.SourcePath, a.outputPath)
+			}
+			headers[a.outputPath] = a.headers
+		}
+	}
+	for k, h := range headers {
+		if h == (AttachmentHeaders{}) {
+			delete(headers, k)
+		}
+	}
 	attachmentSources, err := indexAttachmentSources(pages, assets)
 	if err != nil {
 		return Result{}, err
@@ -848,6 +866,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		rc, err := a.src.Open(ctx, a.srcPath)
 		if err != nil {
+			if _, explicit := headers[a.outPath]; explicit {
+				return Result{}, fmt.Errorf("read attachment %q for response headers: %w", a.srcPath, err)
+			}
 			opts.Log.Step("ASSET", a.src.ID(), "missing", a.srcPath)
 			continue
 		}
@@ -898,7 +919,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			eligible = append(eligible, p.Slug)
 		}
 	}
-	return Result{EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
+	return Result{AttachmentHeaders: headers, EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
 }
 
 // referencedStems is the set of generated-cache stems this build pointed at — AI image

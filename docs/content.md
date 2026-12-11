@@ -292,6 +292,12 @@ attachments:
   automatically.
 - `show_source: true` adds a **View source** link for a local UTF-8 text file up to 4 MiB.
   The source page works without JavaScript and links to the original download.
+- For local attachments, `content_type` overrides the inferred media type in feeds and local preview.
+  Set `disposition: inline` to open the file or `disposition: attachment` to download it.
+  An optional `filename` suggests a basename and defaults the disposition to `attachment`.
+  For example, `{ path: measurements.dat, content_type: text/csv, filename: results.csv }`
+  downloads the original bytes under the suggested name. Preview serves these headers on GET and HEAD.
+  On published sites, HTTP response headers depend on the host.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
   file is downloadable on the page but stays out of the feeds.
 - Posts with attachments get a small paperclip marker in the listing (alongside the audio
