@@ -164,7 +164,7 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 	if err := p.ensureCreds(); err != nil {
 		return core.Result{}, err
 	}
-	res, err := publish.CommitFiles(ctx, tree, p.s3, plan, p.deleteOrphaned)
+	res, err := p.s3.CommitAttachments(ctx, tree, plan, p.deleteOrphaned)
 	if err == nil && p.log != nil {
 		p.log.Detail("PUBLISH", p.id, "committed",
 			"uploaded", res.Uploaded, "deleted", res.Deleted, "bytes", res.Bytes)

@@ -242,13 +242,22 @@ func (c *apiClient) upsertHashes(ctx context.Context, jwt string, hashes []strin
 		map[string][]string{"hashes": hashes}, nil)
 }
 
-func (c *apiClient) createDeployment(ctx context.Context, accountID, project, branch string, manifest map[string]string) (*deployment, error) {
+func (c *apiClient) createDeployment(ctx context.Context, accountID, project, branch string, manifest map[string]string, rules string) (*deployment, error) {
 	mb, err := json.Marshal(manifest)
 	if err != nil {
 		return nil, err
 	}
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
+	if rules != "" {
+		part, err := mw.CreateFormFile("_headers", "_headers")
+		if err != nil {
+			return nil, err
+		}
+		if _, err := io.WriteString(part, rules); err != nil {
+			return nil, err
+		}
+	}
 	if err := mw.WriteField("manifest", string(mb)); err != nil {
 		return nil, err
 	}

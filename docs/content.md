@@ -297,7 +297,10 @@ attachments:
   An optional `filename` suggests a basename and defaults the disposition to `attachment`.
   For example, `{ path: measurements.dat, content_type: text/csv, filename: results.csv }`
   downloads the original bytes under the suggested name. Preview serves these headers on GET and HEAD.
-  On published sites, HTTP response headers depend on the host.
+  S3-compatible stores and R2 set the headers on each object. Cloudflare Pages uses asset
+  metadata and deployment header rules. The command publisher includes the headers in its
+  manifest. For local and Git exports, configure the host using the public paths in
+  `.well-known/colophon-attachment-headers.json`.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
   file is downloadable on the page but stays out of the feeds.
 - Posts with attachments get a small paperclip marker in the listing (alongside the audio

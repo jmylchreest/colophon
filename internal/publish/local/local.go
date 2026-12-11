@@ -92,7 +92,9 @@ func (p *Publisher) Hash(name string, b []byte) string { return publish.MD5Hex(b
 // Protected exempts the content-addressed search index (_search/) from orphan-deletion, so
 // several environments publishing to one directory don't prune each other's shards (the shards
 // are immutable and deduped; only each env's own manifest differs).
-func (p *Publisher) Protected(name string) bool { return strings.HasPrefix(name, "_search/") }
+func (p *Publisher) Protected(name string) bool {
+	return name == publish.HeaderSidecar || strings.HasPrefix(name, "_search/")
+}
 
 // Put writes a file under dest, creating parent directories.
 func (p *Publisher) Put(ctx context.Context, name string, b []byte) error {
@@ -118,7 +120,11 @@ func (p *Publisher) Delete(ctx context.Context, name string) error {
 }
 
 func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (core.Result, error) {
-	return publish.CommitFiles(ctx, tree, p, plan, p.deleteOrphaned)
+	res, err := publish.CommitFiles(ctx, tree, p, plan, p.deleteOrphaned)
+	if err != nil {
+		return res, err
+	}
+	return res, publish.WriteHeaderSidecar(p.dest, tree)
 }
 
 func (p *Publisher) Invalidate(ctx context.Context, paths []string) error { return nil }

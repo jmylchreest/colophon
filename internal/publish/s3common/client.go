@@ -226,7 +226,11 @@ func corsConfig(origins []string) []byte {
 // Put uploads an object with a content type inferred from its extension. It satisfies
 // publish.FileWriter.Put.
 func (c *Client) Put(ctx context.Context, name string, b []byte) error {
-	resp, err := c.do(ctx, http.MethodPut, c.objectPath(name), b)
+	return c.putObject(ctx, name, b, nil)
+}
+
+func (c *Client) putObject(ctx context.Context, name string, b []byte, headers map[string]string) error {
+	resp, err := c.doSigned(ctx, http.MethodPut, c.objectPath(name), b, headers)
 	if err != nil {
 		return err
 	}

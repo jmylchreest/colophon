@@ -20,7 +20,7 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 	if err != nil {
 		return core.Result{}, err
 	}
-	plan := &core.Plan{Desired: core.State{}}
+	plan := &core.Plan{Existing: have, Desired: core.State{}}
 	if err := fs.WalkDir(tree, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
