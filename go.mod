@@ -1,6 +1,6 @@
 module github.com/jmylchreest/colophon
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/alecthomas/kong v1.16.1
