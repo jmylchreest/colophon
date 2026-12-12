@@ -44,6 +44,8 @@ type State map[string]string
 // to its hash; Upload is the new-or-changed subset (each carrying its Hash); Delete is the
 // managed paths that are gone from the tree (orphans), minus any the publisher Protects.
 type Plan struct {
+	Existing State // remote listing, including publisher-owned metadata
+
 	Desired State
 	Upload  []Change
 	Delete  []Change

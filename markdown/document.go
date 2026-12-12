@@ -163,6 +163,9 @@ type Attachment struct {
 	Label       string `yaml:"label,omitempty"`       // link text; defaults to the file name
 	Description string `yaml:"description,omitempty"` // one-line description shown under the label
 	Feed        bool   `yaml:"feed,omitempty"`        // also emit as a feed enclosure/attachment
+	ContentType string `yaml:"content_type,omitempty"`
+	Disposition string `yaml:"disposition,omitempty"`
+	Filename    string `yaml:"filename,omitempty"`
 	ShowSource  bool   `yaml:"show_source,omitempty"` // also publish a plain-text source view
 }
 

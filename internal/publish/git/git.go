@@ -136,6 +136,9 @@ func (p *publisher) Push(ctx context.Context, tree fs.FS) (core.Result, error) {
 	if err != nil {
 		return core.Result{}, err
 	}
+	if err := publish.WriteHeaderSidecar(dir, tree); err != nil {
+		return core.Result{}, err
+	}
 	if err := wt.AddWithOptions(&gogit.AddOptions{All: true}); err != nil {
 		return core.Result{}, err
 	}

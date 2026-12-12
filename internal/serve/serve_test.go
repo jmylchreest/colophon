@@ -2,10 +2,19 @@ package serve
 
 import (
 	"context"
+	"mime"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jmylchreest/colophon/internal/config"
+	"github.com/jmylchreest/colophon/internal/core"
+	_ "github.com/jmylchreest/colophon/internal/source/mddir"
 )
 
 // TestShutdownReleasesReloadStreams reproduces the goroutine-shutdown bug: a live-reload SSE
@@ -101,5 +110,72 @@ func TestPickTargetPrefersDrafts(t *testing.T) {
 	}
 	if got, err := pickTarget(nil, ""); got != nil || err != nil {
 		t.Errorf("pickTarget(nil) = %v, %v; want nil, nil", got, err)
+	}
+}
+
+func TestAttachmentResponseOverrides(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// HTML exercises the preview's live-reload bypass as well as the raw download.
+	const payload = "<p>exact bytes</p>"
+	write("sample.html", payload)
+	post := func(fields string) {
+		write("note.md", "---\ntitle: Note\ndate: 2025-01-01\nattachments:\n  - path: sample.html\n    feed: true\n"+fields+"---\nBody.\n")
+	}
+	post("    filename: résumé.txt\n    content_type: text/plain\n")
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{ID: "demo", Title: "Demo", BaseURL: "https://example.test/"}}}
+	srv, err := New(cfg, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := srv.targets[0]
+	if err := srv.forceBuild(target); err != nil {
+		t.Fatal(err)
+	}
+	request := func(method, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		srv.route(w, httptest.NewRequest(method, target.prefix+path, nil))
+		if w.Code != 200 {
+			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body.String())
+		}
+		return w
+	}
+	for _, method := range []string{"GET", "HEAD"} {
+		w := request(method, "note/sample.html")
+		disp, params, err := mime.ParseMediaType(w.Header().Get("Content-Disposition"))
+		if err != nil || disp != "attachment" || params["filename"] != "résumé.txt" || w.Header().Get("Content-Type") != "text/plain" {
+			t.Fatalf("%s headers: %v", method, w.Header())
+		}
+		if method == "GET" && w.Body.String() != payload || method == "HEAD" && w.Body.Len() != 0 {
+			t.Fatalf("%s body: %q", method, w.Body.String())
+		}
+	}
+	if !strings.Contains(request("GET", "note/").Body.String(), `download="résumé.txt"`) {
+		t.Fatal("missing suggested filename")
+	}
+	for _, feed := range []string{"rss.xml", "atom.xml", "feed.json"} {
+		if !strings.Contains(request("GET", feed).Body.String(), "text/plain") {
+			t.Errorf("missing overridden type in %s", feed)
+		}
+	}
+	post("    disposition: inline\n")
+	srv.markAllDirty()
+	w := request("GET", "note/sample.html")
+	if w.Header().Get("Content-Disposition") != "inline" || w.Body.String() != payload {
+		t.Fatal("stale attachment metadata")
+	}
+	if strings.Contains(request("GET", "note/").Body.String(), `sample.html" download`) {
+		t.Fatal("inline attachment has download attribute")
+	}
+	post("")
+	srv.markAllDirty()
+	if got := request("GET", "note/sample.html").Header().Get("Content-Disposition"); got != "" {
+		t.Fatalf("stale disposition %q", got)
 	}
 }

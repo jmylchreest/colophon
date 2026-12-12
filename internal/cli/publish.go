@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -206,7 +207,7 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 		extraKeep = isMentionsPath
 	}
 	start := len(*summary)
-	if err := deployAll(ctx, env, name, targets, routes, outDir, siteURL, log, summary, tel, extraKeep); err != nil {
+	if err := deployAll(ctx, env, name, targets, routes, outDir, siteURL, log, summary, tel, extraKeep, built.AttachmentHeaders); err != nil {
 		return err
 	}
 	// A mentions-only refresh deploys just _mentions/; the manifests and WebSub ping belong to a
@@ -404,7 +405,7 @@ func resolveBaseURLs(ctx context.Context, cfg *config.Config, env *config.Enviro
 // row per target.
 // extraKeep, when non-nil, further restricts which output paths are deployed (ANDed with the
 // router's partition) — used by `webmention publish` to push only the _mentions/ prefix.
-func deployAll(ctx context.Context, env *config.Environment, name string, targets []deployTarget, routes []core.RouteRule, outDir, siteURL string, log *clog.Logger, summary *[]summaryRow, tel *telemetry.Client, extraKeep func(string) bool) error {
+func deployAll(ctx context.Context, env *config.Environment, name string, targets []deployTarget, routes []core.RouteRule, outDir, siteURL string, log *clog.Logger, summary *[]summaryRow, tel *telemetry.Client, extraKeep func(string) bool, headers map[string]core.AttachmentHeaders) error {
 	base := os.DirFS(outDir)
 	router := core.NewRouter(routes, env.Publish)
 	routeTargets := map[string]bool{}
@@ -440,6 +441,27 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 			if router.Active() {
 				log.Detail("PUBLISH", t.id, "env", name, "routed", router.Owns(t.id))
 			}
+		}
+		delivery := core.DeliveryTree{FS: tree, Scope: extraKeep, Headers: map[string]core.AttachmentHeaders{}, PublicPaths: map[string]string{}, PublicHosts: map[string]string{}}
+		for file, h := range headers {
+			if router.Active() && !router.Keep(t.id, file) || extraKeep != nil && !extraKeep(file) {
+				continue
+			}
+			delivery.Headers[file] = h
+			base := siteURL
+			if routed := router.AssetURL(file); routed != "" {
+				base = strings.TrimSuffix(routed, "/"+file)
+			}
+			u, err := url.Parse(base)
+			if err != nil {
+				return err
+			}
+			delivery.PublicPaths[file] = strings.TrimRight(u.Path, "/") + "/" + file
+			delivery.PublicHosts[file] = u.Hostname()
+		}
+		tree = delivery
+		if len(delivery.Headers) > 0 && (t.driver == "local" || t.driver == "git" || t.driver == "github-pages") {
+			log.Step("PUBLISH", t.id, "headers", publish.HeaderSidecar, "action", "configure the static host to apply these response headers")
 		}
 		// A whole-tree destination (git branch, external deploy command) takes the entire tree
 		// at once — no incremental plan — so it is dispatched to Push instead of publish.Run.

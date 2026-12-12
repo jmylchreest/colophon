@@ -164,3 +164,69 @@ func TestBuildAttachmentSource(t *testing.T) {
 		t.Fatalf("download changed: %q", got)
 	}
 }
+
+func TestInvalidAttachmentHeaders(t *testing.T) {
+	for _, a := range []markdown.Attachment{
+		{ContentType: "text"}, {ContentType: "text/*"}, {ContentType: "text/plain\r\nX: y"},
+		{Disposition: "download"}, {Filename: "../note"}, {Filename: `dir\note`}, {Filename: "bad\nname"},
+	} {
+		if _, err := attachmentHeaders(a); err == nil {
+			t.Errorf("accepted invalid metadata %+v", a)
+		}
+	}
+}
+
+func TestInlineAttachmentSourceAction(t *testing.T) {
+	a := pageAttachment{Name: "sample.html", inline: true}
+	view := renderAttachmentSource(a, "/note/", "/note/sample.html", "/", nil)
+	if !strings.Contains(view, `href="/note/sample.html">Open sample.html</a>`) {
+		t.Fatal("inline source link should identify the open action")
+	}
+}
+
+func TestAttachmentSourceCannotReplacePage(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	for name, data := range map[string]string{
+		"page.md":    "---\ntitle: Demo\nattachments:\n  - path: index.html\n    show_source: true\n---\nA demo.\n",
+		"index.html": "attachment bytes",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", BaseURL: "https://example.test/"}}}
+	if _, err := Run(cfg, Options{OutDir: out}); err == nil || !strings.Contains(err.Error(), "conflicts with another output") {
+		t.Fatalf("expected attachment output collision, got %v", err)
+	}
+}
+
+func TestAttachmentHeadersCannotReplacePage(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	for name, data := range map[string]string{
+		"page.md":    "---\ntitle: Demo\nattachments:\n  - path: index.html\n    content_type: text/plain\n---\nA demo.\n",
+		"index.html": "attachment bytes",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", BaseURL: "https://example.test/"}}}
+	if _, err := Run(cfg, Options{OutDir: out}); err == nil || !strings.Contains(err.Error(), "conflicts with another output") {
+		t.Fatalf("expected attachment output collision, got %v", err)
+	}
+}
+func TestPlainAttachmentCannotReplacePage(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	for name, data := range map[string]string{
+		"page.md":    "---\ntitle: Demo\nattachments:\n  - path: index.html\n---\nA demo.\n",
+		"index.html": "attachment bytes",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", BaseURL: "https://example.test/"}}}
+	if _, err := Run(cfg, Options{OutDir: out}); err == nil || !strings.Contains(err.Error(), "conflicts with another output") {
+		t.Fatalf("expected attachment output collision, got %v", err)
+	}
+}

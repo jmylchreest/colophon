@@ -99,7 +99,7 @@ func (p *publisher) Push(ctx context.Context, tree fs.FS) (core.Result, error) {
 		return core.Result{}, err
 	}
 	manifestPath := filepath.Join(work, "manifest.json")
-	if err := writeManifest(manifestPath, entries); err != nil {
+	if err := writeManifest(manifestPath, entries, core.Delivery(tree).Headers); err != nil {
 		return core.Result{}, err
 	}
 

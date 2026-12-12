@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"io/fs"
 	"mime"
 	"path"
 	"strings"
+	"unicode"
 
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/markdown"
@@ -17,19 +19,23 @@ import (
 // its absolute URL for feeds, display metadata, and whether it should appear as a feed
 // enclosure/attachment.
 type pageAttachment struct {
-	URL       string // page link (root-relative when co-located, absolute when routed/external)
-	Abs       string // absolute URL, for feed enclosures
-	Label     string // link text
-	Desc      string // optional one-line description
-	Name      string // file base name (e.g. dataset.zip)
-	Type      string // MIME type
-	TypeLabel string // short human filetype badge (e.g. ZIP, PDF, MP4)
-	Bytes     int64  // file size, 0 if unknown (external link)
-	Size      string // human-readable size, "" if unknown
-	Feed      bool   // also list as a feed enclosure/attachment
-	SourceURL string
-	source    *attachmentSource
-	View      bool // open in the browser (no download attr) — e.g. the slide deck page
+	URL        string // page link (root-relative when co-located, absolute when routed/external)
+	Abs        string // absolute URL, for feed enclosures
+	Label      string // link text
+	Desc       string // optional one-line description
+	Name       string // file base name (e.g. dataset.zip)
+	Type       string // MIME type
+	TypeLabel  string // short human filetype badge (e.g. ZIP, PDF, MP4)
+	Bytes      int64  // file size, 0 if unknown (external link)
+	Size       string // human-readable size, "" if unknown
+	Feed       bool   // also list as a feed enclosure/attachment
+	outputPath string
+	headers    AttachmentHeaders
+	filename   string
+	inline     bool
+	SourceURL  string
+	source     *attachmentSource
+	View       bool // open in the browser (no download attr) — e.g. the slide deck page
 }
 
 // slidesAttachment is the synthetic Downloads-box entry for a post's derived slide deck. It opens
@@ -51,6 +57,13 @@ func resolveAttachments(ctx context.Context, it included, basePath, baseURL stri
 	var out []pageAttachment
 	for _, a := range it.c.Frontmatter.Attachments {
 		ref := a.Path
+		headers, err := attachmentHeaders(a)
+		if err != nil {
+			return nil, fmt.Errorf("%s: attachment %q: %w", it.c.SourcePath, ref, err)
+		}
+		if headers != (AttachmentHeaders{}) && (ref == "" || !localRef(ref)) {
+			return nil, fmt.Errorf("%s: attachment headers require a local file: %q", it.c.SourcePath, ref)
+		}
 		if a.ShowSource && !localRef(ref) {
 			return nil, fmt.Errorf("%s: show_source requires a local attachment path, got %q", it.c.SourcePath, ref)
 		}
@@ -77,6 +90,16 @@ func resolveAttachments(ctx context.Context, it included, basePath, baseURL stri
 			URL: url, Abs: abs, Label: attachmentLabel(a, ref), Desc: a.Description,
 			Name: path.Base(ref), Type: mimeForName(ref), TypeLabel: typeLabel(ref),
 			Feed: a.Feed,
+		}
+		entry.outputPath = outPath
+		entry.headers = headers
+		entry.filename = a.Filename
+		entry.inline = a.Disposition == "inline"
+		if headers.ContentType != "" {
+			entry.Type = headers.ContentType
+		}
+		if headers != (AttachmentHeaders{}) && (!fs.ValidPath(outPath) || outPath == ".") {
+			return nil, fmt.Errorf("%s: invalid attachment output path %q", it.c.SourcePath, outPath)
 		}
 		if a.ShowSource {
 			source, err := readAttachmentSource(ctx, it, srcPath, outPath)
@@ -107,7 +130,7 @@ func attachmentVars(as []pageAttachment) []map[string]any {
 		out[i] = map[string]any{
 			"url": a.URL, "label": a.Label, "description": a.Desc, "name": a.Name,
 			"type": a.Type, "type_label": a.TypeLabel, "size": a.Size, "bytes": a.Bytes,
-			"view": a.View, "source_url": a.SourceURL,
+			"view": a.View || a.inline, "filename": a.filename, "source_url": a.SourceURL,
 		}
 	}
 	return out
@@ -133,7 +156,7 @@ func attachmentsHTML(as []pageAttachment) string {
 			// separate from the post, that Esc/close returns from cleanly.
 			b.WriteString(`" target="_blank" rel="noopener">`)
 		} else {
-			b.WriteString(`" download>`)
+			b.WriteString(`"` + a.downloadAttr() + `>`)
 		}
 		b.WriteString(clip)
 		b.WriteString(`<span class="dl-main"><span class="dl-label">`)
@@ -164,6 +187,48 @@ func attachmentsHTML(as []pageAttachment) string {
 	}
 	b.WriteString(`</ul></aside>`)
 	return b.String()
+}
+
+func (a pageAttachment) downloadAttr() string {
+	if a.inline {
+		return ""
+	}
+	if a.filename != "" {
+		return ` download="` + html.EscapeString(a.filename) + `"`
+	}
+	return " download"
+}
+
+type AttachmentHeaders = core.AttachmentHeaders
+
+func attachmentHeaders(a markdown.Attachment) (AttachmentHeaders, error) {
+	var h AttachmentHeaders
+	if a.ContentType != "" {
+		typ, params, err := mime.ParseMediaType(a.ContentType)
+		major, minor, ok := strings.Cut(typ, "/")
+		if err != nil || !ok || major == "*" || minor == "*" || strings.ContainsFunc(a.ContentType, unicode.IsControl) {
+			return h, fmt.Errorf("invalid content_type %q", a.ContentType)
+		}
+		h.ContentType = mime.FormatMediaType(typ, params)
+	}
+	disp := a.Disposition
+	if disp != "" && disp != "inline" && disp != "attachment" {
+		return h, fmt.Errorf("invalid disposition %q", disp)
+	}
+	var params map[string]string
+	if name := a.Filename; name != "" {
+		if name == "." || name == ".." || strings.TrimSpace(name) == "" || strings.ContainsAny(name, "/\\") || strings.ContainsFunc(name, unicode.IsControl) {
+			return h, fmt.Errorf("filename must be a basename")
+		}
+		params = map[string]string{"filename": name}
+		if disp == "" {
+			disp = "attachment"
+		}
+	}
+	if disp != "" {
+		h.ContentDisposition = mime.FormatMediaType(disp, params)
+	}
+	return h, nil
 }
 
 // typeLabel is a short uppercase filetype badge derived from the file extension (e.g. "ZIP",

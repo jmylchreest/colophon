@@ -36,7 +36,7 @@ func signV4(req *http.Request, canonicalURI, accessKey, secretKey, region, paylo
 	}
 	for k, v := range extra {
 		k = strings.ToLower(k)
-		signed[k] = v
+		signed[k] = strings.Join(strings.Fields(v), " ")
 		req.Header.Set(k, v)
 	}
 	keys := make([]string, 0, len(signed))

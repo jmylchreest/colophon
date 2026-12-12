@@ -38,9 +38,10 @@ import (
 
 // Result summarises a build.
 type Result struct {
-	EligibleRoutes []string // included content routes eligible for public release
-	Pages          int
-	OutDir         string
+	AttachmentHeaders map[string]AttachmentHeaders // explicit overrides by site-relative output path
+	EligibleRoutes    []string                     // included content routes eligible for public release
+	Pages             int
+	OutDir            string
 	// NextEmbargo is the soonest future publish_after across non-draft content (the
 	// next time a production build would reveal a new post), or nil if none pending.
 	NextEmbargo *time.Time
@@ -311,8 +312,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		defer func() { _ = outputRoot.Close() }()
 	}
+	attachmentOutputs := map[string]bool{}
 	writeOutput := func(rel string, b []byte) error {
 		full := filepath.Join(outDir, rel)
+		if attachmentOutputs[full] {
+			return fmt.Errorf("output %q conflicts with an attachment", rel)
+		}
 		if outputRoot != nil {
 			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
 				return err
@@ -832,6 +837,18 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
+	headers := make(map[string]AttachmentHeaders)
+	for _, p := range pages {
+		for _, a := range p.Attachments {
+			if a.outputPath == "" {
+				continue
+			}
+			if prev, ok := headers[a.outputPath]; ok && prev != a.headers {
+				return Result{}, fmt.Errorf("%s: conflicting attachment headers for %q", p.SourcePath, a.outputPath)
+			}
+			headers[a.outputPath] = a.headers
+		}
+	}
 	attachmentSources, err := indexAttachmentSources(pages, assets)
 	if err != nil {
 		return Result{}, err
@@ -840,14 +857,24 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
-		if source := attachmentSources[a.outPath]; source != nil {
+		source := attachmentSources[a.outPath]
+		h, isAttachment := headers[a.outPath]
+		full := filepath.Join(outDir, a.outPath)
+		if _, exists := written[full]; exists && isAttachment {
+			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
+		}
+		if source != nil {
 			if err := write(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
+			attachmentOutputs[full] = true
 			continue
 		}
 		rc, err := a.src.Open(ctx, a.srcPath)
 		if err != nil {
+			if h != (AttachmentHeaders{}) {
+				return Result{}, fmt.Errorf("read attachment %q for response headers: %w", a.srcPath, err)
+			}
 			opts.Log.Step("ASSET", a.src.ID(), "missing", a.srcPath)
 			continue
 		}
@@ -858,6 +885,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		if err := write(a.outPath, b); err != nil {
 			return Result{}, err
+		}
+		if isAttachment {
+			attachmentOutputs[full] = true
 		}
 		opts.Log.Detail("ASSET", a.src.ID(), "file", a.outPath, "bytes", len(b))
 	}
@@ -898,7 +928,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			eligible = append(eligible, p.Slug)
 		}
 	}
-	return Result{EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
+	for k, h := range headers {
+		if h == (AttachmentHeaders{}) {
+			delete(headers, k)
+		}
+	}
+	return Result{AttachmentHeaders: headers, EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
 }
 
 // referencedStems is the set of generated-cache stems this build pointed at — AI image
@@ -1031,21 +1066,21 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 	// Collect referenced assets, co-located beside their page so the relative ref still
 	// resolves: a ref in posts/hello.md becomes a file under the posts/hello/ output dir.
 	var assets []assetRef
-	seen := map[string]bool{}
+	seen := map[string]assetRef{}
+	differentSource := map[string]bool{}
 	addAsset := func(it included, ref string) {
 		if !localRef(ref) {
 			return
 		}
-		out := path.Clean(path.Join(it.slug, ref))
-		if seen[out] {
+		a := assetRef{src: it.src, srcPath: path.Join(path.Dir(it.c.SourcePath), ref), outPath: path.Join(it.slug, ref)}
+		if prior, ok := seen[a.outPath]; ok {
+			if prior.src.ID() != a.src.ID() || prior.srcPath != a.srcPath {
+				differentSource[a.outPath] = true
+			}
 			return
 		}
-		seen[out] = true
-		assets = append(assets, assetRef{
-			src:     it.src,
-			srcPath: path.Clean(path.Join(path.Dir(it.c.SourcePath), ref)),
-			outPath: out,
-		})
+		seen[a.outPath] = a
+		assets = append(assets, a)
 	}
 	groups := [][]included{items}
 	if schedule != nil && (imageGen || ar.generateAI) {
@@ -1080,6 +1115,15 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		}
 	}
 
+	if len(differentSource) > 0 {
+		for _, p := range pages {
+			for _, a := range p.Attachments {
+				if differentSource[a.outputPath] && (a.headers != (AttachmentHeaders{}) || a.source != nil) {
+					return nil, nil, nil, fmt.Errorf("%s: attachment %q shares its output path with a different source file", p.SourcePath, a.outputPath)
+				}
+			}
+		}
+	}
 	sort.SliceStable(pages, func(i, j int) bool { return pages[i].Date > pages[j].Date })
 	groupTranslations(pages, defLang, basePath, baseURL)
 	return pages, assets, next, nil

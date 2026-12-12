@@ -226,14 +226,28 @@ func corsConfig(origins []string) []byte {
 // Put uploads an object with a content type inferred from its extension. It satisfies
 // publish.FileWriter.Put.
 func (c *Client) Put(ctx context.Context, name string, b []byte) error {
-	resp, err := c.do(ctx, http.MethodPut, c.objectPath(name), b)
+	return c.putObject(ctx, name, b, nil)
+}
+
+type objectPutError struct {
+	message    string
+	statusCode int
+}
+
+func (e *objectPutError) Error() string { return e.message }
+
+func (c *Client) putObject(ctx context.Context, name string, b []byte, headers map[string]string) error {
+	resp, err := c.doSigned(ctx, http.MethodPut, c.objectPath(name), b, headers)
 	if err != nil {
 		return err
 	}
 	defer drain(resp)
 	if resp.StatusCode/100 != 2 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("s3 put %s: %s: %s", name, resp.Status, strings.TrimSpace(string(msg)))
+		return &objectPutError{
+			message:    fmt.Sprintf("s3 put %s: %s: %s", name, resp.Status, strings.TrimSpace(string(msg))),
+			statusCode: resp.StatusCode,
+		}
 	}
 	c.log("put", name, "bytes", len(b))
 	return nil
