@@ -102,6 +102,10 @@ async function run() {
         assert.equal(response.status(),200,key);
         const html = await response.text();
         hashes[key] = crypto.createHash('sha256').update(html).digest('hex');
+        if (theme === 'docs') {
+          // The fixture has three example editions but no published site history.
+          assert.equal(await page.locator('.binding .versions').count(), 0, key);
+        }
         if (layout === 'collection' || layout === 'collections') {
           const expected = layout === 'collection' ? ['/posts/a-colophon-blog-on-cloudflare-pages-and-r2/', '/posts/i-wrote-my-own-site-generator-should-you-use-it/', '/posts/wiring-the-blog-into-the-indieweb/'] : ['/groups/building-the-blog/','/groups/topbar/'];
           assert.ok(await page.locator('.group-list li').evaluateAll(rows => rows.every(row => getComputedStyle(row).borderBottomWidth === '0px')),key);

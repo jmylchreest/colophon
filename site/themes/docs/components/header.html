@@ -6,23 +6,7 @@
     <a href="https://colophon.blog/">Website ↗</a>
   </nav>
   <div class="preferences">
-    {% if manual_versions|length > 1 %}
-    <details class="paper-menu versions">
-      <summary aria-label="Manual versions{% if manual_version %}, current {{ manual_version }}{% endif %}">{% if manual_version %}{{ manual_version }}{% else %}Versions{% endif %}<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
-      <div class="version-list">
-        {% for v in manual_versions %}<a href="{{ v.url }}"{% if v.current %} aria-current="page"{% endif %}>{{ v.label }}{% if v.overview %} (overview){% endif %}</a>{% endfor %}
-        <button class="all-versions" type="button" aria-haspopup="dialog" hidden>All versions</button>
-      </div>
-    </details>
-    <dialog class="version-browser" aria-labelledby="versions-heading">
-      <div>
-        <form method="dialog"><button type="submit" autofocus>Back to manual</button></form>
-        <h2 id="versions-heading">Manual versions</h2>
-        <p>{% if manual_version %}Choose a version of “{{ title }}”. Links marked “overview” open the manual home page for that version.{% else %}Choose the example manual that matches your Colophon installation. The guides and command reference are shared across versions.{% endif %}</p>
-        <nav aria-label="All manual versions"></nav>
-      </div>
-    </dialog>
-    {% endif %}
+    {% include "components/publications.html" if_exists %}
     {% include "layouts/appearance.html" %}
   </div>
 </header>

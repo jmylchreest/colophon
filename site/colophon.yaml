@@ -48,7 +48,12 @@ environments:
     allow_publish: false       # gate: require --allow-publish to deploy
     base_url: https://docs.colophon.blog
     overrides:
-      cf: { branch: main }
+      cf:
+        branch: main
+        # The version menu links directly to previous deployments.
+        prune: never
+        commit_hash: "{env:DOCS_COMMIT:-}"
+        commit_message: "{env:DOCS_PUBLICATION:-}"
 
   - name: preview
     publish: [cf]
