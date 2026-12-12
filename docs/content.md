@@ -28,6 +28,7 @@ All fields are optional unless noted.
 | `group` | One named group to join, such as `building-the-blog`. Members share a page and feeds. |
 | `position` | Integer menu and group position. Lower numbers appear first. |
 | `static` | Set to `true` for standing-page placement with a custom type. An ordinary `type: page` already has this placement. |
+| `theme.hints` | Optional mapping of presentation choices for the active theme. See [Theme hints in Markdown](#theme-hints-in-markdown). |
 | `nav_hidden` | Set to `true` to omit this entry from all navigation groups while keeping its own page published. |
 | `slug` | Overrides the final URL segment (otherwise derived from the file path). |
 | `aliases` | Old/alternate URL paths that redirect here (e.g. after a rename) — see [Redirects](#redirects-aliases). |
@@ -57,6 +58,87 @@ All fields are optional unless noted.
 
 Slugs are normalised: each path segment is lower-cased and non-alphanumerics collapse to
 single hyphens, so `Archive/My Post.md` → `archive/my-post`.
+
+## Theme hints in Markdown
+
+Use `theme.hints` to give a theme information about how to present an entry.
+For example, a manual might use a short sidebar label while keeping the full
+article title in search results. Put the hints in the YAML block at the top
+of the Markdown file.
+
+```markdown
+---
+title: Authors and writing personas
+type: doc
+group: writing
+position: 20
+theme:
+  hints:
+    label: Personas
+    expanded: true
+    layout: compact
+    badges: [guide, beginner]
+    navigation:
+      section: Writing and editing
+---
+
+Choose an author to set the byline.
+```
+
+Colophon puts this entry in the `doc` and `writing` groups and uses
+`position` to order it. The theme decides whether to use the shorter label,
+open a section or render a compact layout. These names are examples. A theme
+that ignores them renders the entry as usual. The site configuration still
+chooses the active theme.
+
+### Write hint values
+
+- Nest a YAML mapping under `theme`, then `hints`. A literal key such as
+  `theme.hints.label: Personas` is ignored.
+- Choose simple keys such as `short_title` for easy template access. Values
+  can be text, booleans, numbers, lists or nested mappings. Quote text such
+  as `"false"` when you intend a string. Use `false` for a boolean.
+- Omit the block when the theme defaults work. Missing or empty hints add
+  no template data. A scalar or list in place of the hints mapping causes
+  a frontmatter parse error.
+- Treat hints as public. Any template with access to the entry can display
+  them. Keep credentials and editorial notes out of this block.
+
+### Read hints in a theme
+
+| Context | Example expression |
+| --- | --- |
+| Entry or versioned manual page | `theme.hints.navigation.section` |
+| Entry in a listing, including a group index | `item.theme.hints.layout` |
+| Link in a group or navigation shortcut | `item.theme.hints.label` |
+
+The variable `item` is the loop variable in these examples. A group descriptor
+describes the collection itself. Each authored link in its `items` list carries
+its own hints. Generated links may have none.
+
+This [theme](themes.md) example opens a section when its current page
+belongs to it or when the page requests expansion. A reader can still close
+it with the native disclosure control.
+
+```html
+{% if groups.writing %}
+<details{% if theme.hints.expanded or theme.hints.navigation.section == "Writing and editing" %} open{% endif %}>
+  <summary>{{ groups.writing.title }}</summary>
+  {% for item in groups.writing.items %}
+    <a href="{{ item.href }}"{% if item.path == path %} aria-current="page"{% endif %}>
+      {{ item.theme.hints.label|default:item.title }}
+    </a>
+  {% endfor %}
+</details>
+{% endif %}
+```
+
+Keep HTML escaping enabled for labels. For a style choice, compare the value
+with a known option such as `{% if theme.hints.layout == "compact" %}` and
+emit the corresponding class from the template. Colophon passes the data to
+templates at build time. It adds no browser script or stylesheet for hints.
+
+See [Groups and collections](groups.md) for membership and ordering rules.
 
 ## Page types
 

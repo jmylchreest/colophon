@@ -13,6 +13,10 @@ assets. Choose a built-in theme.
 More themes (`flux`, `signal`, `obsidian`) live in [`contrib/themes/`](#community-themes-contribthemes)
 and are installed by copying them into your project.
 
+## Per-entry presentation
+
+Read `theme.hints` on the current page and `item.theme.hints` on an entry in a listing or menu. Document the keys your theme recognises and provide defaults for entries without hints. See [Theme hints in Markdown](content.md#theme-hints-in-markdown) for YAML and template examples.
+
 ## Colour preference
 
 Press and its variants offer Light, Dark and System in the theme menu. System follows changes to the device preference and clears any saved override. A saved Light or Dark choice follows the reader between pages. The selector supports arrow keys and respects reduced motion.

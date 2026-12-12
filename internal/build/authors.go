@@ -38,6 +38,7 @@ func navigationGroups(pages []page, basePath string) map[string][]map[string]any
 	groups := make(map[string][]map[string]any)
 	for _, p := range menu {
 		link := map[string]any{"title": p.Title, "url": basePath + p.URL}
+		p.addThemeHints(link)
 		for name := range groupMembership(p.Type, p.Static, p.Group) {
 			groups[name] = append(groups[name], link)
 		}

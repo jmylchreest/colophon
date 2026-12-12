@@ -140,6 +140,7 @@ type page struct {
 	Position     *int
 	Group        string
 	NavHidden    bool
+	ThemeHints   map[string]any
 	Static       bool   // standing page (e.g. About): kept out of the chronological list + feeds, surfaced in nav
 	Type         string // page type (post|page|custom): selects the template and placement
 	Lang         string // per-post language override (BCP-47); empty → the site language
@@ -711,6 +712,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 				ctx["next_page"] = navPages[i+1]
 			}
 		}
+		p.addThemeHints(ctx)
 		html, err := eng.Render(templateFor(eng, p.Type, p.Static), ctx)
 		if err != nil {
 			return Result{}, err
@@ -1189,7 +1191,7 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 		p := page{
 			Title:     title,
 			Date:      formatDate(fm.Date),
-			Published: fm.Date, Position: fm.Position, NavHidden: fm.NavHidden,
+			Published: fm.Date, Position: fm.Position, NavHidden: fm.NavHidden, ThemeHints: fm.Theme.Hints,
 			Group:       strings.ToLower(strings.TrimSpace(fm.Group)),
 			Description: desc,
 			URL:         it.slug + "/", // base_path-relative; templates prepend base_path
@@ -1571,8 +1573,16 @@ func (c listingChrome) render(eng render.Engine, heading string, pages []map[str
 	return []byte(html), nil
 }
 
+// Expose only the explicit hints namespace. Other frontmatter can be private.
+func (p *page) addThemeHints(dst map[string]any) {
+	if len(p.ThemeHints) > 0 {
+		dst["theme"] = map[string]any{"hints": p.ThemeHints}
+	}
+}
+
 func listingItem(p *page, basePath, baseURL string) map[string]any {
 	m := map[string]any{"path": p.URL, "href": basePath + p.URL, "permalink": absURL(baseURL, p.URL), "title": p.Title, "url": p.URL, "date": p.Date, "type": p.Type, "draft": p.Draft, "embargoed": p.Embargoed, "embargo_until": p.EmbargoUntil, "image": p.Image, "image_alt": p.ImageAlt, "image_style": imageStyle(p.ImageFit, p.ImagePos), "audio": p.Audio, "has_audio": p.HasAudio, "has_attachments": p.HasAttachments, "has_slides": p.HasSlides, "slides": p.Slides, "tags": tagLinks(p.Tags, basePath), "series": seriesListName(p)}
+	p.addThemeHints(m)
 	if len(p.Translations) > 1 {
 		m["langs"] = transVars(p.Translations)
 	}

@@ -87,3 +87,28 @@ func TestDocumentationRoundTrip(t *testing.T) {
 		t.Fatalf("after round trip: %+v", again.Frontmatter.Docs)
 	}
 }
+
+func TestThemeHints(t *testing.T) {
+	doc, err := Parse([]byte("---\ntheme:\n  hints:\n    label: Guide\n    open: false\n    columns: 2\n    nav: {section: Start}\n    badges: [new, beta]\n---\nBody"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"label": "Guide", "open": false, "columns": 2, "nav": map[string]any{"section": "Start"}, "badges": []any{"new", "beta"}}
+	data, err := doc.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(data)
+	if err != nil || !reflect.DeepEqual(again.Frontmatter.Theme.Hints, want) {
+		t.Fatalf("round trip %s: %v", data, err)
+	}
+	for _, s := range []string{"theme: dark", "theme: {other: value}", "theme.hints.label: ignored"} {
+		fm, _, err := ParseFrontmatter([]byte("---\n" + s + "\n---\n"))
+		if err != nil || len(fm.Theme.Hints) != 0 {
+			t.Fatalf("%s: %+v, %v", s, fm, err)
+		}
+	}
+	if _, _, err := ParseFrontmatter([]byte("---\ntheme: {hints: bad}\n---\n")); err == nil {
+		t.Fatal("expected a mapping error")
+	}
+}

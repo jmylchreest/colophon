@@ -39,6 +39,7 @@ type Page struct {
 	Slug, Title, Description string
 	Body, Hash, File, Since  string
 	Order                    int
+	ThemeHints               map[string]any
 }
 
 type revision struct {
@@ -203,7 +204,7 @@ func parsePage(file string, data []byte) (*revision, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := Page{Slug: slug, File: file, Order: docs.Order, Title: fm.Title, Description: fm.Description}
+	p := Page{ThemeHints: fm.Theme.Hints, Slug: slug, File: file, Order: docs.Order, Title: fm.Title, Description: fm.Description}
 	if !docs.Removed {
 		sum := sha256.Sum256(body)
 		p.Hash = hex.EncodeToString(sum[:])
