@@ -312,8 +312,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		defer func() { _ = outputRoot.Close() }()
 	}
+	attachmentOutputs := map[string]bool{}
 	writeOutput := func(rel string, b []byte) error {
 		full := filepath.Join(outDir, rel)
+		if attachmentOutputs[full] {
+			return fmt.Errorf("output %q conflicts with an attachment", rel)
+		}
 		if outputRoot != nil {
 			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
 				return err
@@ -858,15 +862,22 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
-		if source := attachmentSources[a.outPath]; source != nil {
+		source := attachmentSources[a.outPath]
+		_, explicit := headers[a.outPath]
+		full := filepath.Join(outDir, a.outPath)
+		if _, exists := written[full]; exists && (source != nil || explicit) {
+			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
+		}
+		if source != nil {
 			if err := write(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
+			attachmentOutputs[full] = true
 			continue
 		}
 		rc, err := a.src.Open(ctx, a.srcPath)
 		if err != nil {
-			if _, explicit := headers[a.outPath]; explicit {
+			if explicit {
 				return Result{}, fmt.Errorf("read attachment %q for response headers: %w", a.srcPath, err)
 			}
 			opts.Log.Step("ASSET", a.src.ID(), "missing", a.srcPath)
@@ -879,6 +890,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		if err := write(a.outPath, b); err != nil {
 			return Result{}, err
+		}
+		if explicit {
+			attachmentOutputs[full] = true
 		}
 		opts.Log.Detail("ASSET", a.src.ID(), "file", a.outPath, "bytes", len(b))
 	}

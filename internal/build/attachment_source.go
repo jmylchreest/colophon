@@ -158,8 +158,33 @@ func renderAttachmentSource(a pageAttachment, post, download, basePath string, d
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + title + `</title>
 <link rel="stylesheet" href="` + base + `style.css">
-<link rel="stylesheet" href="` + base + `vendor/highlight/github.min.css" media="(prefers-color-scheme: light)">
-<link rel="stylesheet" href="` + base + `vendor/highlight/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<style>
+  #file-source {
+    --source-fg: #181818;
+    --source-bg: #fff;
+    --source-keyword: #80204a;
+    --source-literal: #184276;
+    --source-string: #214f29;
+    --source-comment: #4c4c4c;
+    color: var(--source-fg);
+    background: var(--source-bg);
+  }
+  #file-source code { color: inherit; background: transparent; }
+  #file-source :is(.hljs-keyword, .hljs-type, .hljs-built_in, .hljs-tag) { color: var(--source-keyword); }
+  #file-source :is(.hljs-number, .hljs-literal, .hljs-title, .hljs-attr) { color: var(--source-literal); }
+  #file-source :is(.hljs-string, .hljs-regexp) { color: var(--source-string); }
+  #file-source :is(.hljs-comment, .hljs-quote) { color: var(--source-comment); }
+  @media (prefers-color-scheme: dark) {
+    #file-source {
+      --source-fg: #f5f5f5;
+      --source-bg: #181818;
+      --source-keyword: #ffadc9;
+      --source-literal: #a8caff;
+      --source-string: #a9dda5;
+      --source-comment: #c4c4c4;
+    }
+  }
+</style>
 <script defer src="` + base + `vendor/highlight/highlight.min.js" onload="hljs.highlightAll()"></script>
 </head><body>
 <main class="prose" style="max-inline-size:75rem;margin-inline:auto;padding:1rem;">
@@ -167,7 +192,7 @@ func renderAttachmentSource(a pageAttachment, post, download, basePath string, d
 <p><a href="` + html.EscapeString(post) + `">Back to post</a> · <a href="` + html.EscapeString(download) + `"` + a.downloadAttr() + `>` + action + ` ` + html.EscapeString(a.Name) + `</a></p>
 <button type="button" id="copy-source" hidden>Copy source</button>
 <span id="copy-status" role="status"></span>
-<pre tabindex="0" aria-label="File source" style="overflow:auto;"><code class="` + class + `">` + code + `</code></pre>
+<pre id="file-source" tabindex="0" aria-label="File source" style="overflow:auto;"><code class="` + class + `">` + code + `</code></pre>
 </main>
 <script>
 (() => {
