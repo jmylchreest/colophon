@@ -1,6 +1,6 @@
 {% extends "layouts/listing.html" %}
 {% block listing %}
-{% if not group_index and heading == site_title %}
+{% if not group_index and heading == site_title and groups.sidebar.items %}
 {% include "components/start.html" %}
 {% else %}
 <main id="main">

@@ -2,13 +2,18 @@
 
 ## Published versions
 
-The publishing workflow checks out the event commit. A push to `main` publishes the branch manual. A stable release tag such as `v1.2.3` publishes the manual built with that tag’s CLI, guides, examples, search index and theme. Pull requests run the checks without deployment credentials.
+The workflow publishes one static site on pushes to main and stable release tags. The root tracks main. Each reachable stable tag with a manual generator (starting at v0.0.37) gets a permanent path such as `/v/0.0.47/`. When main points at the newest release, the selector shows just its tag. Otherwise main appears first.
 
-Before publishing, `go run ./tools/docversions` reads the project’s successful production deployments. The publisher records the commit hash and a message such as `colophon-docs/refs/heads/main` or `colophon-docs/refs/tags/v1.2.3`. The menu uses the newest successful deployment for each other ref. Each link opens that deployment’s home page, so a reader can follow its original navigation even when routes have since changed. The archived menu also reflects the day it was published.
+Each tag supplies its own CLI, guides and reference. The current theme renders them with a separate search index per version. Every page gets the same list of versions in HTML, so switching versions works without JavaScript. The build also writes the list to `/versions.json`. The Git-backed example in `site/manual/` keeps its own editions under `/docs/`.
 
-Older deployments without that metadata, preview builds and Git tags without a publication are absent. The menu stays hidden when there is only one version. Local builds need no Pages token. Production uses `prune: never` to preserve the destinations. Deleting a deployment breaks any older links pointing to it.
+To rebuild everything from a full checkout with tags, run these commands from the repository root on main after generating the current guides.
 
-The Git-backed example in `site/manual/` demonstrates how to publish several editions inside one site. Its `dev` alias and historical imports are separate from the publication menu.
+```sh
+tools/docversions/snapshots.sh
+go run ./tools/docversions
+```
+
+The first command compiles and runs code from the release tags. Run it without deployment credentials. It caches generated Markdown under `site/.editions/` by commit. Deleting that cache forces regeneration. The second command assembles `site/public/`. Both directories are ignored by Git. Pull requests run the build checks. Only the production step passes `--allow-publish` to deploy the assembled tree through Colophon’s Pages publisher.
 
 The docs generator copies the canonical theme showcase and its media into the generated site. The documentation workflow checks the rendered showcase at `/showcase/` and the Groups directory at `/groups/` before deployment.
 

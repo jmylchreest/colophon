@@ -20,8 +20,8 @@
   </details>
   {% endif %}
   {{ link("reference/config/", "Configuration") }}
-  {{ link("showcase/", "Style showcase") }}
-  {{ link("groups/changelog/", "Release notes") }}
+  {% if groups.sidebar.items %}{{ link("showcase/", "Style showcase") }}{% endif %}
+  {% if groups.changelog.items %}{{ link("groups/changelog/", "Release notes") }}{% endif %}
   {{ link("reference/changelog/", "Full changelog") }}
   {{ link("groups/", "Collections") }}
   {{ link("internals/", "Internals") }}

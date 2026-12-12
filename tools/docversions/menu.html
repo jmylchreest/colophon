@@ -1,8 +1,7 @@
 <details class="paper-menu versions">
   <summary aria-label="Manual versions, current {{.Current}}"><span>{{.Current}}</span><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
   <div class="version-list">
-    <a href="./" aria-current="page">{{.Current}}</a>
-    {{range .Links}}<a href="{{.URL}}">{{.Label}}</a>
+    {{range .Links}}<a href="{{.URL}}"{{if eq .Label $.Current}} aria-current="page"{{end}}>{{.Label}}</a>
     {{end}}<button class="all-versions" type="button" aria-haspopup="dialog" hidden>More versions</button>
   </div>
 </details>
@@ -10,7 +9,7 @@
   <div>
     <form method="dialog"><button type="submit" autofocus>Back to manual</button></form>
     <h2 id="versions-heading">Manual versions</h2>
-    <p>Each link opens the complete manual as it was published for that branch or release.</p>
+    <p>Each link opens the complete manual for that branch or release.</p>
     <nav aria-label="All manual versions"></nav>
   </div>
 </dialog>

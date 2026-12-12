@@ -21,7 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.sha }}
+          # A tag can arrive after main has advanced. Always publish the current tree.
+          ref: ${{ github.event_name == 'push' && 'refs/heads/main' || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -30,6 +31,7 @@ jobs:
       - name: Pin the example manual to the same commit as the guides
         run: |
           git branch manual-review HEAD
+          echo "DOCS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           echo MANUAL_BRANCH=manual-review >> "$GITHUB_ENV"
       - name: Prepare documentation from the checkout
         run: |
@@ -45,11 +47,20 @@ jobs:
             test -s "public/first-leaves/$file"
           done
           grep -Fq 'data-audioplayer' public/first-leaves/index.html
-      - name: Check editions and render both the reference and manual
+      - name: Build the current manual and the stable release archives
+        run: |
+          tools/docversions/snapshots.sh
+          "$RUNNER_TEMP/docversions"
+          test -s site/public/versions.json
+          grep -Fq 'href="/v/0.0.47/"' site/public/v/0.0.37/index.html
+          grep -Fq 'href="/v/0.0.37/"' site/public/index.html
+          grep -Fq 'data-search-base="/v/0.0.46/_search/"' site/public/v/0.0.46/cli/index.html
+          test -s site/public/v/0.0.47/providers/index.html
+          test ! -e site/public/v/0.0.46/providers/index.html
+      - name: Check editions, reference and manual
         working-directory: site
         run: |
           "$RUNNER_TEMP/colophon" docs plan
-          "$RUNNER_TEMP/colophon" build
           test -s public/docs/branches/dev/index.html
           test -s public/cli/index.html
           grep -Fq "<summary>Providers</summary>" public/providers/index.html
@@ -80,16 +91,9 @@ jobs:
             test -s "public/tags/guides/$feed"
             test -s "public/$feed"
           done
-      - name: Collect successful documentation publications
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: '"$RUNNER_TEMP/docversions"'
       - name: Publish to docs.colophon.blog
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        working-directory: site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          DOCS_COMMIT: ${{ github.sha }}
           DOCS_PUBLICATION: colophon-docs/${{ github.ref }}
-        run: '"$RUNNER_TEMP/colophon" publish --env production --allow-publish'
+        run: '"$RUNNER_TEMP/docversions" --allow-publish'
