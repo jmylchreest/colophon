@@ -115,6 +115,15 @@ publishers:
     public_url: "{env:R2_PUBLIC_URL:-}"        # empty → auto-discovered on publish
 
 
+# linked_sites is optional. Local servers discover peers by base_url and environment.
+# An explicit serve URL wins even when offline. Omit it to keep discovery.
+# environments applies only to named builds and publishes. Unlisted names keep public URLs.
+# linked_sites:
+#   - origin: https://docs.example.org
+#     serve: "http://127.0.0.1:8479/docs/{environment}/"
+#     environments:
+#       preview: "https://preview.docs.example.org/"
+
 # ═══ environments ════════════════════════════════════════════════════════════
 # Named build+deploy profiles. No name is privileged. An environment picks
 # publishers, toggles drafts, and may override a few site fields + select

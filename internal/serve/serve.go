@@ -78,9 +78,10 @@ type buildState struct {
 
 // Server hosts the preview of every environment for the first configured site.
 type Server struct {
-	root string
-	addr string // set at ListenAndServe; used to derive each env's local base_url
-	log  *clog.Logger
+	root     string
+	registry string // private per-user directory for live preview registrations
+	addr     string // set at ListenAndServe; used to derive each env's local base_url
+	log      *clog.Logger
 
 	mu       sync.RWMutex // guards cfg, site, targets across config reloads
 	cfg      *config.Config
@@ -161,7 +162,14 @@ func targetsFor(cfg *config.Config, showcase bool) (string, []target, error) {
 // openTarget is non-empty it opens that well-known location (latest|home|sitemap|feeds|…) in
 // the browser once the server is up, in environment openEnv (see pickTarget for the default).
 func (s *Server) ListenAndServe(addr, openEnv, openTarget string) error {
-	s.addr = addr // set before any build so each env gets its local base_url
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ln.Close() }()
+	addr = ln.Addr().String()
+	s.addr = addr
+	s.registry = registryDir(ln.Addr())
 	s.mu.RLock()
 	targets := s.targets
 	s.mu.RUnlock()
@@ -214,7 +222,9 @@ func (s *Server) ListenAndServe(addr, openEnv, openTarget string) error {
 	srv := &http.Server{Addr: addr, Handler: mux}
 
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.ListenAndServe() }()
+	unregister := s.register()
+	defer unregister()
+	go func() { errCh <- srv.Serve(ln) }()
 	select {
 	case err := <-errCh:
 		// ListenAndServe failed before any signal (e.g. the port is taken). Cancel ctx so the
@@ -496,6 +506,7 @@ func (s *Server) servePage(w http.ResponseWriter, r *http.Request, t target) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	b = s.previewLinks(r.RemoteAddr, t.name).Rewrite(b)
 	_, _ = w.Write(injectReload(b))
 }
 
