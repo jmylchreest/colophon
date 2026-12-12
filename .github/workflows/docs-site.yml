@@ -52,6 +52,11 @@ jobs:
           "$RUNNER_TEMP/colophon" build
           test -s public/docs/branches/dev/index.html
           test -s public/cli/index.html
+          grep -Fq "<summary>Providers</summary>" public/providers/index.html
+          for provider in local cloudflare-pages cloudflare-r2 git github-pages command s3 tigris; do
+            test -s "public/providers/$provider/index.html"
+            grep -Fq "href=\"/providers/$provider/\"" public/providers/index.html
+          done
           test -s public/guides/writing/assets/first-leaves.webp
           grep -Fq 'class="search search-inline"' public/index.html
           test -s public/guides/groups/index.html
