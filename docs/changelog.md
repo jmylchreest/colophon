@@ -1,9 +1,32 @@
 # Changelog
 
-User-facing changes by release. Each entry points at the guide where the feature is documented
-in full (or where it should be, when end-user docs catch up).
+User-facing changes by release, with links to the relevant guides.
 
-## Unreleased
+## v0.0.42
+
+- Publish one Markdown file per release and Colophon can collect them into a [changelog](groups.md#collect-release-notes-automatically) with a permanent index and feeds. The new [groups reference](groups.md) explains automatic membership, navigation shortcuts and the fields available to themes.
+- The Colophon manual now publishes individual release notes from this file. The release workflow uses the same Markdown for stable releases. The manual and project site also have labelled Light, Dark and System controls.
+
+## v0.0.41
+
+- Choose [Little Internet](themes.md) for a light and dark theme with self-hosted fonts. Project themes can inherit a built-in theme and customise individual components.
+- Custom SVG favicons survive builds. Themes can omit unused diagram, maths and highlighting libraries.
+
+## v0.0.40
+
+- [Attachments](content.md) can offer a source view for text files. Publishing respects download headers and checks for output conflicts.
+
+## v0.0.39
+
+- Use [groups and tag subscriptions](content.md#groups-and-tag-subscriptions) to publish ordered collections and let readers follow individual topics.
+
+## v0.0.38
+
+- Install a verified Colophon release in GitHub Actions or use the Arch User Repository packages.
+
+## v0.0.37
+
+- Search across independently published sites and choose Light, Dark or System in Press-based themes.
 
 - Build with Go 1.26.11 and patched Go networking dependencies to address the security advisories found by the release vulnerability scan.
 

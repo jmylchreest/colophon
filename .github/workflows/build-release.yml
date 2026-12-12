@@ -146,24 +146,23 @@ jobs:
           sha256sum * > checksums.txt
           ls -la
 
+      - name: Set up Go for release notes
+        if: needs.prepare.outputs.is_release == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
       - name: Changelog
         env:
           IS_RELEASE: ${{ needs.prepare.outputs.is_release }}
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
         run: |
           if [[ "$IS_RELEASE" == "true" ]]; then
-            prev=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-            if [ -n "$prev" ]; then
-              { echo "## Changelog"; echo; \
-                git log --pretty=format:"* %h %s" "${prev}..HEAD" \
-                  | grep -Ev "^\* [a-f0-9]+ (docs|test|ci|chore):" || echo "* No notable changes"; \
-              } > changelog.txt
-            else
-              echo "* Initial release" > changelog.txt
-            fi
+            go run ./tools/gendocs -release-notes "$VERSION_TAG" > changelog.txt
           else
             echo "Automated snapshot build from main." > changelog.txt
           fi
-          cat changelog.txt
+          test -s changelog.txt
 
       - name: Create release
         env:

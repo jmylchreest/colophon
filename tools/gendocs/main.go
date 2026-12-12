@@ -10,7 +10,7 @@
 // so a regen with no upstream change is a no-op in git.
 //
 // Ordering: the docs index is a colophon post list, which sorts by date (newest first).
-// Every generated page therefore carries a synthetic, monotonically **decreasing** date
+// Every guide page therefore carries a synthetic, monotonically **decreasing** date
 // (starting at 2001-12-31, one day per page) so the index reads in the deliberate
 // section order below — Start here, Guides, CLI, Reference, Internals — not in any
 // real chronology. The site's theme override hides the dates and shows the section
@@ -60,6 +60,7 @@ var guides = []guide{
 	{"publishing.md", "start/publishing.md", secStart},
 	{"themes.md", "start/themes.md", secStart},
 
+	{"groups.md", "guides/groups.md", secGuides},
 	{"manual-authoring.md", "guides/manual-authoring.md", secGuides},
 	{"manual-references.md", "guides/manual-references.md", secGuides},
 	{"seo.md", "guides/seo.md", secGuides},
@@ -89,13 +90,15 @@ var skipped = map[string]bool{
 
 // page is one generated content file, ready to write.
 type page struct {
-	out     string // path under content/
-	section string // tag + index label; empty for nav pages
-	title   string
-	desc    string
-	body    string
-	src     string // repo-relative source, for the header comment ("" = synthetic)
-	navPage bool   // type: page (nav menu) instead of type: doc (listed)
+	out         string // path under content/
+	section     string // tag + index label; empty for nav pages
+	title       string
+	desc        string
+	body        string
+	src         string // repo-relative source, for the header comment ("" = synthetic)
+	releaseDate string
+	position    int
+	navPage     bool // type: page (nav menu) instead of type: doc (listed)
 }
 
 // docsDir is the hand-written docs tree inside a colophon checkout (-colophon flag).
@@ -105,10 +108,17 @@ func main() {
 	bin := flag.String("bin", "", "colophon binary to interrogate (default: ./colophon, then $PATH)")
 	site := flag.String("site", "site", "docs site project directory")
 	colo := flag.String("colophon", ".", "path to a colophon repo checkout (source of docs/)")
+	notes := flag.String("release-notes", "", "print Markdown for a stable release tag and exit")
 	flag.Parse()
 
 	docsDir = filepath.Join(*colo, "docs")
-	if err := run(*bin, *site); err != nil {
+	var err error
+	if *notes != "" {
+		err = printReleaseNotes(*notes)
+	} else {
+		err = run(*bin, *site)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "gendocs:", err)
 		os.Exit(1)
 	}
@@ -158,6 +168,13 @@ func run(bin, site string) error {
 	if err != nil {
 		return err
 	}
+	history, err := releases(docsDir)
+	if err != nil {
+		return err
+	}
+	if len(history) > 0 {
+		chlog.body = "[[group:changelog|Browse individual releases and subscribe to updates]].\n\n" + chlog.body
+	}
 	pages = append(pages, chlog)
 
 	pages = append(pages, internalsIndexPage())
@@ -172,6 +189,10 @@ func run(bin, site string) error {
 		pages = append(pages, p)
 	}
 
+	// Append releases after the guides to preserve their synthetic dates.
+	for i, r := range history {
+		pages = append(pages, releasePage(r, -i, links))
+	}
 	contentDir := filepath.Join(site, "content")
 	if err := os.RemoveAll(contentDir); err != nil {
 		return err
@@ -259,7 +280,9 @@ func render(p page, date string) string {
 	if p.desc != "" {
 		fmt.Fprintf(&b, "description: %s\n", yamlString(p.desc))
 	}
-	if p.navPage {
+	if p.releaseDate != "" {
+		fmt.Fprintf(&b, "type: changelog\ndate: %s\nposition: %d\n", p.releaseDate, p.position)
+	} else if p.navPage {
 		b.WriteString("type: page\n")
 	} else {
 		b.WriteString("type: doc\n")

@@ -85,6 +85,9 @@ type: project        # a custom type; styled by a theme's project.html if it has
 
 ## Groups and tag subscriptions
 
+See [Groups and collections](groups.md) for automatic memberships, navigation shortcuts,
+item properties and a release changelog example.
+
 To put an About page in the default menu, give it `type: page`. Add an integer
 `position` to place it before unpositioned entries. Ties sort by title, then
 newest date, then URL. To collect posts into a reading list, give each post the
