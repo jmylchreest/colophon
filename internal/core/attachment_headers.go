@@ -14,6 +14,7 @@ type DeliveryTree struct {
 	fs.FS
 	Headers     map[string]AttachmentHeaders
 	PublicPaths map[string]string
+	PublicHosts map[string]string
 	// Scope restricts incremental reconciliation during a partial publish.
 	Scope func(string) bool
 }

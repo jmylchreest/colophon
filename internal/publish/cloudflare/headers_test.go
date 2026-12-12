@@ -42,3 +42,23 @@ func TestEquivalentHostRuleAlsoAppliesToAliases(t *testing.T) {
 		t.Fatalf("rules=%q error=%v", got, err)
 	}
 }
+
+func TestAttachmentRulesRespectOperatorHostname(t *testing.T) {
+	const operator = "https://:project.pages.dev/*\n  Content-Disposition: inline\n  Content-Type: text/plain\n"
+	tree := core.DeliveryTree{
+		FS: fstest.MapFS{"_headers": {Data: []byte(operator)}},
+		Headers: map[string]core.AttachmentHeaders{"sample.csv": {
+			ContentDisposition: "attachment", ContentType: "text/csv",
+		}},
+		PublicHosts: map[string]string{"sample.csv": "example.com"},
+	}
+	got, err := deploymentHeaders(tree)
+	want := operator + "\nhttps://example.com/sample.csv\n  Content-Disposition: attachment\n"
+	if err != nil || got != want {
+		t.Fatalf("rules=%q, want %q, error=%v", got, want, err)
+	}
+	tree.PublicHosts["sample.csv"] = "preview.pages.dev"
+	if _, err := deploymentHeaders(tree); err == nil {
+		t.Fatal("expected a conflict on a matching hostname")
+	}
+}

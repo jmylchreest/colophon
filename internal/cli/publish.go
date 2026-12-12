@@ -442,7 +442,7 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 				log.Detail("PUBLISH", t.id, "env", name, "routed", router.Owns(t.id))
 			}
 		}
-		delivery := core.DeliveryTree{FS: tree, Scope: extraKeep, Headers: map[string]core.AttachmentHeaders{}, PublicPaths: map[string]string{}}
+		delivery := core.DeliveryTree{FS: tree, Scope: extraKeep, Headers: map[string]core.AttachmentHeaders{}, PublicPaths: map[string]string{}, PublicHosts: map[string]string{}}
 		for file, h := range headers {
 			if router.Active() && !router.Keep(t.id, file) || extraKeep != nil && !extraKeep(file) {
 				continue
@@ -457,6 +457,7 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 				return err
 			}
 			delivery.PublicPaths[file] = strings.TrimRight(u.Path, "/") + "/" + file
+			delivery.PublicHosts[file] = u.Hostname()
 		}
 		tree = delivery
 		if len(delivery.Headers) > 0 && (t.driver == "local" || t.driver == "git" || t.driver == "github-pages") {

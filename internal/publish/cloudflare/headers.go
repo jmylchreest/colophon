@@ -43,37 +43,59 @@ func deploymentHeaders(tree core.DeliveryTree) (string, error) {
 			parts[i] = strings.ReplaceAll(url.PathEscape(p), ":", "%3A")
 		}
 		path = strings.Join(parts, "/")
+		host := strings.ToLower(tree.PublicHosts[name])
 		present := false
 		reset := false
 		matches := false
 		hostSpecific := false
+		otherHost := false
+		scopeDisposition := false
 		for _, line := range strings.Split(string(raw), "\n") {
 			t := strings.TrimSpace(line)
 			if t == "" || strings.HasPrefix(t, "#") {
 				continue
 			}
 			if line[0] != ' ' && line[0] != '\t' {
-				hostSpecific = strings.HasPrefix(t, "https://")
-				matches = matchesHeaderPath(t, path)
+				pattern := t
+				hostPattern := ""
+				if absolute, ok := strings.CutPrefix(t, "https://"); ok {
+					var suffix string
+					hostPattern, suffix, _ = strings.Cut(absolute, "/")
+					pattern = "/" + suffix
+				}
+				hostSpecific = hostPattern != ""
+				otherHost = hostSpecific && host != "" && !matchesHeaderPattern(strings.ToLower(hostPattern), host, "[^.]+")
+				matches = matchesHeaderPattern(pattern, path, "[^/]+")
 				continue
 			}
 			if !matches {
 				continue
 			}
 			key, val, _ := strings.Cut(t, ":")
+			disposition := strings.EqualFold(key, "Content-Disposition")
+			detachDisposition := strings.EqualFold(t, "! Content-Disposition")
+			if otherHost {
+				// A path-only rule would also run on this host and could join or
+				// undo the operator's header. Scope our rule to the public host.
+				scopeDisposition = scopeDisposition || disposition || detachDisposition
+				continue
+			}
 			if h.ContentType != "" && (strings.EqualFold(t, "! Content-Type") || strings.EqualFold(key, "Content-Type") && strings.TrimSpace(val) != h.ContentType) {
 				return "", fmt.Errorf("_headers conflicts with content type for %s", path)
 			}
 			if h.ContentDisposition == "" {
 				continue
 			}
-			if strings.EqualFold(t, "! Content-Disposition") || strings.EqualFold(key, "Content-Disposition") && strings.TrimSpace(val) != h.ContentDisposition {
+			if detachDisposition || disposition && strings.TrimSpace(val) != h.ContentDisposition {
 				return "", fmt.Errorf("_headers conflicts with disposition for %s", path)
 			}
-			if strings.EqualFold(key, "Content-Disposition") {
+			if disposition {
 				reset = reset || hostSpecific || present
 				present = true
 			}
+		}
+		if scopeDisposition {
+			path = "https://" + host + path
 		}
 		if reset {
 			fmt.Fprintf(&result, "\n%s\n  ! Content-Disposition\n  Content-Disposition: %s\n", path, h.ContentDisposition)
@@ -94,14 +116,7 @@ func deploymentHeaders(tree core.DeliveryTree) (string, error) {
 	return result.String(), nil
 }
 
-func matchesHeaderPath(pattern, path string) bool {
-	if strings.HasPrefix(pattern, "https://") {
-		_, suffix, ok := strings.Cut(strings.TrimPrefix(pattern, "https://"), "/")
-		if !ok {
-			suffix = ""
-		}
-		pattern = "/" + suffix
-	}
+func matchesHeaderPattern(pattern, value, placeholder string) bool {
 	expr := strings.Builder{}
 	start := 0
 	for _, idx := range ruleToken.FindAllStringIndex(pattern, -1) {
@@ -109,11 +124,11 @@ func matchesHeaderPath(pattern, path string) bool {
 		if pattern[idx[0]] == '*' {
 			expr.WriteString(".*")
 		} else {
-			expr.WriteString("[^/]+")
+			expr.WriteString(placeholder)
 		}
 		start = idx[1]
 	}
 	expr.WriteString(regexp.QuoteMeta(pattern[start:]))
-	matches, _ := regexp.MatchString("^"+expr.String()+"$", path)
+	matches, _ := regexp.MatchString("^"+expr.String()+"$", value)
 	return matches
 }

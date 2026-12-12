@@ -16,23 +16,41 @@ const HeaderSidecar = ".well-known/colophon-attachment-headers.json"
 
 // WriteHeaderSidecar describes the response headers a static file host must apply.
 func WriteHeaderSidecar(dir string, tree fs.FS) error {
+	apply, err := PrepareHeaderSidecar(dir, tree)
+	if err != nil {
+		return err
+	}
+	return apply()
+}
+
+// PrepareHeaderSidecar checks for conflicts and prepares an update without modifying the destination.
+func PrepareHeaderSidecar(dir string, tree fs.FS) (func() error, error) {
+	unchanged := func() error { return nil }
 	delivery := core.Delivery(tree)
 	if delivery.Scope != nil {
-		return nil
+		return unchanged, nil
 	} // A partial refresh does not own the full-site manifest.
 	headers := delivery.Headers
 	path := filepath.Join(dir, filepath.FromSlash(HeaderSidecar))
 	if _, err := fs.Stat(tree, HeaderSidecar); err == nil {
 		if len(headers) > 0 {
-			return fmt.Errorf("attachment headers conflict with %s", HeaderSidecar)
+			return nil, fmt.Errorf("attachment headers conflict with %s", HeaderSidecar)
 		}
-		return nil
+		return unchanged, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return nil, err
+	}
+	if len(headers) > 0 {
+		parent := filepath.ToSlash(filepath.Dir(HeaderSidecar))
+		if info, err := fs.Stat(tree, parent); err == nil && !info.IsDir() {
+			return nil, fmt.Errorf("output %q blocks attachment header sidecar", parent)
+		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
 	}
 	previous, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return nil, err
 	}
 	const format = "colophon-attachment-headers-v1"
 	var prior struct {
@@ -41,16 +59,16 @@ func WriteHeaderSidecar(dir string, tree fs.FS) error {
 	managed := json.Unmarshal(previous, &prior) == nil && prior.Format == format
 	if len(headers) == 0 {
 		if managed {
-			return os.Remove(path)
+			return func() error { return os.Remove(path) }, nil
 		}
-		return nil
+		return unchanged, nil
 	}
 	if previous != nil && !managed {
-		return fmt.Errorf("destination already contains an unmanaged %s", HeaderSidecar)
+		return nil, fmt.Errorf("destination already contains an unmanaged %s", HeaderSidecar)
 	}
 	byURL := map[string]core.AttachmentHeaders{}
 	for key, h := range headers {
-		p := core.Delivery(tree).PublicPaths[key]
+		p := delivery.PublicPaths[key]
 		if p == "" {
 			p = "/" + key
 		}
@@ -61,12 +79,16 @@ func WriteHeaderSidecar(dir string, tree fs.FS) error {
 		Paths  map[string]core.AttachmentHeaders `json:"paths"`
 	}{format, byURL}, "", "  ")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	data = append(data, '\n')
 	if bytes.Equal(data, previous) {
-		return nil
+		return unchanged, nil
 	}
+	return func() error { return replaceHeaderSidecar(path, data) }, nil
+}
+
+func replaceHeaderSidecar(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}

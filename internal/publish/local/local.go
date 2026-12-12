@@ -120,11 +120,15 @@ func (p *Publisher) Delete(ctx context.Context, name string) error {
 }
 
 func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (core.Result, error) {
+	applyHeaders, err := publish.PrepareHeaderSidecar(p.dest, tree)
+	if err != nil {
+		return core.Result{}, err
+	}
 	res, err := publish.CommitFiles(ctx, tree, p, plan, p.deleteOrphaned)
 	if err != nil {
 		return res, err
 	}
-	return res, publish.WriteHeaderSidecar(p.dest, tree)
+	return res, applyHeaders()
 }
 
 func (p *Publisher) Invalidate(ctx context.Context, paths []string) error { return nil }

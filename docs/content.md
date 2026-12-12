@@ -298,7 +298,9 @@ attachments:
   For example, `{ path: measurements.dat, content_type: text/csv, filename: results.csv }`
   downloads the original bytes under the suggested name. Preview serves these headers on GET and HEAD.
   S3-compatible stores and R2 set the headers on each object. Cloudflare Pages uses asset
-  metadata and deployment header rules. The command publisher includes the headers in its
+  metadata and deployment header rules. When a hostname-specific operator rule controls an
+  attachment’s disposition on another host, the generated disposition rule applies only to
+  the configured public hostname. The command publisher includes the headers in its
   manifest. For local and Git exports, configure the host using the public paths in
   `.well-known/colophon-attachment-headers.json`.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
