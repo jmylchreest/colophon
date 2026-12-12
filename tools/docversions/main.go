@@ -102,7 +102,7 @@ func buildEdition(e edition, links []edition) error {
 	return nil
 }
 
-func assemble() error {
+func assemble() (err error) {
 	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	if err != nil {
 		return err
@@ -115,7 +115,11 @@ func assemble() error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(fragment)
+	defer func() {
+		if cleanup := os.Remove(fragment); err == nil {
+			err = cleanup
+		}
+	}()
 	// Build the root first because each build cleans its output directory.
 	if err := buildEdition(root, links); err != nil {
 		return err
