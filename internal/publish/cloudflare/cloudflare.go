@@ -41,13 +41,14 @@ const (
 )
 
 type Publisher struct {
-	id        string
-	project   string
-	accountID string
-	branch    string
-	prune     pruneSpec // how many old deployments to keep for this branch after a deploy
-	api       *apiClient
-	log       *clog.Logger
+	id                        string
+	project                   string
+	accountID                 string
+	branch                    string
+	commitHash, commitMessage string
+	prune                     pruneSpec // how many old deployments to keep for this branch after a deploy
+	api                       *apiClient
+	log                       *clog.Logger
 }
 
 func (p *Publisher) SetLogger(l *clog.Logger) { p.log = l }
@@ -60,6 +61,8 @@ func (p *Publisher) SetLogger(l *clog.Logger) { p.log = l }
 func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 	p := &Publisher{id: cfg.ID, branch: "main", prune: pruneSpec{mode: pruneCount, count: 1}}
 
+	p.commitHash, _ = cfg.Settings["commit_hash"].(string)
+	p.commitMessage, _ = cfg.Settings["commit_message"].(string)
 	p.project, _ = cfg.Settings["project"].(string)
 	if p.project == "" {
 		return nil, fmt.Errorf("cloudflare-pages %q: missing 'project'", cfg.ID)
@@ -196,7 +199,7 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 		return res, err
 	}
 
-	dep, err := p.api.createDeployment(ctx, p.accountID, p.project, p.branch, manifest, rules)
+	dep, err := p.api.createDeployment(ctx, p.accountID, p.project, p.branch, manifest, rules, p.commitHash, p.commitMessage)
 	if err != nil {
 		return res, err
 	}
@@ -305,4 +308,37 @@ func contentType(p string) string {
 		return ct
 	}
 	return "application/octet-stream"
+}
+
+// Publication identifies a completed deployment by its own URL, independent of
+// the domain and branch aliases that can move on a subsequent publish.
+type Publication struct {
+	URL, CommitHash, CommitMessage string
+	CreatedOn                      time.Time
+}
+
+// Publications lists successful production deployments on the configured
+// Pages branch. Preview builds and uploads still in progress are excluded.
+func (p *Publisher) Publications(ctx context.Context) ([]Publication, error) {
+	history, err := p.api.listDeployments(ctx, p.accountID, p.project)
+	if err != nil {
+		return nil, err
+	}
+	return p.publications(history), nil
+}
+
+func (p *Publisher) publications(history []deploymentInfo) []Publication {
+	var out []Publication
+	for _, d := range history {
+		if d.Environment != "production" || d.Branch() != p.branch || d.LatestStage.Name != "deploy" || d.LatestStage.Status != "success" || d.URL == "" {
+			continue
+		}
+		meta := d.DeploymentTrigger.Metadata
+		if meta == nil {
+			continue
+		}
+		out = append(out, Publication{URL: d.URL, CommitHash: meta.CommitHash, CommitMessage: meta.CommitMessage, CreatedOn: d.CreatedOn})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedOn.After(out[j].CreatedOn) })
+	return out
 }

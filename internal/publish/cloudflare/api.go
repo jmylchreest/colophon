@@ -49,14 +49,21 @@ type deployment struct {
 	URL string `json:"url"`
 }
 
-// deploymentInfo is the subset of a listed deployment that pruning needs.
+// deploymentInfo contains the fields used for retention and publication history.
 type deploymentInfo struct {
+	URL         string `json:"url"`
+	LatestStage struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	} `json:"latest_stage"`
 	ID                string    `json:"id"`
 	Environment       string    `json:"environment"`
 	CreatedOn         time.Time `json:"created_on"`
 	DeploymentTrigger struct {
 		Metadata *struct {
-			Branch string `json:"branch"`
+			Branch        string `json:"branch"`
+			CommitHash    string `json:"commit_hash"`
+			CommitMessage string `json:"commit_message"`
 		} `json:"metadata"`
 	} `json:"deployment_trigger"`
 }
@@ -242,7 +249,7 @@ func (c *apiClient) upsertHashes(ctx context.Context, jwt string, hashes []strin
 		map[string][]string{"hashes": hashes}, nil)
 }
 
-func (c *apiClient) createDeployment(ctx context.Context, accountID, project, branch string, manifest map[string]string, rules string) (*deployment, error) {
+func (c *apiClient) createDeployment(ctx context.Context, accountID, project, branch string, manifest map[string]string, rules, commitHash, commitMessage string) (*deployment, error) {
 	mb, err := json.Marshal(manifest)
 	if err != nil {
 		return nil, err
@@ -264,6 +271,13 @@ func (c *apiClient) createDeployment(ctx context.Context, accountID, project, br
 	if branch != "" {
 		if err := mw.WriteField("branch", branch); err != nil {
 			return nil, err
+		}
+	}
+	for key, value := range map[string]string{"commit_hash": commitHash, "commit_message": commitMessage} {
+		if value != "" {
+			if err := mw.WriteField(key, value); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := mw.Close(); err != nil {

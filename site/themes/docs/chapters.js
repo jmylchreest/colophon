@@ -61,7 +61,7 @@ if (versions) {
     const choices = links.filter(link => !link.hasAttribute('aria-current'));
     const directory = browser.querySelector('nav');
 
-    // Keep the server-rendered article destinations, including overview fallbacks.
+    // Keep each link pointed at the exact deployment that published it.
     for (const link of links) {
       const copy = link.cloneNode(true);
       if (copy.hasAttribute('aria-current')) copy.append(' · Current');

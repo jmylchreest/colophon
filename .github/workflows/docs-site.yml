@@ -19,20 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-      - name: Select the proposed manual for a pull request
-        if: github.event_name == 'pull_request'
+      - name: Pin the example manual to the same commit as the guides
         run: |
           git branch manual-review HEAD
           echo MANUAL_BRANCH=manual-review >> "$GITHUB_ENV"
       - name: Prepare documentation from the checkout
         run: |
           go build -o "$RUNNER_TEMP/colophon" ./cmd/colophon
+          go build -o "$RUNNER_TEMP/docversions" ./tools/docversions
           go run ./tools/gendocs -bin "$RUNNER_TEMP/colophon"
       - name: Check the brand and build the example without generation
         run: |
@@ -73,9 +73,16 @@ jobs:
             test -s "public/tags/guides/$feed"
             test -s "public/$feed"
           done
+      - name: Collect successful documentation publications
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/docversions"'
       - name: Publish to docs.colophon.blog
         if: github.event_name != 'pull_request'
         working-directory: site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DOCS_COMMIT: ${{ github.sha }}
+          DOCS_PUBLICATION: colophon-docs/${{ github.ref }}
         run: '"$RUNNER_TEMP/colophon" publish --env production --allow-publish'

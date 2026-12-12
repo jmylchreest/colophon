@@ -42,16 +42,25 @@ body:has(> .chapters) {
 .preferences { display: flex; gap: .55rem; align-items: center; }
 .versions.paper-menu { width: auto; }
 .versions.paper-menu summary { --paper: var(--cover); --ink: var(--text); --fold: var(--accent); gap: .6rem; padding-right: 1.2rem; }
+.versions summary span { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .versions summary:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .version-list {
   position: absolute; inset: calc(100% + .5rem) auto auto 0; z-index: 31;
   min-width: 100%; width: max-content; max-width: min(13rem,75vw); max-height: 55dvh; overflow: auto;
   background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 12px #12082733;
 }
-.version-list :is(a,button) { font: 650 1rem var(--display); display: grid; align-items: center; min-height: 44px; padding: 0 .85rem; color: var(--text); text-decoration: none; }
+.version-list :is(a,button) { overflow-wrap: anywhere; font: 650 1rem var(--display); display: grid; align-items: center; min-height: 44px; padding: 0 .85rem; color: var(--text); text-decoration: none; }
 .version-list :is(a,button):is(:hover,:focus-visible,[aria-current]) { color: var(--on-accent); background: var(--accent); }
 .version-list [hidden] { display: none; }
-.version-list .all-versions { width: 100%; text-align: left; white-space: nowrap; background: var(--paper); border: 0; border-top: 1px solid var(--border); cursor: pointer; }
+.version-list .all-versions {
+  width: 100%; min-height: 36px; padding: .45rem .85rem; text-align: center;
+  font: 600 .87rem/1.3 var(--sans); white-space: nowrap; cursor: pointer;
+  background: var(--elevated); color: var(--muted); border: 0; border-top: 1px solid var(--border);
+  filter: none;
+}
+.version-list .all-versions::before { content: none; }
+.version-list .all-versions:is(:hover,:focus-visible) { background: var(--paper); color: var(--text); text-decoration: underline; }
+@media (pointer: coarse) { .version-list .all-versions { min-height: 44px; } }
 .version-list:has(.all-versions:not([hidden])) { max-height: none; }
 .version-browser { box-sizing: border-box; background: var(--bg); color: var(--text); border: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: clamp(1rem,5vw,5rem); }
 html:has(.version-browser[open]) { overflow: hidden; }

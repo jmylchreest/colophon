@@ -1,8 +1,14 @@
 # docs.colophon.blog
 
-Edit the manual in this directory alongside the implementation. The three historical imports under `manual/.releases/` capture the runnable bilingual example for their original software tags. Subsequent release tags use their own committed manual tree. The `dev` edition follows main.
+## Published versions
 
-The workflow builds Colophon from the trusted main checkout with full tag history. It runs `tools/gendocs` to generate the existing reference and guide routes from the binary and repository sources, then deploys the configured Cloudflare Pages project. Only the Pages token is required in the `docs-production` Actions environment. Pull requests render the proposed manual without deploy credentials.
+The publishing workflow checks out the event commit. A push to `main` publishes the branch manual. A stable release tag such as `v1.2.3` publishes the manual built with that tag’s CLI, guides, examples, search index and theme. Pull requests run the checks without deployment credentials.
+
+Before publishing, `go run ./tools/docversions` reads the project’s successful production deployments. The publisher records the commit hash and a message such as `colophon-docs/refs/heads/main` or `colophon-docs/refs/tags/v1.2.3`. The menu uses the newest successful deployment for each other ref. Each link opens that deployment’s home page, so a reader can follow its original navigation even when routes have since changed. The archived menu also reflects the day it was published.
+
+Older deployments without that metadata, preview builds and Git tags without a publication are absent. The menu stays hidden when there is only one version. Local builds need no Pages token. Production uses `prune: never` to preserve the destinations. Deleting a deployment breaks any older links pointing to it.
+
+The Git-backed example in `site/manual/` demonstrates how to publish several editions inside one site. Its `dev` alias and historical imports are separate from the publication menu.
 
 The docs generator copies the canonical theme showcase and its media into the generated site. The documentation workflow checks the rendered showcase at `/showcase/` and the Groups directory at `/groups/` before deployment.
 
@@ -22,8 +28,6 @@ The generator replaces the target content directory. Leave out `-site` to refres
 Provider defaults come from the image and speech registries. Each embedded skill supplies `metadata.short-description`. The configuration index uses YAML field names, and the theme guide lists the initial page and listing context keys. Keep the explanations and annotated YAML examples in the guides. If a new frontmatter field lacks an explanation, the build reports its name.
 
 The writing guide supplies the Markdown and illustration for a temporary project. The generator creates a draft with the CLI, builds the published example and checks its article, home page, tag and feed. The site renders the same Markdown below the code sample.
-
-The Versions menu links into `site/manual/`. It appears only when two or more versions are available. The guides under `docs/` stay shared across releases.
 
 ## Publishing release notes
 

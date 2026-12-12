@@ -834,7 +834,7 @@ func aboutPage() page {
 		body: "We build and publish this manual with [Colophon](" + repoURL + ").\n\n" +
 			"We write the guides in [Markdown](" + repoURL + "/tree/main/docs). The [manual builder](" + repoURL + "/tree/main/tools/gendocs) fills in the provider and skill tables, lists configuration keys and template variables, and checks the frontmatter guide against the fields Colophon reads.\n\n" +
 			"The builder runs the CLI to collect command help and publish the First leaves example in a temporary folder. It checks that the post appears on the home page, its tag page and the JSON feed.\n\n" +
-			"Use Versions beside the colour selector to open the example manual for a specific release. The guides you’re reading here are shared across releases.\n\n" +
+			"When several versions have been published, use the menu beside the colour selector to open a previous publication. It includes the guides, command reference and search from that build.\n\n" +
 			"To suggest a correction, [open an issue](" + repoURL + "/issues) with the page URL.\n",
 	}
 }

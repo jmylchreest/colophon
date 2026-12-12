@@ -87,6 +87,10 @@ Pass `colophon publish --create` to create the Pages project (Direct Upload) if 
 doesn't exist yet, instead of creating it manually first (see below). It is
 idempotent: if the project already exists, `--create` does nothing.
 
+### Deployment metadata
+
+Set `commit_hash` and `commit_message` on a publisher or environment override to record the source revision and a public description with a direct upload. Both are optional. Keep secrets out of these values. Sites that link to individual deployment URLs should retain those deployments.
+
 ### `prune` (deployment retention)
 
 Cloudflare keeps every deployment forever and never auto-cleans them; past ~100 you
