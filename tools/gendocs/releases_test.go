@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -19,14 +21,9 @@ func TestReleaseSections(t *testing.T) {
 	}
 }
 
-func TestTaggedNotes(t *testing.T) {
-	tags := "v0.0.1 2026-01-01\nv0.0.9 2026-02-01\nv0.0.9-dev.1 2026-02-02\nsearch/v0.0.10 2026-02-03\nv0.0.10 2026-02-04\n"
-	notes := map[string]string{"v0.0.9": "See [themes](themes.md).", "v0.0.11": "Future"}
-	r := taggedNotes(tags, notes)
-	if len(r) != 2 || r[0].tag != "v0.0.9" || r[1].date != "2026-02-04" || !strings.Contains(r[1].notes, "v0.0.9...v0.0.10") {
-		t.Fatalf("unexpected history: %+v", r)
-	}
-	p := releasePage(r[0], -9, linkTargets())
+func TestReleasePage(t *testing.T) {
+	r := release{"v0.0.9", "2026-02-01", "See [themes](themes.md)."}
+	p := releasePage(r, -9, linkTargets())
 	if p.out != "releases/v0-0-9.md" {
 		t.Fatal(p.out)
 	}
@@ -35,5 +32,75 @@ func TestTaggedNotes(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in %s", want, body)
 		}
+	}
+}
+
+func TestCommitNotes(t *testing.T) {
+	log := strings.Join([]string{
+		"feat(reader): Add bookmarks", "fix: Keep page numbers", "chore!: Remove old API",
+		"refactor: Rename key\n\nBREAKING CHANGE: Set new_key", "perf: Cache files",
+		"ci: Hide", "docs(site): Hide", "test: Hide", "chore: Hide", "deps: Hide",
+		"Keep ordinary subjects", "fix: <img> [[group:navbar]] [test](link)",
+	}, "\x00")
+	got := commitNotes(log)
+	for _, want := range []string{"### Breaking changes\n\n- Remove old API", "Rename key. Set new", "### Features\n\n- Add bookmarks", "### Fixes\n\n- Keep page numbers", "### Performance\n\n- Cache files", "### Other changes\n\n- Keep ordinary subjects"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "Hide") || strings.ContainsAny(got, "<[]") {
+		t.Fatal(got)
+	}
+	if got := commitNotes("ci: update builds"); got != "Maintenance release." {
+		t.Fatal(got)
+	}
+}
+
+func TestGitReleases(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "docs")
+	git := func(args ...string) {
+		t.Helper()
+		if _, err := gitOutput(root, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-b", "main")
+	git("config", "user.email", "test@example.org")
+	git("config", "user.name", "Release test")
+	git("config", "commit.gpgsign", "false")
+	git("config", "tag.gpgsign", "false")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "changelog.md"), []byte("## v0.0.42\nHistorical summary\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "docs")
+	git("commit", "-m", "Old subject")
+	git("tag", "v0.0.41")
+	git("commit", "--allow-empty", "-m", "Old version")
+	git("tag", "-a", "v0.0.42", "-m", "Release")
+	git("checkout", "-b", "side")
+	git("commit", "--allow-empty", "-m", "Unrelated")
+	git("tag", "v0.0.43")
+	git("checkout", "main")
+	git("rm", "docs/changelog.md")
+	git("commit", "-m", "feat: Publish automatically")
+	git("tag", "v0.0.44-dev.1")
+	git("tag", "search/v0.0.44")
+	git("commit", "--allow-empty", "-m", "fix: Respect tags")
+	git("tag", "v0.0.44")
+	git("commit", "--allow-empty", "-m", "Unreleased")
+	history, err := releases(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 2 || history[0].notes != "Historical summary" || history[1].tag != "v0.0.44" || history[1].notes != "### Features\n\n- Publish automatically\n\n### Fixes\n\n- Respect tags" {
+		t.Fatalf("%+v", history)
+	}
+	ref := changelogPage(history, linkTargets())
+	if !strings.Contains(ref.body, "## v0.0.44\n\n### Features") || !strings.HasSuffix(ref.body, "## v0.0.42\n\nHistorical summary\n") {
+		t.Fatal(ref.body)
 	}
 }

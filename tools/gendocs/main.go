@@ -164,18 +164,11 @@ func run(bin, site string) error {
 		return err
 	}
 	pages = append(pages, refCfg)
-	chlog, err := guidePage(guide{"changelog.md", "reference/changelog.md", secReference}, links)
-	if err != nil {
-		return err
-	}
 	history, err := releases(docsDir)
 	if err != nil {
 		return err
 	}
-	if len(history) > 0 {
-		chlog.body = "[[group:changelog|Browse individual releases and subscribe to updates]].\n\n" + chlog.body
-	}
-	pages = append(pages, chlog)
+	pages = append(pages, changelogPage(history, links))
 
 	pages = append(pages, internalsIndexPage())
 	for _, g := range guides {
@@ -254,7 +247,6 @@ func warnUnmapped() {
 	for _, g := range guides {
 		known[g.src] = true
 	}
-	known["changelog.md"] = true
 	var stray []string
 	_ = filepath.WalkDir(docsDir, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -410,7 +402,6 @@ func truncate(s string, n int) string {
 func linkTargets() map[string]string {
 	m := map[string]string{
 		"colophon.reference.yaml": "reference/config",
-		"changelog.md":            "reference/changelog",
 		"howto":                   "guides/howto",
 		"design":                  "internals",
 	}

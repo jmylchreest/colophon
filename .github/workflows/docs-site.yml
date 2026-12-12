@@ -46,7 +46,11 @@ jobs:
           grep -Fq 'href="/releases/v0-0-41/"' public/groups/changelog/index.html
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="${GITHUB_REF#refs/tags/}"
-            test -s "public/releases/${tag//./-}/index.html"
+            slug="${tag//./-}"
+            grep -Fxq 'type: changelog' "content/releases/$slug.md"
+            test -s "public/releases/$slug/index.html"
+            grep -Fq "href=\"/releases/$slug/\"" public/groups/changelog/index.html
+            grep -Fq "/releases/$slug/" public/groups/changelog/feed.json
           fi
           grep -Fq "Markdown &amp; Style Showcase" public/showcase/index.html
           grep -Fq 'Documentation articles' public/groups/index.html

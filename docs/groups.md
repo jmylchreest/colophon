@@ -72,6 +72,14 @@ there as `rss.xml`, `atom.xml` and `feed.json`. A single Markdown file with
 several version headings contributes just one item. Colophon does not fetch
 releases or split headings into entries.
 
+The Colophon project uses a local Git checkout for this step. Its release
+workflow and documentation build derive notes from the same stable tags and
+commit messages. The build writes the individual Markdown entries and the
+[combined reference](https://docs.colophon.blog/reference/changelog/).
+The [generator instructions](../site/README.md#publishing-release-notes)
+describe the commit conventions. Your own CI can supply Markdown from any
+release system.
+
 ## Name a group or hide it from the directory
 
 Add settings to the site's entry in `colophon.yaml`.
