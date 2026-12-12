@@ -1,0 +1,8 @@
+{% if not is_static %}<div class="byline">
+  <div class="av">{% if author_avatar %}<img src="{{ author_avatar }}" alt="{{ author_name }}"{% if author_avatar_style %} style="{{ author_avatar_style }}"{% endif %}>{% else %}{{ author_initials|default:"·" }}{% endif %}</div>
+  <div>
+    <div class="nm">{{ author_name|default:site_title }}</div>
+    <div class="mt">{% if date %}<time class="dt-published" datetime="{{ date }}">{{ date }}</time> · {% endif %}{{ read_time }} min read</div>
+  </div>
+</div>
+{% endif %}

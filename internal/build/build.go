@@ -7,6 +7,7 @@
 package build
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -312,8 +313,19 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		defer func() { _ = outputRoot.Close() }()
 	}
+	// Track actual HTML references, including slide decks. A versioned
+	// manual renders later and can use any of the three browser libraries.
+	trimVendor := eng.Meta().TrimVendor && manuals == nil
+	bundles := map[string]bool{"vendor/mermaid/": false, "vendor/highlight/": false, "vendor/katex/": false}
 	attachmentOutputs := map[string]bool{}
 	writeOutput := func(rel string, b []byte) error {
+		if trimVendor && strings.HasSuffix(rel, ".html") {
+			for prefix, used := range bundles {
+				if !used && bytes.Contains(b, []byte(prefix)) {
+					bundles[prefix] = true
+				}
+			}
+		}
 		full := filepath.Join(outDir, rel)
 		if attachmentOutputs[full] {
 			return fmt.Errorf("output %q conflicts with an attachment", rel)
@@ -809,7 +821,19 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+assetsLoop:
 	for _, name := range themeAssets {
+		// A configured favicon may have the same output name as the base icon.
+		if name == favicon {
+			continue
+		}
+		if trimVendor {
+			for prefix, used := range bundles {
+				if !used && strings.HasPrefix(name, prefix) {
+					continue assetsLoop
+				}
+			}
+		}
 		b, err := eng.Asset(name)
 		if err != nil {
 			return Result{}, err

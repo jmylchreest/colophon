@@ -9,7 +9,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '../..');
 const binary = path.resolve(process.argv[2]);
 const output = path.resolve(process.argv[3]);
-const themes = ['press', 'minimal', 'press-gazette', 'press-broadsheet', 'docs', ...fs.readdirSync(path.join(root, 'contrib/themes'), {withFileTypes:true})
+const themes = ['press', 'little-internet', 'minimal', 'press-gazette', 'press-broadsheet', 'docs', ...fs.readdirSync(path.join(root, 'contrib/themes'), {withFileTypes:true})
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort()];
 const layouts = {
   home: '', collections: 'groups/', collection: 'groups/building-the-blog/', post: 'posts/hello-world/', standing: 'pages/about/',

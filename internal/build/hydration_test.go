@@ -11,13 +11,16 @@ import (
 )
 
 func TestBlocksLoadHydrationScripts(t *testing.T) {
-	for _, theme := range []string{"press", "default"} {
+	for _, theme := range []string{"press", "default", "little-internet"} {
 		t.Run(theme, func(t *testing.T) {
 			root := t.TempDir()
 			if err := os.MkdirAll(filepath.Join(root, "content", "posts"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(root, "colophon.yaml"), []byte("sites:\n  - id: main\n    title: Test\n    base_url: https://example.com\n    theme: "+theme+"\n"), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(root, "colophon.yaml"), []byte("sites:\n  - id: main\n    title: Test\n    base_url: https://example.com\n    favicon: custom.svg\n    theme: "+theme+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "custom.svg"), []byte("<svg/>"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			md := "---\ntitle: Code\ndate: 2026-01-01\nslides: true\n---\n## Code\n\n```go\nfmt.Println(\"hello\")\n```\n\n## Diagram\n\n```mermaid\ngraph LR; A-->B\n```\n"
@@ -31,6 +34,19 @@ func TestBlocksLoadHydrationScripts(t *testing.T) {
 			out := filepath.Join(root, "public")
 			if _, err := Run(cfg, Options{OutDir: out}); err != nil {
 				t.Fatal(err)
+			}
+			if icon, err := os.ReadFile(filepath.Join(out, "favicon.svg")); err != nil || string(icon) != "<svg/>" {
+				t.Errorf("custom icon lost: %v", err)
+			}
+			for _, asset := range []string{"vendor/highlight/highlight.min.js", "vendor/mermaid/mermaid.min.js"} {
+				if _, err := os.Stat(filepath.Join(out, asset)); err != nil {
+					t.Error(err)
+				}
+			}
+			if theme == "little-internet" {
+				if _, err := os.Stat(filepath.Join(out, "vendor/katex")); !os.IsNotExist(err) {
+					t.Error("unexpected KaTeX bundle")
+				}
 			}
 			for _, name := range []string{"posts/code/index.html", "posts/code/slides/index.html"} {
 				b, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(name)))

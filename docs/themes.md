@@ -2,16 +2,11 @@
 
 A theme turns colophon's page data into HTML. Themes are
 [pongo2](https://github.com/flosch/pongo2) templates (Jinja2/Django syntax) plus static
-assets. Three themes ship built in:
+assets. Choose a built-in theme.
 
-- **`default`** — full-featured: hero banners, index thumbnails, and vendored
-  highlight.js / KaTeX / Mermaid for code, maths and diagrams, plus self-hosted web fonts.
-- **`press`** — colophon.blog's brand theme. Literary-modern (Fraunces over Inter), light &
-  dark, drifting glow, ink-blob title reveal, feed popouts. It *inherits* `default` (see
-  [base themes](#base-themes-inheriting-another-theme)), so it reuses the same vendored
-  libraries and fonts without shipping its own copy. The home-page lede under the title comes
-  from the site's optional `tagline:` (presentational, distinct from the SEO `description:`);
-  unset renders no lede.
+- **`press`** is the default. Selecting `default` also selects Press.
+- **`little-internet`** uses Press layouts with warm paper, violet ink, a dark palette
+  and self-hosted fonts. Set `theme: little-internet` on your site.
 - **`minimal`** — plain, readable text. No JavaScript and no web fonts; rich blocks show as
   their raw source (the [raw-block contract](content.md#the-raw-block-contract-progressive-enhancement)).
 
@@ -81,15 +76,36 @@ An unknown theme name with no `themes/<name>/` directory falls back to the `defa
 
 ### Base themes (inheriting another theme)
 
-A theme can inherit another theme's templates and static assets by declaring a base. For an
-on-disk theme this is automatic: any `themes/<name>/` directory **inherits `default`**, so it
-only needs the files it changes (this is why dropping in a single `style.css` works). A
-built-in theme inherits explicitly via a one-line `base` file naming the base theme — the
-built-in `press` theme contains `base` → `default`, so it reuses the default's vendored
-libraries and fonts and supplies only its own `page.html`, `index.html` and `style.css`.
+For a project theme named `journal`, set `theme: journal` on the site and create
+`themes/journal/theme.yaml` with these settings.
 
-Resolution order, highest precedence first: your project's `themes/<name>/` → the theme's
-own files → its base theme's files. The `base` marker is never copied to the output.
+```yaml
+base: little-internet
+trim_vendor: true
+```
+
+Your files take precedence over the named built-in theme and its parents.
+Without a base, a new project theme inherits the underlying default templates.
+A directory named after a built-in theme overrides that theme by file.
+A project base must name an embedded theme.
+
+To customise the palette, start your `style.css` with `@import url("little-internet.css");`.
+Replace `components/brand.html` for your logo. Press and Little Internet share
+header, search, menu, feeds, byline and contents templates. For a custom home
+page, extend `layouts/listing.html` and override the `listing` block. Include
+`components/listing.html` for archive pages you want to keep unchanged.
+
+The optional `trim_vendor` setting omits unused Mermaid, KaTeX and highlight.js
+directories based on references in generated HTML, including slides. Leave it
+off if your own scripts load these libraries dynamically. Versioned manuals
+keep all three libraries.
+
+### Favicons
+
+Set `favicon: art/icon.svg` on the site, relative to the project root. Preview
+and production builds copy it to `favicon.svg` and link it from the theme.
+PNG and ICO files retain their extensions. Without this setting, the theme's
+`favicon.svg` is used when present.
 
 ### Community themes (`contrib/themes/`)
 

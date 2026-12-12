@@ -168,3 +168,33 @@ func TestThemeSelectorInRenderedLayouts(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectThemeBase(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "themes", "custom")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	meta := filepath.Join(dir, "theme.yaml")
+	if err := os.WriteFile(meta, []byte("base: little-internet\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src, err := newThemeSource(root, "custom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"little-internet.css", "components/header.html", "type/newsreader-LICENSE.txt", "vendor/fonts/LICENSE.txt"} {
+		if _, err := src.read(file); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := ExtractTheme("little-internet", filepath.Join(root, "export")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(meta, []byte("base: custom\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newThemeSource(root, "custom"); err == nil {
+		t.Error("expected unknown embedded base error")
+	}
+}

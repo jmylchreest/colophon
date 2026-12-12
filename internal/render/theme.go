@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -45,7 +46,7 @@ func ExtractTheme(name, destDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := fs.Stat(sub, "page.html"); err != nil {
+	if !slices.Contains(BuiltinThemes(), name) {
 		return nil, fmt.Errorf("unknown built-in theme %q (have: %s)", name, strings.Join(BuiltinThemes(), ", "))
 	}
 	var written []string
@@ -96,6 +97,17 @@ func newThemeSource(root, theme string) (*themeSource, error) {
 	dir := filepath.Join(root, "themes", theme)
 	if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
 		ts.diskDir = dir
+		// Only project themes may select an embedded parent. Keeping this
+		// one-way prevents recursive lookups across project directories.
+		if base := (&themeSource{diskDir: dir}).readMeta().Base; base != "" {
+			if !slices.Contains(BuiltinThemes(), base) {
+				return nil, fmt.Errorf("theme %q: unknown built-in base %q", theme, base)
+			}
+			ts.layers, err = embeddedLayers(base)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return ts, nil
 }

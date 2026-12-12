@@ -1,0 +1,6 @@
+{% if toc %}
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  {% for h in toc %}<a class="lvl-{{ h.level }}" href="#{{ h.id }}">{{ h.text }}</a>{% endfor %}
+</nav>
+{% endif %}
