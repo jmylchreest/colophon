@@ -20,6 +20,7 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	var served http.Header
 	var failObject, failDelete bool
 	var heads int
+	var beforeDelete func()
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		key := strings.TrimPrefix(r.URL.Path, "/b/")
 		if r.Method == "HEAD" {
@@ -31,6 +32,9 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 			if failDelete {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
+			}
+			if beforeDelete != nil {
+				beforeDelete()
 			}
 			delete(hashes, key)
 			return
@@ -75,18 +79,21 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	}
 	h.ContentDisposition = "inline"
 	tree.Headers[name] = h
-	failObject = true
-	if _, err := deploy(); err == nil {
-		t.Fatal("expected interrupted publish")
-	}
-	failObject = false
 	check(1)
 	check(0)
 	if served.Get("Content-Disposition") != "inline" {
 		t.Fatal(served)
 	}
 	delete(tree.Headers, name)
-	key := markerKey(name)
+	var key string
+	for k := range hashes {
+		if strings.HasPrefix(k, markerKey(name)+"/") {
+			key = k
+		}
+	}
+	if key == "" {
+		t.Fatal("expected an attachment marker")
+	}
 	failObject = true
 	if _, err := deploy(); err == nil || hashes[key] == "" {
 		t.Fatal("failed reset must retain its tracking marker")
@@ -110,4 +117,45 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	if served.Get("Content-Disposition") != "" || served.Get("Content-Type") == "text/csv" {
 		t.Fatal(served)
 	}
+
+	// The new publish restores overrides after the reset PUT, while the older
+	// publish is about to delete the marker from its original listing.
+	tree.Headers[name] = h
+	check(1)
+	delete(tree.Headers, name)
+	beforeDelete = func() {
+		beforeDelete = nil
+		newer := tree
+		newer.Headers = map[string]core.AttachmentHeaders{name: h}
+		plan := &core.Plan{Desired: core.State{name: hashes[name]}, Existing: maps.Clone(hashes)}
+		res, err := client.CommitAttachments(context.Background(), newer, plan, true)
+		if err != nil || res.Uploaded != 1 {
+			t.Errorf("overlapping publish: got %+v, error %v", res, err)
+		}
+	}
+	check(1)
+	if got := served.Get("Content-Disposition"); got != h.ContentDisposition {
+		t.Fatalf("overlapping write published disposition %q", got)
+	}
+	check(1)
+	if got := served.Get("Content-Disposition"); got != "" {
+		t.Fatalf("later reset skipped disposition %q", got)
+	}
+
+	// A failed override write can be ambiguous. Keep its pending marker
+	// available to a later reset even if a publish runs cleanup.
+	tree.Headers[name] = h
+	failObject = true
+	if _, err := deploy(); err == nil {
+		t.Fatal("expected interrupted override publish")
+	}
+	failObject = false
+	delete(tree.Headers, name)
+	check(0)
+	for k, etag := range hashes {
+		if strings.HasPrefix(k, markerKey(name)+"/") && etag == publish.MD5Hex([]byte("pending")) {
+			return
+		}
+	}
+	t.Fatal("cleanup deleted an unfinished write's marker")
 }
