@@ -215,3 +215,18 @@ func TestAttachmentHeadersCannotReplacePage(t *testing.T) {
 		t.Fatalf("expected attachment output collision, got %v", err)
 	}
 }
+func TestPlainAttachmentCannotReplacePage(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	for name, data := range map[string]string{
+		"page.md":    "---\ntitle: Demo\nattachments:\n  - path: index.html\n---\nA demo.\n",
+		"index.html": "attachment bytes",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{Title: "Demo", BaseURL: "https://example.test/"}}}
+	if _, err := Run(cfg, Options{OutDir: out}); err == nil || !strings.Contains(err.Error(), "conflicts with another output") {
+		t.Fatalf("expected attachment output collision, got %v", err)
+	}
+}
