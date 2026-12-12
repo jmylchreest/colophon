@@ -478,6 +478,13 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 		log.Step("PUBLISH", t.id, "env", name, "files", result.Total,
 			"uploaded", result.Uploaded, "deleted", result.Deleted, "bytes", result.Bytes,
 			"unchanged", result.Total-result.Uploaded)
+		if router.Owns(t.id) && t.driver != "local" {
+			verified, err := publish.VerifyAssets(ctx, tree, router.AssetURL)
+			if err != nil {
+				return fmt.Errorf("publisher %s completed storage delivery but public verification failed: %w. Check the route URL, DNS, domain binding and public read permissions before retrying", t.id, err)
+			}
+			log.Step("PUBLISH", t.id, "env", name, "verified_public_assets", verified)
+		}
 		if result.URL != "" {
 			log.Step("PUBLISH", t.id, "env", name, "url", result.URL)
 		}

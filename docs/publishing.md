@@ -453,6 +453,14 @@ environment. With nothing resolvable, routing is a no-op: images stay co-located
 whole tree goes to the default publisher, so local builds and previews work with no object
 store configured.
 
+### Verify public asset delivery
+
+After uploading to a remote route target, `colophon publish` checks every routed file at its public URL before deploying the pages. It includes unchanged files. Look for `verified_public_assets` in the publish log. A storage upload count alone only confirms that the store accepted the files.
+
+The check requests the first 512 bytes without storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
+
+For R2, check that the hostname is connected to the bucket under **Custom Domains**. A DNS record alone does not set up that connection. An explicit `public_url` overrides discovery, including a value supplied through `.env.defaults`. Test that address from a reader’s browser. The check verifies reachability, not browser CORS policy or complete file integrity.
+
 ### Routing the search index
 
 The static search index (`_search/**`) can be routed to the object store too, to keep it off a
