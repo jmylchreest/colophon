@@ -11,6 +11,7 @@ sites:
     base_url: "{env:SITE_URL:-https://docs.colophon.blog}"
     theme: docs                  # local override of press — see themes/docs/
     groups:
+      sidebar: {listed: false}
       doc: {title: Documentation articles}
       changelog: {title: Release notes}
     documentation:
@@ -35,6 +36,11 @@ publishers:
     driver: cloudflare-pages
     project: "{env:CF_PAGES_PROJECT:-colophon-docs}"
     account_id: "79a88b508f514858c44da83019efbd83"
+
+linked_sites:
+  - origin: https://colophon.blog
+    environments:
+      preview: "{env:WEBSITE_PREVIEW_URL}"
 
 environments:
   - name: production           # colophon publish --env production --allow-publish

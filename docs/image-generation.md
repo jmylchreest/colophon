@@ -1,12 +1,45 @@
+---
+group: sidebar
+position: 204
+theme:
+  hints:
+    label: AI images
+    section: Writing and editing
+---
+
 # Image & audio generation
 
-colophon can generate images from a text prompt with an AI provider, anywhere it
-accepts an image: a post's `hero:`/`image:` frontmatter and Markdown body embeds. A
-generated image is cached on disk (and committed with your content), so it is produced
-once and then ships through the normal [asset pipeline](content.md#images-and-object-storage)
-like any other image — including routing to an object store.
+Start with a description of the image you want. Colophon can generate a cover, a social preview or an illustration in the body of a post. Keep the result with your content so the next build can reuse it. You can also [add a reading](text-to-speech.md).
 
-The feature is **opt-in** and off until you configure a provider.
+> [!assistant] AI assistant tip
+> “Check the cover and social preview images on my latest post. Suggest alt text for each one based on what the image shows.”
+>
+> [Use the colophon-edit skill](skills.md#install-the-skills)
+
+## Illustrate a post
+
+After [configuring a provider](#configuration), place the prompt in the frontmatter. The `hero` is the wide illustration on the article. Use `image` for the social preview and supply descriptive alternative text for both.
+
+```yaml
+hero: "gen:Three basil seedlings on a windowsill at dawn, violet hills, golden sky, linocut?aspect=16:9"
+hero_alt: "Three pots of basil on a kitchen windowsill overlooking violet hills at sunrise."
+image: "gen:A sprig of basil in violet ink"
+image_alt: "A sprig of basil printed in violet ink."
+```
+
+![Three pots of basil on a kitchen windowsill overlooking violet hills at sunrise.](assets/examples/first-leaves/images/hero.webp)
+
+You can also use the social preview prompt inside the story. Put the prompt in angle brackets so Markdown accepts the spaces.
+
+```markdown
+![A sprig of basil](<gen:A sprig of basil in violet ink>)
+```
+
+![A sprig of basil printed in violet ink.](assets/examples/first-leaves/images/basil-sprig.webp)
+
+Run `colophon build --generate-ai` and review the results. Providers may charge for generation. Keep the cached files for subsequent builds. The same prompt can produce different artwork across providers and runs.
+
+For narrated articles, follow [Text-to-speech and audio players](text-to-speech.md).
 
 ## Writing a `gen:` reference
 
@@ -23,14 +56,14 @@ image: "gen:a minimalist book cover, muted teal palette"
 ---
 ```
 
-In the body — **wrap the prompt in `<…>` whenever it contains spaces** (plain Markdown
+In the body, **wrap the prompt in `<…>` whenever it contains spaces** (plain Markdown
 image syntax stops at the first space):
 
 ```markdown
 ![A fisherman at dawn](<gen:a weathered fisherman by a still lake at dawn, photoreal>)
 ```
 
-The alt text works exactly as for any image — write it for meaning, leave it empty for
+The alt text works exactly as for any image. Write it for meaning, leave it empty for
 purely decorative banners.
 
 ### Tuning a single image
@@ -46,11 +79,11 @@ the provider. Per-reference parameters override the `defaults:` in your config.
 
 ### Reuse
 
-Two references with the **same prompt, model and parameters** resolve to the **same**
-generated file — so a hero and an in-body embed sharing one prompt are generated once.
-Change the prompt, the model, or a parameter and you get a new image.
+When the cover and an illustration use the same prompt, style and parameters, Colophon can use one file for both. By default, changing the model triggers a fresh render on the next generation build.
 
 ## Configuration
+
+For local generation, use [Piper](#piper) for speech or [a command wrapper](#other-speech-and-image-tools) for speech or images. Both read text from stdin and need no API key. A speech wrapper can use FFmpeg to convert audio to mono 16-bit PCM WAV. Piper writes WAV directly.
 
 Add a `generation:` block to `colophon.yaml`:
 
@@ -58,29 +91,22 @@ Add a `generation:` block to `colophon.yaml`:
 generation:
   image:
     provider: minimax            # which service to use (see table below)
-    model: ""                    # optional — defaults per provider
-    defaults:                    # optional — params applied to every prompt
+    model: ""                    # optional, defaults per provider
+    defaults:                    # optional, params applied to every prompt
       aspect: "16:9"
-    output_dir: ""               # optional — default: content/assets/generated
-    concurrency: 5               # optional — max images generated at once
-    system_prompt: ""            # optional — house style; overrides the theme's (see below)
-    # api_key: "{env:MINIMAX_API_KEY}"   # optional — see "API keys" below
+    output_dir: ""               # optional, default: content/assets/generated
+    concurrency: 5               # optional, max images generated at once
+    system_prompt: ""            # optional, house style; overrides the theme's (see below)
+    # api_key: "{env:MINIMAX_API_KEY}"   # optional, see "API keys" below
 ```
 
 ### Providers
 
-| `provider` | Default model | API key (environment variable) |
-|---|---|---|
-| `google` | `gemini-3.1-flash-image` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) |
-| `minimax` | `image-01` | `MINIMAX_API_KEY` |
-| `openai` | `gpt-image-1` | `OPENAI_API_KEY` |
-| `xai` | `grok-imagine-image-quality` | `XAI_API_KEY` |
-| `together` | *(set `model:`)* | `TOGETHER_API_KEY` |
-| `deepinfra` | *(set `model:`)* | `DEEPINFRA_API_KEY` |
-| `custom` | *(set `model:`)* | set `api_key:` |
-| [`command`](#local-generation) | *(set `model:`)* | none |
+<!-- generated:images -->
 
-`custom` targets any OpenAI-compatible images endpoint — also set `base_url:` and
+For a local image tool, [set up the command provider](#local-generation).
+
+`custom` targets any OpenAI-compatible images endpoint. Set `base_url:` and
 `api_path:` (e.g. `/images/generations`).
 
 `xai` is Grok Imagine: xAI's OpenAI-compatible images endpoint. Set
@@ -90,7 +116,7 @@ sent as xAI's `aspect_ratio`):
 ```yaml
 generation:
   image:
-    provider: xai                # Grok Imagine — reads XAI_API_KEY
+    provider: xai                # Grok Imagine reads XAI_API_KEY
     defaults:
       aspect: "16:9"
 ```
@@ -173,14 +199,12 @@ under the same name, use `--generate-ai --regenerate` to refresh the cache.
 
 ## House style (theme system prompt)
 
-So you don't repeat the same look in every prompt, a **house style** is applied to every
-generated image — describe only the *subject* in each post and let the style come from the
-theme. The style is resolved in this order (first wins):
+Describe the subject in each prompt and set a common style for the site. Colophon uses the first available instruction in the following order.
 
 1. **Per-reference** `?systemprompt=…` (below)
-2. **Site config** — `generation.image.system_prompt`
-3. **Theme** — `image.genai.system_prompt` in the theme's `theme.yaml`
-4. **Theme** — the theme's `description` (a gentle fallback)
+2. The site setting `generation.image.system_prompt`
+3. The theme setting `image.genai.system_prompt` in the theme's `theme.yaml`
+4. The theme’s `description` (a gentle fallback)
 
 A theme sets its style in `theme.yaml`:
 
@@ -197,8 +221,8 @@ extra wording in the post.
 
 Per image, you can override or switch it off with the reserved `systemprompt` parameter:
 
-- `?systemprompt=bold woodcut print, two-tone` — use this style instead for this image
-- `?systemprompt=none` (or `nil`, or empty) — no house style for this image
+- `?systemprompt=bold woodcut print, two-tone` applies this style to this image
+- `?systemprompt=none` (or `nil`, or empty) removes the house style
 
 ```markdown
 ![A lighthouse, in woodcut](<gen:a lighthouse on a rocky coast?systemprompt=bold woodcut, two-tone>)
@@ -235,11 +259,11 @@ fallbacks if the provider exhausts its quota.
 
 ## Audio readings (podcasts)
 
-A post can carry an audio reading — generated by AI or a file you recorded yourself. Both
+A post can carry an audio reading generated from the text or recorded separately. Both
 become a player in the theme and a podcast `<enclosure>` in the feeds (RSS/Atom/JSON).
 
 ```yaml
-# pre-recorded — no AI, just attach a file (copied like a hero image)
+# Attach a recording using its file path.
 audio_file: episode.mp3
 # AI text-to-speech: omit to use the site default; set true/false to force per-post
 audio: true
@@ -249,7 +273,7 @@ audio_voice: "English_Graceful_Lady"   # optional; else the author's/persona's v
 `audio:` is optional and three-state: **omit it** to follow the site default (read aloud when
 a speech provider is configured), or set `true`/`false` to force it for this post. `audio_file`
 wins if both are set. The reading voice resolves: post `audio_voice` → the
-author's (or persona's) `voice:` → the `generation.speech` default.
+author's `voice:` → the persona's `voice:` → the `generation.speech` default.
 
 Configure the speech provider alongside the image one:
 
@@ -273,19 +297,17 @@ voice: "English_Graceful_Lady"
 Themes get `has_audio` (bool) and `audio` (URL) to render a player or filter audio posts. The
 press theme shows a themed play/pause + **scrubbable waveform** player under the byline.
 
-**Waveform.** The player derives the waveform from the audio itself, in the browser (Web Audio
-`decodeAudioData`), on first play — so generated readings cost a single TTS call, not a second one,
-and the computed peaks are cached in `localStorage` for instant redraws. For a **recorded** file you
-can still ship a precomputed `episode.mp3.json` of the form `{"peaks":[0.1, 0.7, …]}` (values 0–1)
-next to it — e.g. produced with `ffmpeg`/`audiowaveform` — and it renders instantly (paused,
-pre-play); a `.wav` is read directly at build. Until peaks exist, the player shows a resting shape
-or a live Web Audio visualiser (same-origin). When audio is routed cross-origin to an object store,
-the in-browser decode and any peaks fetch need CORS (a GET policy) on the bucket.
+Colophon calculates waveform peaks from the generated audio during the build. For a recorded WAV file, it can read the samples directly. For an MP3, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
+
+```json
+{"peaks":[0.1,0.7,0.4,0.2]}
+```
+
+The player can also analyse audio in the browser. If you host recordings or peaks on another domain, allow cross-origin GET requests on the bucket.
 
 ### What gets read aloud
 
-Blocks that don't translate to speech — code, math, tables, diagrams — aren't read verbatim
-(reading code or LaTeX aloud is gibberish). By default each is replaced with a short spoken
+For code, maths, tables and diagrams, Colophon speaks a short
 cue ("Here, the post shows a Go code example."), the first cue adds "Visit the post to view
 it.", and a closing note is appended. Prose, headings, lists, blockquotes and callouts are
 read normally. Tune it per type:
@@ -300,12 +322,12 @@ generation:
         math_inline: drop
         table: cue
         diagram: cue
-        inline_code: spell   # spell | keep | drop — "spell" voices symbols ("/etc" → "slash etc")
+        inline_code: spell   # spell | keep | drop. "spell" voices symbols ("/etc" → "slash etc")
       wrap_up: true          # append the closing "visit the post" note
 ```
 
 **Acronyms** in your [glossary](content.md#glossary) are read as their expansion so they're
-spoken as words, not letters — `SSH` → "Secure Shell", `DDD` → "Domain Driven Design". Only
+spoken as words, not letters. For example, `SSH` → "Secure Shell", `DDD` → "Domain Driven Design". Only
 entries that *look* like acronym expansions qualify (an all-caps term with a short Title-Case
 definition whose letters spell the acronym), so an ordinary term like `Rust` is left alone.
 Turn it off with `generation.speech.transcript.expand_acronyms: false`.
@@ -359,10 +381,8 @@ retries the new recording. A post with no matching recording publishes without a
 
 For finer control, wrap content in the body:
 
-- `<notts>…</notts>` — shown on the page but **never spoken** (e.g. an aside, a pronunciation-
-  hostile string).
-- `<tts>…</tts>` — **always read** verbatim, overriding the rules above (e.g. a short code
-  snippet you *do* want spoken).
+- Wrap an aside in `<notts>…</notts>` to keep it on the page and omit it from the recording.
+- Wrap a short example in `<tts>…</tts>` to have it read aloud.
 
 Both the injected speech (cues, hint, wrap-up, inline-code symbol names) **and the player UI**
 (the "Listen" caption and Play/Pause labels) are **localised to the post's language** (`lang:`
@@ -370,8 +390,7 @@ frontmatter, else the site `lang`). English, Spanish, French, German, Italian an
 built in; add or override any language with a project `i18n/tts/replacements.json` (same shape
 as the built-in table). A missing language or field falls back to English.
 
-(No LLM is involved — cues are fixed text. An abstractive *summary* reading would need a
-text-LLM provider, which colophon doesn't have yet.)
+The cues use fixed text.
 
 ## Turning generation on/off
 
@@ -381,11 +400,11 @@ everything already generated and committed keeps being served.
 
 ```yaml
 generation:
-  enabled: true          # master — turns ALL generation off in one line
+  enabled: true          # set to false to disable all generation
   image:
     enabled: true        # just images
   speech:
-    enabled: true        # just audio (also the per-post audio default — see below)
+    enabled: true        # just audio (also the per-post audio default, explained below)
 ```
 
 `generation.speech.enabled` does double duty: it's the audio guard **and** the default for a
@@ -409,7 +428,7 @@ needs no configuration; set it to `false` to disable.
 
 ## Generating images
 
-Generation is a separate, explicit step — ordinary builds never call the provider:
+To create missing media, run the following command.
 
 ```bash
 colophon build --generate-ai
@@ -417,29 +436,17 @@ colophon build --generate-ai
 
 This produces only the images that **aren't already cached**, writing each into
 `output_dir` alongside a `.json` sidecar that records the prompt, provider, model,
-parameters and date. Already-cached images are reused with no API call. Generations run
-in parallel (up to `concurrency`, default 5 — lower it if your provider rate-limits you).
+parameters and date. Set `concurrency` to limit simultaneous jobs. The default is one for local providers and five for hosted providers.
 
-`--generate-ai` is also a flag on `colophon publish`, so a deploy can generate any
-still-uncached media first: `colophon publish --env production --generate-ai`. (The same
-applies to TTS audio readings — without the flag, an uncached reading is skipped with a
-`build --generate-ai to create it` hint.)
+You can also generate media while deploying with `colophon publish --env production --generate-ai`. This applies to readings as well as images.
 
-Then **commit the generated files** (`content/assets/generated/` by default). The cache
-is part of your content: it makes builds reproducible and means a plain `colophon build`
-or `colophon publish` — including in CI — needs no API key and incurs no cost.
-
-If a `gen:` reference has no cached image and you build *without* `--generate-ai` (or the
-provider errors, or no provider is configured), colophon **warns and skips** it — the
-build still succeeds, the image is just absent, exactly like any other missing asset.
-`colophon doctor` will not flag `gen:` references as broken.
+Commit `content/assets/generated/` with your posts so ordinary builds in CI can reuse the results without credentials. If an image or reading is missing and generation is unavailable, Colophon warns you and builds the page without it. The doctor command ignores unresolved `gen:` references.
 
 ## Good to know
 
 - **File format follows the provider.** colophon names each file by its actual content
   (e.g. MiniMax returns JPEG, so you get `.jpg`), so the served `Content-Type` is always
   correct.
-- **Changing the model or a default reuses nothing** — it's a new prompt identity, so the
-  old image stays in the cache until you delete it. There is no automatic pruning yet.
+- If you replace the weights under the same model name, pass `--generate-ai --regenerate` to refresh the cached results.
 - **Provider model names change.** Pin `model:` if you need stability; the defaults track
   each provider's current recommended image model.

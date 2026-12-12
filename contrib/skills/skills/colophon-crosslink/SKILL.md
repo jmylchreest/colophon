@@ -1,6 +1,8 @@
 ---
 name: colophon-crosslink
 description: Add cross-references between colophon posts — wikilinks and "related posts" — so entries connect to each other. Use when the user asks to link posts together, add related/see-also links, or wire up internal references on their colophon blog.
+metadata:
+  short-description: Find related posts and check that the links between them work.
 ---
 
 # Cross-link colophon posts

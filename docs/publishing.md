@@ -1,11 +1,22 @@
-# Publishing
+---
+group: sidebar
+position: 401
+theme:
+  hints:
+    label: Hosting and deployment
+    section: Publish and share
+---
 
-colophon separates **what/where** (environments) from **how** (publishers).
+# Hosting and deployment
 
-- A **publisher** is a deploy mechanism: copy to a folder, upload to Cloudflare Pages, push
-  to an object store. Publishers are pure mechanism and carry no policy.
-- An **environment** is a named build+deploy profile: which publishers to deploy to, whether
-  to include drafts, and optional overrides (title, base_url, **theme**).
+If your host accepts static files, [build the site](build.md) and upload the contents of `public/`. For a deployment on every push to GitHub, follow [Automate publishing](automation.md).
+
+> [!assistant] AI assistant tip
+> “Which environment should I use to publish this blog? Check the configured destinations and list any missing variable names. Stop before deploying.”
+>
+> [Use the colophon-publish skill](skills.md#install-the-skills)
+
+To publish from your computer, choose a **publisher** for the destination and an **environment** for the settings you want to use. Try the local publisher first. This example copies the site to `dist/` so you can inspect it before connecting a remote host.
 
 ```yaml
 publishers:
@@ -30,30 +41,22 @@ colophon publish --env production --allow-publish
 | `local` | Copy the built tree to a directory (offline preview / diffing). |
 | `cloudflare-pages` | Deploy the site to Cloudflare Pages (direct upload). |
 | `cloudflare-r2` | Upload files to Cloudflare R2 (S3 + R2 control-plane: public-URL discovery, `--create` expose). |
-| `s3` | Upload files to any S3-compatible store (MinIO, B2, Wasabi, Amazon S3) — pure data plane, no SDK. |
-| `tigris` | The `s3` driver with Tigris (Fly.io) defaults — needs only a bucket. |
+| `s3` | Upload files to any S3-compatible store (MinIO, B2, Wasabi, Amazon S3). |
+| `tigris` | The `s3` driver with Tigris (Fly.io) defaults. Specify only a bucket. |
 | `git` | Force-push the built tree to a branch of any git remote (GitHub/GitLab/Codeberg Pages, mirrors, self-hosted). |
 | `github-pages` | The `git` driver with GitHub-friendly defaults (branch `gh-pages`). |
-| `command` | Run any CLI against the built tree (surge, Netlify, Vercel, rsync, …) — the escape hatch. |
+| `command` | Run any CLI against the built tree (surge, Netlify, Vercel, rsync, …). |
 
 ### Configuration and interpolation
 
-colophon has **two distinct interpolation layers** — they look similar (`{…}`) but resolve at
-different times, and every driver supports the first:
-
-**1. Config interpolation — `{env:VAR}` (all drivers, all config).** Any string value in the
-config may reference the environment, resolved *before the YAML is parsed*, so it works in any
-setting of any publisher (or anywhere else in the config):
+Colophon reads environment variables before parsing the YAML. Any string setting can use either of these forms.
 
 | Form | Resolves to |
 |------|-------------|
 | `{env:VAR}` | the value of `VAR`, or empty if unset |
 | `{env:VAR:-default}` | the value of `VAR`, or `default` if unset |
 
-Values come from the process environment and from `.env` / `.env.defaults` (loaded first; a real
-env var wins over a `.env` entry). `colophon env` lists every `{env:VAR}` a project references,
-set or not. This is how non-secret settings stay flexible while **secrets stay in the
-environment** — you never write a token into config:
+A variable in the shell takes precedence over `.env`, which takes precedence over `.env.defaults`. Run `colophon env` to see which variables the project references. In this example you can change the bucket without editing the file.
 
 ```yaml
 publishers:
@@ -64,29 +67,20 @@ publishers:
     public_url: "{env:R2_PUBLIC_URL:-}"           # optional; empty default
 ```
 
-**2. Command interpolation — `{dir}`, `{public_url}`, … (the `command` driver only).** The
-`command` publisher additionally interpolates its `command` argv *at publish time* with runtime
-values (the materialised directory, the manifest path, …) and the publisher's own settings — see
-[Run any CLI](#run-any-cli-the-command-publisher). The two layers compose: `{env:VAR}` is
-substituted when the config loads, then `{placeholder}` when the command runs, so a single
-`command` entry can use both.
+The [command publisher](#run-any-cli-the-command-publisher) also fills in values such as `{dir}` and `{public_url}` at publish time. You can use both kinds of substitution in one command.
 
-Per-driver settings and their interpolation are documented in each driver's README — linked from
-the [Publishers](#publishers) table targets below and listed in
-[Secrets and permissions](#secrets-and-permissions).
 
 ### Secrets and permissions
 
-Deploy credentials are **never** read from config — they come from the environment, so they
-never pass through the agent or the YAML:
+Set the credentials for the publisher in the environment where you run Colophon.
 
 | Publisher | Secret env vars | Token permission |
 |-----------|-----------------|------------------|
 | `cloudflare-pages` | `CLOUDFLARE_API_TOKEN` | Account → Cloudflare Pages → **Edit** |
 | `cloudflare-r2` | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (or `AWS_*`) | R2 → **Object Read & Write** (+ bucket-create for `--create`) |
 | `s3` | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Object read & write (+ bucket-create for `--create`) |
-| `tigris` | `TIGRIS_ACCESS_KEY_ID` / `TIGRIS_SECRET_ACCESS_KEY` (or `AWS_*`) | Tigris access key (`tid_`/`tsec_`) — Editor |
-| `git` / `github-pages` | `GITHUB_TOKEN` / `GH_TOKEN` / `GIT_TOKEN` (HTTPS remotes only) | Repo contents → **write** (e.g. a GitHub fine-grained PAT or `GITHUB_TOKEN` in Actions). SSH remotes use the agent — no token. |
+| `tigris` | `TIGRIS_ACCESS_KEY_ID` / `TIGRIS_SECRET_ACCESS_KEY` (or `AWS_*`) | Tigris access key (`tid_`/`tsec_`) with Editor access |
+| `git` / `github-pages` | `GITHUB_TOKEN` / `GH_TOKEN` / `GIT_TOKEN` (HTTPS remotes only) | Repo contents → **write** (e.g. a GitHub fine-grained PAT or `GITHUB_TOKEN` in Actions). SSH remotes use the agent without a token. |
 
 Non-secret settings (account id, bucket, project) may use `{env:VAR}`
 [config interpolation](#configuration-and-interpolation). Each driver's README documents its
@@ -102,18 +96,13 @@ settings and interpolation:
 
 `colophon publish --env <name> --create` provisions destinations before deploying:
 `cloudflare-pages` creates the Pages project; `cloudflare-r2` / `s3` / `tigris` create the
-bucket. All are idempotent — an existing destination is left untouched.
+bucket. An existing destination is left untouched.
 
-For the object stores, `--create` also sets a **CORS policy** allowing cross-origin `GET`/`HEAD`
-from any origin (via the S3 `PutBucketCors` API — the only way to configure CORS on R2, which has
-no dashboard for it). This matters when assets are fetched with `fetch()` or imported as an ES
-module rather than via an `<img>`/`<script>` tag — notably a **routed search index** (below): a
-cross-origin `<img>` needs no CORS, but `fetch()`/`import()` do. The step is best-effort: if a
-store doesn't support `PutBucketCors`, the publish warns and continues, and you set CORS manually.
+For object stores, `--create` also requests a CORS policy allowing cross-origin GET and HEAD from any origin. The browser needs this for a [search index on another domain](#routing-the-search-index). If the store rejects `PutBucketCors`, publishing continues with a warning. Set the policy manually before testing search.
 
 ### Generic S3 / MinIO / Backblaze / Wasabi
 
-The `s3` driver is plain S3 (SigV4) with no control-plane code — point it at any S3-compatible
+The `s3` driver is plain S3 (SigV4) with no control-plane code. Point it at any S3-compatible
 store with an `endpoint` and `region`:
 
 ```yaml
@@ -127,15 +116,11 @@ publishers:
 ```
 
 Credentials come from `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. `publish --create` creates
-the bucket (idempotent). `public_url` is how colophon learns the public base URL — there's no
-control-plane lookup, so set it (a route with no resolvable URL stays inactive).
+Set `public_url` to the address readers use for this bucket. A route without a resolvable URL stays inactive.
 
 ### Tigris (Fly.io)
 
-[Tigris](https://www.tigrisdata.com/) is Fly.io's global object store, and it's **plain S3** —
-colophon talks to it with the same client as any S3 store, so **no `flyctl` / Fly SDK /
-control-plane token is involved.** The `tigris` driver is the `s3` driver with the endpoint
-(`https://t3.storage.dev`) and region (`auto`) defaulted, so it needs only a bucket:
+[Tigris](https://www.tigrisdata.com/) uses the S3 client. The `tigris` driver supplies the endpoint (`https://t3.storage.dev`) and region (`auto`) so you only need to specify a bucket.
 
 ```yaml
 publishers:
@@ -150,7 +135,7 @@ keys, falling back to `AWS_*`). `publish --create` creates the bucket. Two thing
 **dashboard** settings (Tigris has no data-plane API for them, which is what keeps publishing
 SDK-free): **make the bucket public** to serve a site from it, and optionally **attach a custom
 domain** (a CNAME to `<bucket>.t3.storage.dev`). Newer accounts serve public content from
-`t3.tigrisfiles.io` — set `public_url` to whatever the bucket actually serves at.
+`t3.tigrisfiles.io`. Set `public_url` to whatever the bucket actually serves at.
 
 > Provisioning credentials is separate: `flyctl storage create` issues a bucket + keys, but
 > that's a one-time setup step, not part of `colophon publish`. colophon only consumes the keys
@@ -158,14 +143,10 @@ domain** (a CNAME to `<bucket>.t3.storage.dev`). Newer accounts serve public con
 
 ## Git-based hosting (GitHub / GitLab / Codeberg Pages)
 
-The `git` driver publishes by **force-pushing the built tree as a single orphan commit** to a
-nominated branch of a git remote. Whatever serves that branch — GitHub Pages, GitLab Pages,
-Codeberg Pages, a mirror, a self-hosted bare repo — then serves the site. It uses
-[go-git](https://github.com/go-git/go-git) (pure Go), so **no `git` binary is required**.
+The `git` driver replaces the destination branch with a single commit containing the current build. A service such as GitHub Pages can serve that branch directly. Colophon stages the files in a temporary repository and pushes with [go-git](https://github.com/go-git/go-git).
 
-Because each publish is a fresh orphan commit, the branch always mirrors exactly the current
-build — there's no history to drift and no stale files to prune. It never touches your working
-tree: the build is staged in a temp repo and pushed from there.
+> [!warning] Choose a dedicated branch
+> Each publish force-pushes the new build and replaces the branch history. Keep your source files on a different branch.
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
@@ -184,7 +165,7 @@ tree: the build is staged in a temp repo and pushed from there.
 | `gitlab.com` | `me/site` | `https://me.gitlab.io/site/` |
 | `codeberg.org` | `me/pages` | `https://me.codeberg.page/` |
 
-Anything else (a self-hosted host, a custom domain via a `CNAME`) resolves no URL — set
+Anything else (a self-hosted host, a custom domain via a `CNAME`) resolves no URL. Set
 `public_url` explicitly.
 
 ### GitHub Pages
@@ -227,7 +208,7 @@ GitLab serves Pages from a CI job, so the branch is whatever your `pages:` job b
 
 ### Any git remote
 
-`git` is not GitHub-specific — push to a mirror, a self-hosted Forgejo/Gitea, or a local bare
+You can push to a mirror, a self-hosted Forgejo/Gitea, or a local bare
 repo (handy for tests). Set `public_url` since the host is unknown:
 
 ```yaml
@@ -244,9 +225,7 @@ local path needs neither.
 
 ## Run any CLI: the `command` publisher
 
-When no built-in driver fits, the `command` driver runs an arbitrary CLI against the built tree
-— so any deploy tool that takes a directory (surge, Netlify, Vercel, Wrangler, exe.dev, Azure
-SWA, `rsync`, `scp`, `aws s3 sync`, a bespoke script) is a publisher with no driver of its own.
+Use the `command` driver to pass the built directory to a deployment tool such as Netlify, Vercel, Wrangler or `rsync`.
 
 colophon materialises the (routed) tree to a temp directory and runs your command there, with
 the directory as its working dir, the parent environment inherited (so the tool's own token var
@@ -256,7 +235,7 @@ flows through), `COLOPHON_*` context injected, and `CI=true`. A non-zero exit fa
 publishers:
   - id: surge
     driver: command
-    command: ["surge", "{dir}", "myblog.surge.sh"]   # argv list — never a shell
+    command: ["surge", "{dir}", "myblog.surge.sh"]   # argument list
     public_url: "https://myblog.surge.sh"            # SURGE_TOKEN comes from the env
 
   - id: rsync
@@ -266,8 +245,7 @@ publishers:
     public_url: "https://www.example.com"
 ```
 
-The command is an **argv list executed directly — never through a shell**, so there's no shell
-injection surface. For a one-liner with pipes or `&&`, make the shell explicit:
+Colophon runs the argument list directly. For shell syntax such as pipes or `&&`, invoke the shell explicitly.
 `["sh", "-c", "aws s3 sync {dir} s3://bucket --cache-control max-age=3600"]`.
 
 **Interpolation.** Every argument is interpolated with `{placeholder}` tokens drawn from your own
@@ -280,19 +258,12 @@ Per-environment `overrides` vary any setting, so one `command` publisher can tar
 production. The same values are exposed as `COLOPHON_OUTPUT_DIR` / `COLOPHON_MANIFEST` /
 `COLOPHON_PUBLIC_URL` / … env vars.
 
-> **Secrets stay in the environment.** colophon never injects a token into the command line — the
-> child inherits the environment and the target tool reads its own `$SURGE_TOKEN` / `$VERCEL_TOKEN`
-> there, matching colophon's env-only rule and the deploy-CLI best practice of keeping credentials
-> out of argv (where they'd leak into process listings and shell history). The command runs with
-> your privileges from your own config — same trust as a Makefile — and is gated behind
-> `--allow-publish` like every deploy.
+> [!tip] Keep credentials out of the argument list
+> The program inherits your environment and runs with your privileges. Let it read a token such as `$SURGE_TOKEN` directly. Command arguments can appear in process listings and shell history.
 
 ## Per-environment overrides
 
-An environment can override any publisher *setting* via `overrides`, keyed by publisher id —
-so one publisher definition serves several environments. For example, a single `local`
-publisher can write a **distinct output directory per environment** (handy for previewing a
-different theme side by side) without defining a publisher per env:
+Use `overrides` with a publisher ID to change one setting for a particular environment. For example, a single local publisher can write two versions of the site to different directories.
 
 ```yaml
 publishers:
@@ -380,7 +351,7 @@ becomes a redirect depends on the host:
 | Host | Result |
 |------|--------|
 | Cloudflare Pages, Netlify, GitLab Pages | real **301** from `_redirects` |
-| S3 static-website hosting | real **301** — the `s3` publisher sets the object redirect header on publish |
+| S3 static-website hosting | real **301** because the `s3` publisher sets the object redirect header on publish |
 | Cloudflare R2, bare S3/MinIO, local | client-side **meta-refresh** stub (no in-bucket redirects) |
 | GitHub Pages | client-side **meta-refresh** stub; the `.nojekyll` is what keeps `_search/` and the stubs from being stripped |
 
@@ -403,30 +374,13 @@ sites:
           - https://pubsubhubbub.appspot.com/   # Google's public hub (or run your own)
 ```
 
-The ping is best-effort: it runs only on a real deploy (a public `base_url`, not gated), and a hub
-that's slow or down only logs a `WEBSUB … ping failed` line — it never fails the publish. No hubs
-configured → nothing is advertised or pinged.
+Colophon contacts configured hubs only on a real deployment with a public `base_url`. If a hub fails to respond, the log shows `WEBSUB … ping failed` and the deployment continues.
 
 ## On-site search
 
-colophon builds a **static search index** at build time — a sharded, content-addressed BM25 index
-a tiny browser reader queries client-side (no server, no service). Enable it per site with the
-`search` stanza:
+Follow [Site search](site-search.md) to enable and test the search box.
 
-```yaml
-sites:
-  - id: main
-    search:
-      mode: lexical     # off (default) | lexical
-      fuzzy: true       # opt-in typo tolerance (trigram + Levenshtein); roughly doubles the index
-```
-
-The string shorthand `search: lexical` still works (equivalent to `mode: lexical`, no fuzzy).
-
-- **`mode`** — `lexical` turns search on; omitted/`off` leaves it out entirely (no index, no box).
-- **`fuzzy`** — when on, a query token that finds no exact/**prefix** match falls back to
-  typo-tolerant matching (so "wikilnk" finds "wikilinks"). It's opt-in because the trigram index
-  it needs roughly doubles the index size — a cost a low-bandwidth search shouldn't pay unasked.
+The browser searches the files under `_search/`. Choose `search: lexical` for exact and prefix matches. Enable `fuzzy` to find words with small spelling errors. This roughly doubles the index size.
 
 Results are **prefix-matched** by default ("wiki" → "wikilinks"), with query-aware highlighting
 and an occurrence count. The index + reader ship only when search is on, under `_search/`; a theme
@@ -434,7 +388,7 @@ renders the box (the `press`, `press-gazette` and `press-broadsheet` themes incl
 the same engine from the CLI (always fuzzy), in text or `--json`.
 
 For large sites, the index can be **routed to an object store** to keep it off a Pages-style file
-budget — see [Routing the search index](#routing-the-search-index) below (it also covers the CORS
+budget. See [Routing the search index](#routing-the-search-index) below (it also covers the CORS
 that a cross-origin index needs, set automatically by `--create`).
 
 ### Search across two Colophon sites
@@ -461,9 +415,7 @@ When the index lives on a CDN, discovery reads the manifest from the descriptor�
 
 ## Routing assets to an object store
 
-Shipping large or numerous images with a Pages/Workers deployment can exhaust its file
-budget. **Routing** sends matching paths to a different publisher — typically images to an
-object store — and rewrites their URLs to that store's public base.
+If your host limits the number or size of files, send large assets to an object store. A route selects files by path and rewrites their URLs to point at the store.
 
 ```yaml
 sites:
@@ -491,16 +443,14 @@ How it works:
 2. **Publish** partitions the tree: the route's publisher (`r2`) receives only the matched
    files; every other publisher (`cf`) receives the unrouted remainder.
 
-The route's URL is resolved as: the route's own `base_url`, else the target publisher's
-`public_url`, else — on `publish`, for Cloudflare R2 with a `CLOUDFLARE_API_TOKEN` — the
-bucket's **auto-discovered** URL (a connected custom domain, preferring the shortest, else
-the `r2.dev` managed URL). So `publish --create` provisions the bucket, enables `r2.dev`,
+Colophon uses the route’s `base_url` first, then the target publisher’s `public_url`. When publishing to R2 with a `CLOUDFLARE_API_TOKEN`, it can also discover the shortest connected custom domain or
+the `r2.dev` managed URL. Running `publish --create` provisions the bucket, enables `r2.dev`,
 and images serve from it with no URL in config; connect a custom domain later and the next
 publish prefers it automatically.
 
 A rule is **inactive until a URL resolves _and_ its publisher is deploying** in the
 environment. With nothing resolvable, routing is a no-op: images stay co-located and the
-whole tree goes to the default publisher — so local builds and previews work with no object
+whole tree goes to the default publisher, so local builds and previews work with no object
 store configured.
 
 ### Routing the search index
@@ -514,8 +464,5 @@ routing:
     publisher: r2
 ```
 
-When routed, colophon points the browser reader at the store's URL automatically (the
-`search_base` it emits follows the route). Because the reader loads the index with `fetch()` and
-imports `search.js` as a module — neither CORS-exempt — the bucket must allow cross-origin `GET`;
-`publish --create` sets that policy for you (see [Provisioning](#provisioning-with---create)).
+The browser fetches the index and imports `search.js` from the store. Allow cross-origin GET requests on the bucket. See [Provisioning](#provisioning-with---create) for automatic setup.
 Unrouted, the index stays on the same origin and no CORS is involved.

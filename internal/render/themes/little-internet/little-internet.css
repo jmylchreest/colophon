@@ -102,8 +102,9 @@ html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; 
 }
 
 /* The folded selector enhances the Press radios once the shared preference is ready. */
-.paper-menu { position: relative; z-index: 30; width: 8rem; flex: none; }
-.js .appearance[hidden], .paper-menu[hidden] { display: none; }
+.paper-picker { position: relative; z-index: 30; flex: none; }
+.paper-menu { position: relative; width: 9.75rem; }
+.js .appearance[hidden], .paper-picker[hidden] { display: none; }
 .paper-menu :is(summary,button) {
   --paper: #ffdb69;
   --ink: #231834;
@@ -121,16 +122,46 @@ html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; 
   cursor: pointer;
   border-radius: 0;
 }
-.paper-menu summary { list-style: none; }
+/* Reserve the right edge of the sheet for a separate keyboard target. */
+.paper-menu summary { list-style: none; padding-right: 62px; }
 .paper-menu summary::-webkit-details-marker { display: none; }
-/* System previews the device preference even when the page has a manual override. */
+
 .paper-menu [data-mode="dark"] {
   --paper: #1b152a; --ink: #fff7e1; --fold: #ffda62;
 }
-@media (prefers-color-scheme: dark) {
-  .paper-menu [data-mode="system"] {
-    --paper: #1b152a; --ink: #fff7e1; --fold: #ffda62;
-  }
+.paper-system {
+  position: absolute;
+  top: 0;
+  right: 11px;
+  width: 44px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+.paper-system svg {
+  box-sizing: content-box;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 5px;
+}
+.paper-system:disabled { cursor: default; }
+.paper-system:disabled svg { color: color-mix(in srgb, var(--muted) 62%, transparent); }
+.paper-system:enabled svg {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 1px 2px #16093130;
+}
+.paper-system:enabled:hover svg { color: var(--on-accent); background: var(--accent); }
+.paper-picker :is(summary,button):focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .paper-system:disabled svg { color: GrayText; }
+  .paper-system:enabled svg { color: ButtonText; }
 }
 .paper-menu :is(summary,button)::before {
   content: "";
@@ -157,7 +188,6 @@ html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; 
   border-radius: 0;
 }
 .paper-menu :is(summary,button):hover { text-decoration: underline; text-underline-offset: .2em; }
-.paper-menu button:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .paper-menu summary svg { transition: transform .18s; }
   .paper-options button { transform-origin: top center; }
@@ -167,10 +197,16 @@ html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; 
 }
 
 /* Press clips the collapsing navigation panel. Reserve space for both sheets inside it. */
-.menu-foot:has(.paper-menu:not([hidden])) { flex-direction: column; }
-.menu-foot:has(.paper-menu:not([hidden])) .menu-foot-label { display: none; }
+.menu-foot:has(.paper-picker:not([hidden])) { flex-direction: column; }
+.menu-foot:has(.paper-picker:not([hidden])) .menu-foot-label { display: none; }
 .menu-foot .paper-options { position: static; margin-block: .55rem .25rem; }
 @media (max-width: 25rem) {
-  .paper-menu { width: 7rem; }
-  .paper-menu summary { font-size: .95rem; }
+  .paper-menu { width: 8.75rem; }
+  .paper-menu summary { font-size: .95rem; padding-left: .7rem; }
 }
+
+/* The accent becomes yellow at night, so the controls need the paired ink. */
+.post-audio.ap-ready { background: var(--surface); padding: 1rem; border-radius: 1rem; }
+.post-audio .ap-toggle { color: var(--on-accent); width: 48px; height: 48px; }
+.post-audio figcaption { font: 700 1rem/1.4 var(--display); letter-spacing: normal; text-transform: none; }
+.post-audio .ap-time { font-size: .9rem; }

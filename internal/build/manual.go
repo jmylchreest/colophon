@@ -486,14 +486,24 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 }
 
 func (m *manualCollection) versionsFor(base, slug, current string) []map[string]any {
-	var versions []map[string]any
-	for i := len(m.releases) - 1; i >= 0; i-- {
-		r := m.releases[i]
+	versions := make([]map[string]any, 0, len(m.releases))
+	add := func(r manualRelease) {
 		dest := slug
 		if !r.slugs[slug] {
 			dest = ""
 		}
 		versions = append(versions, map[string]any{"label": r.version, "branch": r.branch, "url": base + r.route(dest), "current": current == r.version, "overview": dest != slug})
+	}
+	// Keep development branches in configured order, then show the newest release first.
+	for _, r := range m.releases {
+		if r.branch != "" {
+			add(r)
+		}
+	}
+	for i := len(m.releases) - 1; i >= 0; i-- {
+		if m.releases[i].branch == "" {
+			add(m.releases[i])
+		}
 	}
 	return versions
 }

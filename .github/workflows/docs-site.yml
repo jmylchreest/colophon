@@ -34,6 +34,15 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/colophon" ./cmd/colophon
           go run ./tools/gendocs -bin "$RUNNER_TEMP/colophon"
+      - name: Check the brand and build the example without generation
+        run: |
+          tools/sync-brand --check
+          cd docs/assets/examples
+          "$RUNNER_TEMP/colophon" build
+          for file in index.html images/hero.webp images/basil-sprig.webp reading.mp3 reading.mp3.json; do
+            test -s "public/first-leaves/$file"
+          done
+          grep -Fq 'data-audioplayer' public/first-leaves/index.html
       - name: Check editions and render both the reference and manual
         working-directory: site
         run: |
@@ -41,6 +50,8 @@ jobs:
           "$RUNNER_TEMP/colophon" build
           test -s public/docs/branches/dev/index.html
           test -s public/cli/index.html
+          test -s public/guides/writing/assets/first-leaves.webp
+          grep -Fq 'class="search search-inline"' public/index.html
           test -s public/guides/groups/index.html
           grep -Fq 'href="/groups/changelog/"' public/index.html
           grep -Fq 'href="/releases/v0-0-41/"' public/groups/changelog/index.html

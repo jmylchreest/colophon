@@ -1,22 +1,19 @@
-# How to show webmentions (replies, likes, reposts)
+# Show replies on a post
 
-> Status: **shipped.** The full flow works: the `<link rel="webmention">` tag, `rel=me`,
-> microformats2, `webmention send`, and the receive/display layer — `webmention fetch`/`publish`, the
-> `display.mode` (live/asset/disabled), the themed responses block, and a committed glob blocklist
-> with the `colophon-moderate-mentions` skill. See [../design/webmention.md](../design/webmention.md).
+A webmention tells your site that someone has linked to one of your articles. A service such as [webmention.io](https://webmention.io) receives those notifications while your site stays static.
 
-Webmentions let other sites' replies/likes/reposts appear under your posts — "comments without a
-database." A static site can't receive POSTs, so a hosted receiver ([webmention.io](https://webmention.io))
-collects them and colophon pulls them in at build/refresh time.
+> [!assistant] AI assistant tip
+> “Review recent webmentions for recurring spam. Show me a proposed rule and which replies it would hide before changing anything.”
+>
+> [Use the colophon-moderate-mentions skill](../skills.md#install-the-skills)
 
-## Steps
+## Connect a receiver
 
 1. **Sign in to [webmention.io](https://webmention.io)** via IndieAuth, which needs `rel="me"` on the
    **exact URL you sign in with**, linking *bidirectionally* to a provider it can authenticate
    (GitHub is the easy path). colophon emits an author's `rel="me"` (all of their `urls:`) in the
    `<head>` of **their posts and their author feed page**, so:
-   - Sign in with your **author feed page** — `https://example.com/authors/<your-id>/` — not the bare
-     domain (the home page lists all authors, so it has no `rel="me"`).
+   - Use your author page, for example `https://example.com/authors/rowan/`. The home page can list several authors.
    - Make the link **bidirectional**: set your GitHub profile's *website* field to that **same**
      author-page URL (colophon already emits `rel="me"` → your GitHub from your `urls:`).
 
@@ -28,14 +25,13 @@ collects them and colophon pulls them in at build/refresh time.
    federation:
      indieweb:
        webmention:
-         receiver: https://webmention.io/yourdomain/webmention  # emitted as <link rel="webmention"> (shipped)
-         driver: jf2                                            # reader driver (read API); planned
+         receiver: https://webmention.io/yourdomain/webmention
+         driver: jf2
+         token: "{env:WEBMENTION_IO_TOKEN}"
          display:
-           mode: asset                                          # live | asset | disabled (planned)
-   # export WEBMENTION_IO_TOKEN=...   (CI secret)
+           mode: asset
    ```
-3. **Build** — colophon emits `<link rel="webmention">` site-wide today; the per-post responses block
-   (and `fetch`/`publish` below) are the planned display layer.
+3. Set `WEBMENTION_IO_TOKEN` in your environment. Build and publish the site. Check the page source for `<link rel="webmention">`.
 4. **Pull mentions in:**
    ```sh
    colophon webmention fetch        # writes _mentions/<post>.json (the display data)
@@ -43,20 +39,20 @@ collects them and colophon pulls them in at build/refresh time.
    ```
    JS-rendered themes fetch that asset live, so a scheduled `webmention publish` keeps responses
    fresh **without rebuilding the site**. (No-JS/text themes show them as of the last build.)
-5. **Send webmentions** when *you* link to others, so you show up in their comments *(shipped)*:
+5. **Send webmentions** when *you* link to others, so you show up in their comments:
    ```sh
    colophon webmention send --env production   # run AFTER publish; the source URLs must be live
    ```
    It scans the built output's outbound links (per page's canonical URL), discovers each target's
    endpoint, and POSTs. A sent-cache (`.colophon/cache/webmention-sent.json`) makes re-runs send only
    new links and re-ping removed ones. `--dry-run` reports without sending.
-6. **(Optional) Social replies via Bridgy** — connect your silo accounts at <https://brid.gy>; it
+6. **(Optional) Social replies via Bridgy**. Connect your silo accounts at <https://brid.gy>; it
    backfeeds replies/likes from Mastodon/Bluesky to your webmention.io endpoint, so they appear the
    same way. No extra colophon config.
 
 ## Notes
 
-- Self-hosting: webmention.io is open source, or use a JF2-compatible receiver — point `source:` at
+- Self-hosting: webmention.io is open source, or use a JF2-compatible receiver. Point `source:` at
   its API (`driver: jf2`).
 - Privacy/spam: drop spam with a committed glob blocklist at `.colophon/webmention-block.yml`
   (by domain/url/author/content/type), applied at `fetch` and shipped to the browser in `live` mode.

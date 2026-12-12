@@ -1,6 +1,8 @@
 ---
 name: colophon-write
 description: Write a new blog post (or page) for a colophon site in a chosen author's byline and persona's voice. Use when the user asks to draft, write, or create a new post/article/entry for their colophon blog. colophon supplies the voice context and scaffolds the file; you write the prose.
+metadata:
+  short-description: Draft a post or page with your chosen author and persona.
 ---
 
 # Write a colophon post

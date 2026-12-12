@@ -52,30 +52,39 @@ function attachSearch(federation) {
 
   function open() {
     panel.hidden = false;
-    toggle.setAttribute('aria-expanded', 'true');
+    toggle?.setAttribute('aria-expanded', 'true');
     input.setAttribute('aria-expanded', 'true');
     input.focus();
   }
   function close() {
     panel.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
+    toggle?.setAttribute('aria-expanded', 'false');
     input.setAttribute('aria-expanded', 'false');
   }
   function isTyping(el) {
     return el && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
   }
 
-  toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+  if (toggle) {
+    toggle.addEventListener('click', () => (panel.hidden ? open() : close()));
+  } else {
+    // Inline themes keep the input visible when results are dismissed.
+    const resume = () => { if (panel.hidden && input.value.trim()) open(); };
+    input.addEventListener('focus', resume);
+    input.addEventListener('click', resume);
+    document.addEventListener('focusin', e => { if (!root.contains(e.target)) close(); });
+  }
 
   document.addEventListener('keydown', (e) => {
     // "/" focuses search from anywhere — unless the user is already typing in a field.
     if (e.key === '/' && !isTyping(e.target)) {
       e.preventDefault();
-      if (panel.hidden) open();
+      if (toggle && panel.hidden) open();
       else input.focus();
     } else if (e.key === 'Escape' && !panel.hidden) {
       close();
-      toggle.focus();
+      e.preventDefault();
+      toggle?.focus();
     }
   });
   document.addEventListener('click', (e) => {
@@ -95,6 +104,7 @@ function attachSearch(federation) {
   }
 
   input.addEventListener('keydown', (e) => {
+    if (panel.hidden) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActive(active + 1);
@@ -113,6 +123,10 @@ function attachSearch(federation) {
     clearTimeout(timer);
     const mine = ++seq;
     render([], '');
+    if (!toggle) {
+      if (!input.value.trim()) return close();
+      open();
+    }
     timer = setTimeout(() => run(mine), 120);
   });
 

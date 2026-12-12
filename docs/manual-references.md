@@ -1,3 +1,12 @@
+---
+group: sidebar
+position: 304
+theme:
+  hints:
+    label: Source and API references
+    section: Shape your site
+---
+
 # Source code and HTTP references in a manual
 
 Use a top-level fenced block to include a file from the manual source directory. The build resolves paths relative to the Markdown file. A page in `guides/` can use `../assets/` to reach a shared file. Keep the inputs in source control alongside the Markdown. Each input must be a regular UTF-8 text file of at most 4 MiB. The build rejects external files, hidden paths and symlinks.

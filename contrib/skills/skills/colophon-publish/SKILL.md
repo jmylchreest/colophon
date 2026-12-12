@@ -1,6 +1,8 @@
 ---
 name: colophon-publish
 description: Preview, validate, and publish a colophon site — run doctor, build, serve a local preview, and deploy to the configured publishers. Use when the user asks to preview, build, check, deploy, or publish their colophon blog.
+metadata:
+  short-description: Check a build, preview the site or deploy after you approve.
 ---
 
 # Preview & publish a colophon site

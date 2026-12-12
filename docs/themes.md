@@ -1,34 +1,24 @@
+---
+group: sidebar
+position: 300
+theme:
+  hints:
+    label: Themes
+    section: Shape your site
+---
+
 # Themes
 
-A theme turns colophon's page data into HTML. Themes are
-[pongo2](https://github.com/flosch/pongo2) templates (Jinja2/Django syntax) plus static
-assets. Choose a built-in theme.
+To try a different look, change the `theme` field in your site entry and run `colophon serve --showcase`. Open the showcase link to see how the same article looks with photographs, code, tables and audio.
 
-- **`press`** is the default. Selecting `default` also selects Press.
-- **`little-internet`** uses Press layouts with warm paper, violet ink, a dark palette
-  and self-hosted fonts. Set `theme: little-internet` on your site.
-- **`minimal`** — plain, readable text. No JavaScript and no web fonts; rich blocks show as
-  their raw source (the [raw-block contract](content.md#the-raw-block-contract-progressive-enhancement)).
+Press is the default. Choose `little-internet` for a warm paper background, violet ink and self-hosted fonts. Choose `minimal` for plain text without JavaScript or web fonts. It displays the [source of rich blocks](content.md#the-raw-block-contract-progressive-enhancement).
 
 More themes (`flux`, `signal`, `obsidian`) live in [`contrib/themes/`](#community-themes-contribthemes)
 and are installed by copying them into your project.
 
-## Per-entry presentation
-
-Read `theme.hints` on the current page and `item.theme.hints` on an entry in a listing or menu. Document the keys your theme recognises and provide defaults for entries without hints. See [Theme hints in Markdown](content.md#theme-hints-in-markdown) for YAML and template examples.
-
-## Colour preference
-
-Press and its variants offer Light, Dark and System in the theme menu. System follows changes to the device preference and clears any saved override. A saved Light or Dark choice follows the reader between pages. The selector supports arrow keys and respects reduced motion.
-
-Project themes with custom navigation can include `{% include "layouts/appearance-head.html" %}` in the document head and `{% include "layouts/appearance.html" %}` in the navigation. Little Internet presents the current choice on a folded page. Opening it shows the other two choices. System previews the device palette even when the reader has chosen a different theme. Use the arrow keys to move, Enter to choose and Escape to close. With reduced motion, both pages appear immediately.
-
-Override `layouts/appearance.html` in a project theme to change the presentation. To use the original Press selector, put `{% include "layouts/appearance-radios.html" %}` in that override. Both presentations use the shared Press preference and system detection.
-
 ## Selecting a theme
 
-Set it on the site, and optionally override it per environment — handy for previewing a theme
-before promoting it to production:
+Set a theme for the whole site or try a different one in a single environment. Here the production site keeps its usual theme while the text preview uses Minimal.
 
 ```yaml
 sites:
@@ -50,6 +40,26 @@ colophon build --env text     # builds public/ with the minimal theme
 colophon serve                # serves every environment, each with its own theme
 ```
 
+## Per-entry presentation
+
+Read `theme.hints` on the current page and `item.theme.hints` on an entry in a listing or menu. Document the keys your theme recognises and provide defaults for entries without hints. See [Theme hints in Markdown](content.md#theme-hints-in-markdown) for YAML and template examples.
+
+## Audio player
+
+The Press page template includes `{% include "components/audio.html" %}`. Little Internet inherits it. Use that partial once when replacing the page body if you want to reposition the player. It renders only when the page carries a recording. Inherit `layouts/press.html` to keep the player script and native controls fallback.
+
+See [Text-to-speech and audio players](text-to-speech.md) for an example with a transcript.
+
+## Colour preference
+
+Little Internet shows the active colour on a folded page. Choose **Light** or **Dark** to save a preference. The computer icon beside the arrow is dimmed while the colours match. When your choice differs from your device, the icon lights up. Press it to clear the saved choice and follow your device again.
+
+Use the arrow keys to move through the open dropdown, Enter to select and Escape to close. With reduced motion enabled, the choices appear immediately. Press offers the same preferences as three radio buttons.
+
+For custom navigation, include `{% include "layouts/appearance-head.html" %}` in the document head and `{% include "layouts/appearance.html" %}` in the navigation.
+
+Override `layouts/appearance.html` in a project theme to change the presentation. To use the original Press selector, put `{% include "layouts/appearance-radios.html" %}` in that override. Both presentations use the shared Press preference and system detection.
+
 ## Inspecting and ejecting themes
 
 ```sh
@@ -58,11 +68,7 @@ colophon themes eject minimal   # copies the built-in into themes/minimal/ to ed
 colophon themes eject default   # full default theme, incl. its vendored libraries
 ```
 
-`eject` writes a built-in theme to `themes/<name>/` in your project; the on-disk copy then
-overrides the built-in (use `--force` to overwrite an existing directory). It's the easiest
-way to start customising — eject, then edit only the files you care about. Ejecting an
-overlay theme (e.g. `press`) writes only *its own* files; the base theme's inherited assets
-stay in the binary and still resolve at build, so the eject stays small.
+Eject a theme to edit its files in `themes/<name>/`. Files in this folder take precedence over the built-in copies. Use `--force` only if you intend to overwrite your changes. An overlay such as Press inherits files from its base, so Colophon writes only the files the overlay supplies.
 
 ## Supplying your own theme
 
@@ -130,11 +136,11 @@ Because on-disk themes inherit `default`, a contrib theme only carries its own t
 
 | File | Role |
 |------|------|
-| `page.html` | Renders a single entry (post or page). **Required** — the default for every page type. |
+| `page.html` | Renders a single entry (post or page). The default for every page type. |
 | `index.html` | Renders the site index (post list). |
 | `<type>.html` | *Optional.* Renders entries of page type `<type>` (e.g. `project.html`); falls back to `page.html`. See [Page types](#page-types). |
 | `favicon.svg` | Default site icon (override per-site with `favicon:` pointing at a project file). |
-| `theme.yaml` | *Optional.* Theme metadata — a `description`, and `image.genai.system_prompt` (the house style for [generated images](image-generation.md#house-style-theme-system-prompt)). Not copied to the output. |
+| `theme.yaml` | *Optional.* Theme metadata includes a `description`, and `image.genai.system_prompt` (the house style for [generated images](image-generation.md#house-style-theme-system-prompt)). Not copied to the output. |
 | *anything else* | Any non-`.html` file is copied verbatim to the output root (CSS, JS, fonts, images). |
 
 Static assets keep their relative path: `themes/mytheme/vendor/app.js` is written to
@@ -142,22 +148,19 @@ Static assets keep their relative path: `themes/mytheme/vendor/app.js` is writte
 
 ### Page types
 
-Every entry has a **type**. By default it's derived from whether the entry has a date — a
-dated entry is a `post` (chronological: listed on the index, in feeds, on tag pages), a
-dateless one is a `page` (standing chrome: surfaced in the nav menu, not in the list/feeds).
+By default, a dated entry is a post and appears on the index, in feeds and on tag pages. An undated entry is a page and appears in the navigation menu.
 An author can override this with a `type:` in frontmatter (see
 [Authoring → page types](content.md#page-types)), including custom types like `project`.
 
-As a theme author you don't have to do anything: **every type renders with `page.html`** unless
-you opt in. When you want a type to look different, you have two ways — pick whichever suits.
+Every type uses `page.html` by default. To change how one type looks, give it its own template or add a condition to the shared template.
 
-**1. A dedicated template** — add `themes/<theme>/<type>.html`. An entry of that type renders
+**1. A dedicated template.** Add `themes/<theme>/<type>.html`. An entry of that type renders
 with it; any type without its own file falls back to `page.html`. The file is an ordinary
 single-entry template and receives the **same variables as `page.html`** (see the table below).
 For example, to give `type: project` entries a bespoke layout:
 
 ```html
-{# themes/mytheme/project.html — renders entries with `type: project` #}
+{# themes/mytheme/project.html renders entries with `type: project` #}
 <!doctype html>
 <html lang="{{ lang }}">
 <head>
@@ -175,14 +178,14 @@ For example, to give `type: project` entries a bespoke layout:
 </html>
 ```
 
-**2. Branch inside `page.html`** — the `page_type` variable holds the resolved type, so one
+**2. Branch inside `page.html`**. The `page_type` variable holds the resolved type, so one
 template can switch on it without a separate file:
 
 ```html
 {% if page_type == "project" %}
   <span class="badge">Project</span>
 {% elif page_type == "page" %}
-  {# a standing page — maybe hide the date/reading-time line #}
+  {# a standing page, so you can hide the date/reading-time line #}
 {% else %}
   <time>{{ date }}</time> · {{ read_time }} min
 {% endif %}
@@ -191,7 +194,7 @@ template can switch on it without a separate file:
 **Placement.** A custom type is *listed* (post-like) by default; the built-in `page` is the default
 *standing* (nav) type. So `type: page` makes a dated entry standing (it appears in `nav_pages`,
 not in the index list or feeds), and `type: post` makes a dateless one listed. You don't render
-the nav/list yourself per type — the build routes entries into `nav_pages` (standing) vs `pages`
+the nav/list yourself per type. The build routes entries into `nav_pages` (standing) vs `pages`
 (listed) for you; your per-type template only styles the single entry.
 
 ### Standing-page navigation
@@ -285,20 +288,23 @@ advertise the group's feeds.
 
 ## The templating language
 
-Templates are [pongo2](https://github.com/flosch/pongo2) — Jinja2/Django syntax:
+Templates are [pongo2](https://github.com/flosch/pongo2) templates with Jinja2/Django syntax.
 
 - `{{ value }}` prints a value (HTML-escaped by default).
-- `{{ value|safe }}` prints pre-rendered HTML **without** escaping — required for `content`,
+- `{{ value|safe }}` prints pre-rendered HTML **without** escaping, as required for `content`,
   `feed_head` and `seo_head`.
 - `{% if x %}…{% elif y %}…{% else %}…{% endif %}` and `{% for item in list %}…{% endfor %}`.
 - Filters chain with `|`, e.g. `{{ title|default:site_title }}`, `{{ tags|length }}`.
-- `{# comment #}` (keep it on one line — pongo2 rejects a newline inside `{# … #}`).
+- `{# comment #}` (keep it on one line because pongo2 rejects a newline inside `{# … #}`).
 
 > **Always prefix internal links with `{{ base_path }}`** (`{{ base_path }}style.css`,
 > `{{ base_path }}{{ p.url }}`). `base_path` makes the theme work whether the site is served
 > from `/` or a sub-path.
 
 ## Template variables
+
+Use `manual_versions` to link to other versions of the manual. Each entry has a `label`, `url`, `branch`, `current` and `overview`. On a manual page, the link points to the same article when available. If the article is missing, `overview` is true and the link opens the version’s home page. Shared guides and listings link to each version’s home page.
+
 
 ### `page.html` (a single post)
 
@@ -314,24 +320,24 @@ Templates are [pongo2](https://github.com/flosch/pongo2) — Jinja2/Django synta
 | `seo_head` | Full SEO `<head>`: canonical, robots, Open Graph, Twitter, JSON-LD. `{{ seo_head\|safe }}`. |
 | `analytics_head` | Analytics provider markup (statsfactory beacon and/or GA loader). Output once before `</body>` with `{{ analytics_head\|safe }}`. Empty when the site configures no analytics. See [Analytics](#analytics). |
 | `glossary_head` | Glossary styles + decorator `<link>`/`<script>`. Output once before `</body>` with `{{ glossary_head\|safe }}`. Empty unless the page uses a glossary term. See [Glossary](#glossary). |
-| `lang` | The page's BCP-47 language tag — put it on `<html lang="{{ lang }}">`. |
+| `lang` | The page's BCP-47 language tag. Put it on `<html lang="{{ lang }}">`. |
 | `favicon` | Favicon filename, or empty. |
 | `hero` | Hero banner URL (page-relative, or absolute when routed), or empty. |
 | `hero_alt`, `hero_style` | Hero alt text, and a ready `object-fit`/`object-position` style string (may be empty). Use as `alt="{{ hero_alt }}"`{% if hero_style %} `style="{{ hero_style }}"`{% endif %}. |
 | `image`, `image_abs` | Preview image href; absolute preview URL for `og:image`. |
 | `image_alt`, `image_style` | Card-image alt text and `object-fit` style (the index list items carry `image_alt`/`image_style` too). |
-| `tags` | List of `{name, url}` — linked tag chips. Prefix nothing; `url` is ready to use. |
+| `tags` | List of `{name, url}` pairs for linked tag chips. Prefix nothing; `url` is ready to use. |
 | `category` | Primary category string (first category, else first tag, else empty). |
 | `read_time` | Estimated reading time in whole minutes (integer). |
 | `toc` | List of `{level, id, text}` headings, for a table of contents. |
-| `page_type` | The resolved page type (`post`, `page`, or a custom value) — for branching within a shared template. |
+| `page_type` | The resolved page type (`post`, `page`, or a custom value) for branching within a shared template. |
 | `draft`, `embargoed`, `embargo_until` | Preview-only flags for not-yet-public posts. |
-| `has_code`, `has_math`, `has_mermaid` | True when the post uses that block type — load the matching library only when set. |
+| `has_code`, `has_math`, `has_mermaid` | True when the post uses that block type. Load the matching library only when set. |
 | `author_name`, `author_initials`, `author_bio`, `author_url`, `author_avatar` | Author h-card fields for the byline (empty when unset). `author_avatar` is a ready-to-use `src`: a file-path avatar is published to `/assets/<name>` and emitted root-anchored (or as the object-store URL when routed); `data:`/`http(s)://` and `gravatar` avatars resolve to a URL that passes through. |
 | `has_audio`, `audio`, `audio_type` | True when the post has an audio reading (recorded or generated TTS); `audio` is its URL and `audio_type` its MIME. See [Audio, video & downloads](#audio-video--downloads). |
 | `audio_listen`, `audio_play`, `audio_pause` | Localised player UI strings (figcaption + play/pause aria-labels), in the page's language. Present only when `has_audio`. |
-| `has_attachments`, `attachments`, `attachments_html` | Downloads. `attachments_html` is a ready-to-drop-in, no-JS block (`{{ attachments_html\|safe }}`); `attachments` is the structured list — `{url, label, description, name, type, type_label, size, bytes, source_url, view, filename}` — if you'd rather build your own. `has_attachments` is the flag. See [Audio, video & downloads](#audio-video--downloads). |
-| `mentions_enabled`, `has_mentions`, `mentions`, `mentions_html`, `mentions_attrs`, `mentions_src` | Webmentions (replies/likes/reposts). What's populated depends on the site's `display.mode` — see [Webmentions](#webmentions-responses). |
+| `has_attachments`, `attachments`, `attachments_html` | Downloads. `attachments_html` is a ready-to-drop-in, no-JS block (`{{ attachments_html\|safe }}`); `attachments` is the structured list of `{url, label, description, name, type, type_label, size, bytes, source_url, view, filename}` entries if you'd rather build your own. `has_attachments` is the flag. See [Audio, video & downloads](#audio-video--downloads). |
+| `mentions_enabled`, `has_mentions`, `mentions`, `mentions_html`, `mentions_attrs`, `mentions_src` | Webmentions (replies/likes/reposts). What's populated depends on the site's `display.mode`. See [Webmentions](#webmentions-responses). |
 | `has_syndication`, `syndication`, `syndication_html` | "Also posted on…" links from the post's `syndication:` frontmatter (absolute URLs). `syndication_html` is a no-JS drop-in of mf2 `u-syndication` links (`{{ syndication_html\|safe }}`, empty when none); `syndication` is the raw URL list to build your own. |
 
 ### `index.html` (the post list, and per-tag pages)
@@ -339,11 +345,17 @@ Templates are [pongo2](https://github.com/flosch/pongo2) — Jinja2/Django synta
 | Variable | Description |
 |----------|-------------|
 | `lang`, `site_title`, `base_path`, `base_url`, `feed_head`, `favicon`, `analytics_head` | As above. (Listing pages carry no prose, so no `glossary_head`.) |
-| `heading` | Page heading — the site title on the home page, or `Tagged “<name>”` on a tag page. |
-| `tagline` | The site's optional `tagline:`, for a hero lede under the title. Empty when unset — guard with `{% if tagline %}`. |
+| `heading` | Page heading. This is the site title on the home page, or `Tagged “<name>”` on a tag page. |
+| `tagline` | The site's optional `tagline:`, for a hero lede under the title. Empty when unset. Guard with `{% if tagline %}`. |
 | `seo_head` | The listing's SEO `<head>` block (canonical, Open Graph/Twitter, JSON-LD). Emit with `{{ seo_head\|safe }}`. |
 | `feeds` | List of `{label, href}` for subscribe links. |
 | `pages` | List of posts: `{title, url, date, draft, embargoed, embargo_until, image, image_alt, image_style, audio, has_audio, has_attachments, tags, series}`. Prefix `url` with `base_path`. Use `has_audio`/`has_attachments` to flag entries with media (see below). |
+
+### Look up a variable
+
+These names come from the initial context Colophon passes to the two templates. Individual views can add more, such as feeds on the home page.
+
+<!-- generated:variables -->
 
 ## Enhancing rich blocks
 
@@ -371,7 +383,7 @@ re-renders when `data-theme` changes (or when the system theme changes without a
 theme). Slide decks use the same renderer but only measure visible diagrams.
 
 Your theme is free to do something else with the same markup: load the libraries from a CDN,
-swap in a different highlighter, or — like the `minimal` theme — do nothing and let the raw
+swap in a different highlighter, or follow the example of `minimal` and let the raw
 text stand. The markup contract (`<pre class="mermaid">`, `<span class="math …">`,
 `<pre><code class="language-…">`, `<div class="callout …">`) does not change.
 
@@ -381,7 +393,7 @@ colophon resolves media; the theme decides how it looks. There are four touch-po
 
 **1. Inline video/audio embeds.** A body embed pointing at a media file (`![](demo.mp4)`,
 `![](clip.mp3)`) is rendered for you as `<video class="post-video" controls …>` or
-`<audio class="post-inline-audio" controls …>`. You only need to **style** them — make them
+`<audio class="post-inline-audio" controls …>`. You only need to make them
 responsive in your prose:
 
 ```css
@@ -391,7 +403,7 @@ responsive in your prose:
 
 **2. The audio reading + player.** When `has_audio` is set, a post has a podcast-style reading
 (recorded `audio_file:` or generated TTS). The build emits a shared, dependency-free
-`player.js` to the site root whenever any page has audio. Opt in with the markup contract — a
+`player.js` to the site root whenever any page has audio. Opt in with the following markup. Use a
 container marked `data-audioplayer` with the source and localised labels, plus the script:
 
 ```html
@@ -410,13 +422,13 @@ container marked `data-audioplayer` with the source and localised labels, plus t
 waveform (a `<src>.json` peaks sidecar when present, else peaks decoded from the audio in-browser
 on first play and cached, else live Web Audio, else idle); with JS off the native `<audio>` still
 plays. Style the enhanced parts via `.post-audio.ap-ready`,
-`.ap-toggle`, `.ap-wave`, `.ap-time` — see any bundled theme's CSS.
+`.ap-toggle`, `.ap-wave`, `.ap-time`. See any bundled theme's CSS.
 
-> The *content* of a generated reading is shaped by authoring hints — type-aware cues for
+> The *content* of a generated reading is shaped by authoring hints, including type-aware cues for
 > code/diagrams/tables, and `<notts>`/`<tts>` to hide or force text. Those are an author concern,
 > documented in [Authoring content](content.md); a theme doesn't handle them.
 
-**3. The downloads block.** The engine renders the whole Downloads list for you — a no-JS,
+**3. The downloads block.** The engine renders the whole Downloads list for you as a no-JS,
 semantic fragment with stable classes. Drop it in wherever you like (the bundled themes put it
 below the author box) and style it with CSS:
 
@@ -428,8 +440,8 @@ It emits `.post-downloads > .downloads-title + .downloads-list > .dl-item > a.dl
 `.dl-ico` (paperclip), `.dl-main` (`.dl-label` + optional `.dl-desc`) and `.dl-meta`
 (`.dl-type` badge + `.dl-size`). Style those classes to taste.
 
-Prefer your own markup? Ignore the fragment and loop the structured `attachments` list instead —
-each entry has `url`, `label`, `description`, `name`, `type`, `type_label`, `size`, `bytes`:
+Prefer your own markup? Ignore the fragment and loop the structured `attachments` list instead.
+Each entry has `url`, `label`, `description`, `name`, `type`, `type_label`, `size`, `bytes`:
 
 ```html
 {% if attachments %}<ul class="my-downloads">
@@ -443,7 +455,7 @@ each entry has `url`, `label`, `description`, `name`, `type`, `type_label`, `siz
 
 **4. Listing markers.** On `index.html`, each `pages` entry carries `has_audio` and
 `has_attachments`. The press and contrib themes show a small inert speaker / paperclip mark in
-the row's top-right corner so readers can spot posts with media at a glance — copy that pattern,
+the row's top-right corner so readers can spot posts with media at a glance. Copy that pattern,
 or surface it however suits your design:
 
 ```html
@@ -455,10 +467,7 @@ or surface it however suits your design:
 
 ## Microformats2 (IndieWeb)
 
-The bundled themes annotate posts with [microformats2](https://microformats.org/wiki/microformats2)
-— invisible class names that let other software (IndieWeb readers, Webmention senders, Bridgy)
-understand your content. It's pure markup: no JS, no config (the old `microformats` toggle was
-removed — it's always on). If you write your own theme, mirror the pattern so it stays parseable:
+The bundled themes use [microformats2](https://microformats.org/wiki/microformats2) classes so readers, Webmention senders and Bridgy can identify the author and content of a page. If you write your own theme, include the following classes.
 
 - Post page: the post container is `h-entry`, with `p-name` (title), `dt-published` (the `<time>`),
   `e-content` (the rendered body), a `u-url` permalink (`{{ permalink }}` is the absolute URL), and a
@@ -469,7 +478,7 @@ removed — it's always on). If you write your own theme, mirror the pattern so 
 
 When a theme splits the title/byline away from the body (e.g. a hero block), carry the stray
 properties into the `h-entry` root as hidden elements (`<data class="p-name" value="…">`, a hidden
-`<time class="dt-published">`) — see the `signal`/`obsidian` contrib themes.
+`<time class="dt-published">`). See the `signal`/`obsidian` contrib themes.
 
 ## Webmentions (responses)
 
@@ -477,27 +486,25 @@ properties into the `h-entry` root as hidden elements (`<data class="p-name" val
 > `federation.indieweb.webmention.display.mode` (and run `colophon webmention fetch`) to populate it.
 > See [Show webmentions](howto/webmentions.md).
 
-Webmentions are replies/likes/reposts from other sites, shown under a post. **The engine never
-decides how they render — it only exposes the data**, and the site picks a `display.mode`
-(`federation.indieweb.webmention.display.mode`). What the engine populates depends on that mode:
+Webmentions are replies, likes and reposts from other sites. The theme controls their appearance. The value of `federation.indieweb.webmention.display.mode` determines which data the template receives.
 
 | Variable | `live` | `asset` | `disabled` |
 |----------|--------|---------|-----------|
 | `mentions_enabled` | `true` (unless the post sets `webmentions: false`) | `true` (unless opted out) | **`false`** |
-| `has_mentions` | `false` — **not known at build** (JS fills the count) | accurate, from the synced list | `false` |
-| `mentions` | empty — no build-time data | structured list (bake your own) | empty |
+| `has_mentions` | `false` because the count is unknown at build time (JS fills the count) | accurate, from the synced list | `false` |
+| `mentions` | empty at build time | structured list (bake your own) | empty |
 | `mentions_html` | empty | engine-rendered drop-in block | empty |
 | `mentions_src` | the receiver's client-fetch endpoint | your published `_mentions/<post>.json` | unset |
 
-- **`live`** — the browser fetches the receiver directly; most realtime, no rebuild, but no
+- In **`live`** mode the browser fetches the receiver directly; most realtime, no rebuild, but no
   build-time data (so no count, no baking) and nothing for no-JS readers.
-- **`asset`** — the browser fetches *your* curated `_mentions/` asset (refreshed out-of-band by
+- In **`asset`** mode the browser fetches *your* curated `_mentions/` asset (refreshed out-of-band by
   `webmention publish`); because that list also exists at build, the engine fills `mentions` /
   `mentions_html` / `has_mentions`, so a theme **may bake** instead of relying on JS.
-- **`disabled`** — nothing is exposed or shipped, regardless of the per-post setting.
+- With **`disabled`**, nothing is exposed or shipped, regardless of the per-post setting.
 
 Always guard the block on `mentions_enabled` and keep it a **sibling of the content element**, never
-inside it (so it's never read aloud by the TTS reading — same rule as the author card/downloads).
+inside it (so it's never read aloud by the TTS reading, the same rule as the author card/downloads).
 
 **Progressive-enhancement block (what `press` uses).** Bake the asset-mode HTML server-side, then let
 the engine-emitted `mentions.js` refresh it (or, in `live` mode, populate it):
@@ -511,7 +518,7 @@ the engine-emitted `mentions.js` refresh it (or, in `live` mode, populate it):
 ```
 
 `mentions_attrs` is the engine-owned `data-mentions*` wiring (the source URL, plus `data-mentions-live`
-+ target + blocklist in `live` mode) — drop it in and the same markup works across modes and reader
++ target + blocklist in `live` mode). Drop it in and the same markup works across modes and reader
 drivers. With JS off (and `asset` mode) the baked `mentions_html` still shows; with JS on, `mentions.js`
 fetches and renders/refreshes.
 
@@ -538,7 +545,7 @@ and skips the script entirely.
 
 Responses, the "Also posted on…" (`u-syndication`) links, and the author h-card links show a small
 **brand icon** when colophon recognises the source silo (Bluesky, Mastodon, GitHub, X, Reddit,
-Hacker News, Threads, Flickr, LinkedIn, Tumblr, GitLab — else a generic website globe). These are
+Hacker News, Threads, Flickr, LinkedIn, Tumblr, GitLab, otherwise a generic website globe). These are
 glyphs in a tiny webfont, **`silos.woff2`**, that the engine emits at the site root (when responses
 are active) and renders into `<span class="silo">`. A theme just declares the face and styles the
 span:
@@ -549,19 +556,13 @@ span:
 ```
 
 The font is curated from Font Awesome (Brands + Solid) by
-[`contrib/scripts/silo-font`](../contrib/scripts/silo-font/) — re-run it to add a network or change
+[`contrib/scripts/silo-font`](../contrib/scripts/silo-font/). Run it to add a network or change
 the set. Detection (`host → silo`) lives in `internal/build/mentions.go` + `assets/mentions.js`, kept
 in sync with the font's `silos.json` codepoints.
 
 ## Analytics
 
-colophon owns the analytics clients; a theme's only job is to **include** them. When a site
-configures a provider (statsfactory and/or Google Analytics — see [analytics](analytics.md)),
-the build writes that provider's loader to the site root — `analytics-sf.js` for the cookieless
-statsfactory beacon, `analytics-ga.js` for the Google Analytics loader — and exposes the
-matching `<script>` markup (with each page's dimensions) as the `analytics_head` variable.
-
-A theme leverages both providers with one line, just before `</body>`:
+Include `analytics_head` before `</body>` to load the [analytics providers](analytics.md) configured for the site. Colophon writes the matching scripts to the site root.
 
 ```html
 {% if analytics_head %}{{ analytics_head|safe }}{% endif %}
@@ -569,7 +570,7 @@ A theme leverages both providers with one line, just before `</body>`:
 ```
 
 The theme never names a provider: `analytics_head` already contains whichever loaders are
-enabled (statsfactory, GA, both, or — when the site configures none — nothing, leaving the line
+enabled (statsfactory, GA, both, or nothing when the site configures none, leaving the line
 inert). Every built-in and contrib theme includes it; a JS-enabled custom theme should too.
 
 ## Glossary
@@ -583,7 +584,7 @@ A theme opts in with one line before `</body>` (right where the analytics line g
 </body>
 ```
 
-That's it — no per-theme CSS or JS needed:
+No additional CSS or JavaScript is required.
 
 - The **decorator and styles are engine-provided** (`glossary.js` + `glossary.css`, written to
   the site root). The decorator wraps terms in `<abbr class="gloss" data-gloss="…">` and shows
@@ -593,11 +594,11 @@ That's it — no per-theme CSS or JS needed:
   `--accent` for the underline and `--elevated`/`--text`/`--muted`/`--border` + `--serif`/`--sans`
   for the dictionary-stanza card (with neutral fallbacks for token-less themes).
 - To customise the look, **override `.gloss` and `.gloss-tip`** (and `.gloss-tip .gloss-term`
-  / `.gloss-def`) in your own stylesheet — e.g. `press` gives `.gloss` a light wavy underline.
+  / `.gloss-def`) in your own stylesheet, for example `press` gives `.gloss` a light wavy underline.
 - A **text-only / no-JS theme** simply omits the line: terms stay plain readable text, so the
   page still works correctly without the decorator (this is what `minimal` does).
 
-## Build a theme — step by step
+## Build a theme step by step
 
 The fastest route is to start from a built-in and change only what you want. A new theme
 inherits `default`, so you can ship as little as one CSS file.
@@ -631,7 +632,7 @@ That alone is a working theme. Everything below is optional, added when you want
 **3. Take over the post template.** Copy a built-in as a starting point, then edit it:
 
 ```sh
-colophon themes eject default   # writes themes/default/ — copy what you need into mytheme/
+colophon themes eject default   # writes themes/default/. Copy what you need into mytheme/
 ```
 
 A minimal `themes/mytheme/page.html`:
@@ -660,7 +661,7 @@ A minimal `themes/mytheme/page.html`:
 </html>
 ```
 
-**4. Add the index** (`themes/mytheme/index.html`) — the post list, the nav menu (standing
+**4. Add the index** (`themes/mytheme/index.html`) for the post list, the nav menu (standing
 pages like About), and per-tag pages:
 
 ```html
@@ -683,7 +684,7 @@ pages like About), and per-tag pages:
 
 On the home page, `nav_pages` holds standing pages and explicit additions.
 The `pages` list holds chronological posts.
-The build sorts entries into these two buckets by [page type](#page-types) — you just render
+The build sorts entries into these two buckets by [page type](#page-types). Render
 them. (Add the same `nav_pages` block to `page.html` so the menu appears on entries too.)
 
 **5. (Optional) Tailor specific page types.** Add a `<type>.html` template, or branch on the

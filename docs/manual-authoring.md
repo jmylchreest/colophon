@@ -1,3 +1,12 @@
+---
+group: sidebar
+position: 303
+theme:
+  hints:
+    label: Versioned manuals
+    section: Shape your site
+---
+
 # Maintain a versioned manual
 
 Keep the manual in its own source directory alongside the blog content. Git-backed manuals read the committed Markdown from release tags and selected branches. The [Git publishing guide](../examples/colophon-manual/manual/hosting/git-releases.md) includes a copyable CI workflow and a [same-repository Docusaurus migration](../examples/colophon-manual/manual/hosting/git-releases.md#replace-docusaurus-inside-the-application-repository).

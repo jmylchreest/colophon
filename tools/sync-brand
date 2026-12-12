@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+check=false
+if [ "${1:-}" = --check ]; then check=true; shift; fi
+root=$(dirname "$0")/..
+sync_logo() {
+  for name in notebook.svg favicon.svg; do
+    src="$root/brand/logo/$name"
+    if "$check"; then
+      cmp "$src" "$1/$name"
+    else
+      cp "$src" "$1/$name"
+    fi
+  done
+}
+sync_logo "$root/site/themes/docs"
+if [ "$#" = 1 ]; then
+  sync_logo "$1/design/brand"
+  sync_logo "$1/www/themes/colophon"
+fi
