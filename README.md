@@ -193,6 +193,7 @@ See [`contrib/skills/`](contrib/skills/README.md) for the full list.
 
 | Guide | |
 |-------|--|
+| [Theme hints in Markdown](docs/content.md#theme-hints-in-markdown) | Pass presentation preferences to page, navigation and listing templates |
 | [Authoring content](docs/content.md) | Frontmatter, standing pages, navigation groups, tag feeds, Markdown, media embeds, attachments, wikilinks |
 | [Themes](docs/themes.md) | Selecting/writing themes, template variables, progressive enhancement |
 | [Publishing](docs/publishing.md) | Environments vs publishers, credentials, object-storage routing |

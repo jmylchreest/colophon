@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -129,7 +130,7 @@ func TestLoadGitHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer done()
-	if again[0].Commit != r[0].Commit || again[0].Pages[0] != r[0].Pages[0] {
+	if again[0].Commit != r[0].Commit || !reflect.DeepEqual(again[0].Pages[0], r[0].Pages[0]) {
 		t.Fatal("retry produced different snapshot")
 	}
 }

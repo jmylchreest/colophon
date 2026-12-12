@@ -118,6 +118,8 @@ Each descriptor, for example `groups.changelog`, has these fields.
 | `items` | Ordered links. Each has `title`, `path`, `href`, `url` and `permalink`. For these links, `url` equals `href`. |
 | `feeds` | Enabled subscriptions. Each has `label` and `href`. |
 
+An authored link or listing item can also carry [theme hints](content.md#theme-hints-in-markdown). For example, `item.theme.hints.label` can supply a short navigation label. Fall back to `item.title` when it is absent.
+
 Use `href` directly in a template. It already includes the site mount.
 Guard the group so a new site can build before its first release.
 

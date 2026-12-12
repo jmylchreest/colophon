@@ -1,5 +1,8 @@
 ---
 title: Markdown & Style Showcase
+theme:
+  hints:
+    label: Style showcase
 slug: showcase
 date: 2026-01-01
 description: A live reference for every content feature colophon supports — rendered in your active theme.
@@ -74,6 +77,9 @@ working example, not just the field list above:
 
 ```yaml
 title: Markdown & Style Showcase
+theme:
+  hints:
+    label: Style showcase
 slug: showcase
 date: 2026-01-01
 description: A live reference for every content feature colophon supports — rendered in your active theme.

@@ -433,3 +433,26 @@ func TestBuildReleaseImportedAfterSoftwareTag(t *testing.T) {
 		}
 	}
 }
+
+func TestThemeHintsInTemplates(t *testing.T) {
+	root := t.TempDir()
+	cfg := &config.Config{Root: root, Sites: []core.Site{{ID: "demo", Title: "Demo", BaseURL: "https://example.org/site", Theme: "sample", Documentation: &core.DocumentationConfig{Directory: "manual", Versions: []string{"1"}}}}}
+	put := func(name, body string) { manualFixture(t, filepath.Join(root, name), body) }
+	put("themes/sample/theme.yaml", "base: press\n")
+	put("themes/sample/post.html", "{{ theme.hints.label }}|{{ theme.private }}|{{ title }}")
+	put("themes/sample/layouts/manual.html", "{{ theme.hints.label }}")
+	put("themes/sample/index.html", `{% for item in pages %}{{ item.theme.hints.label }}{% endfor %}|{% for item in groups.reading.items %}{% if item.theme.hints.nav.open %}{{ item.theme.hints.label }}{% endif %}{% endfor %}`)
+	put("content/story.md", "---\ntitle: Story\ndate: 2025-02-01\ngroup: reading\ntheme: {private: hidden, hints: {label: '<Guide>', nav: {open: true}}}\n---\nText")
+	put("content/plain.md", "---\ntitle: Plain\ndate: 2025-02-02\n---\nText")
+	put("manual/index.md", "---\ntitle: Manual\ntheme: {hints: {label: Intro}}\n---\nText")
+	out := filepath.Join(root, "public")
+	if _, err := Run(cfg, Options{OutDir: out}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"story/": "&lt;Guide&gt;||Story", "plain/": "||Plain", "": "&lt;Guide&gt;|&lt;Guide&gt;", "groups/reading/": "&lt;Guide&gt;|&lt;Guide&gt;", "docs/v/1/": "Intro"} {
+		data, err := os.ReadFile(filepath.Join(out, name, "index.html"))
+		if err != nil || strings.TrimSpace(string(data)) != want {
+			t.Errorf("%s: got %.150s, want %s, err %v", name, data, want, err)
+		}
+	}
+}

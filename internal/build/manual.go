@@ -418,7 +418,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		manifest := make([]manualManifestPage, 0, len(r.pages))
 		tree := manualTree(r.pages)
 		for _, p := range r.pages {
-			card := page{Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
+			card := page{ThemeHints: p.ThemeHints, Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
 			ctx := map[string]any{
 				"site_title": c.siteTitle,
 				"site_nav":   c.siteNav, "groups": c.collections,
@@ -452,6 +452,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 				"has_mermaid":           strings.Contains(p.content, `class="mermaid"`),
 				"has_math":              strings.Contains(p.content, `class="math`),
 			}
+			card.addThemeHints(ctx)
 			out, err := eng.Render("layouts/manual.html", ctx)
 			if err != nil {
 				return err
