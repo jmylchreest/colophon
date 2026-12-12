@@ -158,15 +158,11 @@ and exit nonzero on failure. Colophon stops a request after 30 minutes.
 | `colophon-image` | Prompt followed by the house style, separated by a blank line | `COLOPHON_PARAMS` carries merged settings as JSON, e.g. `{"aspect":"16:9"}` | One PNG or JPEG |
 
 For example, save this as `colophon-speech` and make it executable to use eSpeak.
-Writing to a temporary file lets eSpeak finish the WAV header.
+Colophon accepts the streaming WAV headers produced by eSpeak and FFmpeg.
 
 ```sh
 #!/bin/sh
-set -eu
-out=$(mktemp)
-trap 'rm -f "$out"' EXIT
-espeak --stdin -w "$out" -v "$COLOPHON_VOICE"
-cat "$out"
+exec espeak --stdin --stdout -v "$COLOPHON_VOICE"
 ```
 
 Both local speech providers apply pronunciation dictionary `say` entries and

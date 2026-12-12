@@ -21,3 +21,19 @@ func TestPCM16StreamLengths(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensiblePCM(t *testing.T) {
+	// Stereo recordings can use the extensible header even with 16-bit samples.
+	b := []byte("RIFF....WAVEfmt \x28\x00\x00\x00\xfe\xff\x02\x00" +
+		"\x22\x56\x00\x00\x88\x58\x01\x00\x04\x00\x10\x00" +
+		"\x16\x00\x10\x00\x03\x00\x00\x00" +
+		"\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71" +
+		"data\x04\x00\x00\x00\x42\x00\x24\x00")
+	if samples, _, ch, ok := PCM16(b); !ok || ch != 2 || len(samples) != 4 {
+		t.Fatal("rejected extensible stereo PCM")
+	}
+	b[44] = 3
+	if _, _, _, ok := PCM16(b); ok {
+		t.Fatal("accepted floating-point subformat")
+	}
+}

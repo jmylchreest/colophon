@@ -69,7 +69,7 @@ func (g localSpeech) Generate(ctx context.Context, r SpeechRequest) (SpeechResul
 	return SpeechResult{Bytes: pcm, SampleRate: rate, MIME: "audio/L16"}, nil
 }
 
-func piperWAV(ctx context.Context, text, model, voice string) ([]byte, error) {
+func piperWAV(ctx context.Context, text, model, voice string) (audio []byte, err error) {
 	name := "piper"
 	if _, err := exec.LookPath("piper-tts"); err == nil {
 		name = "piper-tts"
@@ -79,7 +79,11 @@ func piperWAV(ctx context.Context, text, model, voice string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(dir)
+	defer func() {
+		if cleanupErr := os.RemoveAll(dir); cleanupErr != nil && err == nil {
+			err = fmt.Errorf("remove temporary Piper audio: %w", cleanupErr)
+		}
+	}()
 	out := filepath.Join(dir, "reading.wav")
 	args := []string{"-m", model, "-f", out}
 	if voice != "" {
