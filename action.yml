@@ -26,6 +26,7 @@ runs:
         GO111MODULE: "off"
         GOWORK: "off"
         GOTOOLCHAIN: local
+        COLOPHON_RELEASE_TOKEN: ${{ github.token }}
         COLOPHON_VERSION: ${{ inputs.version }}
         SETUP_COLOPHON_DIR: ${{ github.action_path }}
       run: go run "$SETUP_COLOPHON_DIR/contrib/actions/setup.go"

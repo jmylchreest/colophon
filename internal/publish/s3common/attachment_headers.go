@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -110,6 +111,15 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 			extra["content-disposition"] = h.ContentDisposition
 		}
 		if err := c.putObject(ctx, name, data, extra); err != nil {
+			var rejected *objectPutError
+			if explicit && retireMarkers && errors.As(err, &rejected) {
+				switch rejected.statusCode {
+				case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusRequestEntityTooLarge:
+					// The store rejected this write. This publish owns the
+					// unique marker and can remove it without racing another PUT.
+					return res, errors.Join(err, c.Delete(ctx, marker))
+				}
+			}
 			return res, err
 		}
 		res.Uploaded++

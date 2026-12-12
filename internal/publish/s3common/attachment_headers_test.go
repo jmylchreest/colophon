@@ -18,7 +18,8 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	const payload = "unchanged attachment"
 	hashes := core.State{name: publish.MD5Hex([]byte(payload))}
 	var served http.Header
-	var failObject, failDelete bool
+	var failObject int
+	var failDelete bool
 	var heads int
 	var beforeDelete func()
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -44,8 +45,8 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if key == name && failObject {
-			w.WriteHeader(503)
+		if key == name && failObject != 0 {
+			w.WriteHeader(failObject)
 			return
 		}
 		hashes[key] = publish.MD5Hex(b)
@@ -94,11 +95,11 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	if key == "" {
 		t.Fatal("expected an attachment marker")
 	}
-	failObject = true
+	failObject = http.StatusServiceUnavailable
 	if _, err := deploy(); err == nil || hashes[key] == "" {
 		t.Fatal("failed reset must retain its tracking marker")
 	}
-	failObject = false
+	failObject = 0
 
 	failDelete = true
 	if res, err := deploy(); err == nil || res.Uploaded != 1 || hashes[key] == "" {
@@ -145,11 +146,15 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	// A failed override write can be ambiguous. Keep its pending marker
 	// available to a later reset even if a publish runs cleanup.
 	tree.Headers[name] = h
-	failObject = true
+	failObject = http.StatusForbidden
+	if _, err := deploy(); err == nil || len(hashes) != 1 {
+		t.Fatalf("rejected write left a marker: %v, %v", err, hashes)
+	}
+	failObject = http.StatusServiceUnavailable
 	if _, err := deploy(); err == nil {
 		t.Fatal("expected interrupted override publish")
 	}
-	failObject = false
+	failObject = 0
 	delete(tree.Headers, name)
 	check(0)
 	for k, etag := range hashes {

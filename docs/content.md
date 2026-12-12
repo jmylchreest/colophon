@@ -303,6 +303,11 @@ attachments:
   the configured public hostname. The command publisher includes the headers in its
   manifest. For local and Git exports, configure the host using the public paths in
   `.well-known/colophon-attachment-headers.json`.
+  If an S3 or R2 upload ends before the store confirms its result, Colophon keeps its pending
+  tracking marker for later reconciliation. To retire an abandoned marker for an attachment
+  that now uses default headers, pause publishes to the bucket and complete a full publish
+  with the desired configuration. Then remove the corresponding `pending` marker under
+  `.well-known/colophon-attachment-state/<sha256-of-output-path>/` before resuming publishes.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
   file is downloadable on the page but stays out of the feeds.
 - Posts with attachments get a small paperclip marker in the listing (alongside the audio
