@@ -50,6 +50,8 @@
   }
   function travel(target) {
     cancelAnimationFrame(frame);
+    // An enhanced theme may keep the native radios solely for preference changes.
+    if (control.hidden) return;
     const start = position,
       distance = Math.abs(target - start);
     if (reduced.matches || !distance) return draw(target);

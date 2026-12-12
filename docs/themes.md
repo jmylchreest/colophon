@@ -17,7 +17,9 @@ and are installed by copying them into your project.
 
 Press and its variants offer Light, Dark and System in the theme menu. System follows changes to the device preference and clears any saved override. A saved Light or Dark choice follows the reader between pages. The selector supports arrow keys and respects reduced motion.
 
-Project themes with custom navigation can include `{% include "layouts/appearance-head.html" %}` in the document head and `{% include "layouts/appearance.html" %}` in the navigation. Both partials and their assets are inherited from Press.
+Project themes with custom navigation can include `{% include "layouts/appearance-head.html" %}` in the document head and `{% include "layouts/appearance.html" %}` in the navigation. Little Internet presents the current choice on a folded page. Opening it shows the other two choices. System previews the device palette even when the reader has chosen a different theme. Use the arrow keys to move, Enter to choose and Escape to close. With reduced motion, both pages appear immediately.
+
+Override `layouts/appearance.html` in a project theme to change the presentation. To use the original Press selector, put `{% include "layouts/appearance-radios.html" %}` in that override. Both presentations use the shared Press preference and system detection.
 
 ## Selecting a theme
 
