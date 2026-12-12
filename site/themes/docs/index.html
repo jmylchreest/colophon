@@ -10,10 +10,12 @@
 </section>
 
   <div class="wrap">
-  {% if group_index and path == "groups/changelog/" %}
-  <nav aria-label="Subscribe to release notes">
+  {% if group_index and feeds %}
+  <nav aria-label="Subscribe to {{ heading }}">
     {% for feed in feeds %}<a href="{{ feed.href }}">{{ feed.label }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}
   </nav>
+  {% endif %}
+  {% if group_index and path == "groups/changelog/" %}
   <ul class="post-list">
     {% for entry in pages %}
     <li class="post-row">
