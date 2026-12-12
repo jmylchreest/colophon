@@ -36,6 +36,8 @@ colophon publish --env production --allow-publish
 
 ## Publishers
 
+[Choose a provider](providers/index.md) for setup steps, credentials and what Colophon handles automatically.
+
 | Driver | Purpose |
 |--------|---------|
 | `local` | Copy the built tree to a directory (offline preview / diffing). |
@@ -96,7 +98,7 @@ settings and interpolation:
 
 `colophon publish --env <name> --create` provisions destinations before deploying:
 `cloudflare-pages` creates the Pages project; `cloudflare-r2` / `s3` / `tigris` create the
-bucket. An existing destination is left untouched.
+bucket. Existing buckets are reused. The CORS request also applies to existing buckets.
 
 For object stores, `--create` also requests a CORS policy allowing cross-origin GET and HEAD from any origin. The browser needs this for a [search index on another domain](#routing-the-search-index). If the store rejects `PutBucketCors`, publishing continues with a warning. Set the policy manually before testing search.
 
@@ -115,7 +117,7 @@ publishers:
     public_url: "https://my-assets.s3.us-east-1.amazonaws.com"
 ```
 
-Credentials come from `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. `publish --create` creates
+Credentials come from `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. With sufficient access, `publish --create` creates a missing bucket.
 Set `public_url` to the address readers use for this bucket. A route without a resolvable URL stays inactive.
 
 ### Tigris (Fly.io)
@@ -452,6 +454,16 @@ A rule is **inactive until a URL resolves _and_ its publisher is deploying** in 
 environment. With nothing resolvable, routing is a no-op: images stay co-located and the
 whole tree goes to the default publisher, so local builds and previews work with no object
 store configured.
+
+### Verify public asset delivery
+
+After uploading to a remote route target, `colophon publish` checks every routed file at its public URL before deploying the pages. It includes unchanged files. Look for `verified_public_assets` in the publish log. A storage upload count alone only confirms that the store accepted the files.
+
+The check requests the first 512 bytes without storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
+
+For R2, check that the hostname is connected to the bucket under **Custom Domains**. Use the [R2 custom domain setup](https://developers.cloudflare.com/r2/buckets/public-buckets/#custom-domains) to connect the hostname. A CNAME pointing to the account’s S3 API endpoint (`<account-id>.r2.cloudflarestorage.com`) does not select a bucket.
+
+An explicit `public_url` overrides discovery, including a value supplied through `.env.defaults`. Test that address from a reader’s browser. The check verifies reachability, not browser CORS policy or complete file integrity.
 
 ### Routing the search index
 
