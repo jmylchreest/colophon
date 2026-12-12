@@ -15,7 +15,7 @@ type ThemeOptions struct {
 	Hints map[string]any `yaml:"hints,omitempty"`
 }
 
-// Ignore older source-specific uses such as theme: dark.
+// UnmarshalYAML ignores older source-specific uses such as theme: dark.
 func (o *ThemeOptions) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
 		return nil
