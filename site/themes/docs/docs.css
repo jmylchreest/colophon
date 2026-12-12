@@ -3,3 +3,44 @@
 .post-list .pt { font-size: 1.25rem; }
 .home-hero p { margin-top: 1.25rem; }
 .home-hero a { text-underline-offset: .2em; }
+
+/* Keep the shared radio group and its keyboard and system preference handling. */
+.js .appearance {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  gap: .15rem;
+}
+.appearance .rolling-icon,
+.appearance label svg { display: none; }
+.appearance label {
+  min-width: 44px;
+  width: auto;
+  padding-inline: .6rem;
+  color: var(--text);
+  font: 750 1rem/1 var(--display);
+  isolation: isolate;
+}
+.appearance label::after { content: attr(title); pointer-events: none; }
+.appearance label:hover::after { text-decoration: underline; text-underline-offset: .2em; }
+.appearance label:has(:checked) { color: var(--on-accent); }
+.appearance label:has(:checked)::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  background: linear-gradient(45deg, var(--on-accent) 49%, transparent 50%) top right / 10px 10px no-repeat, var(--accent);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+.appearance label:has(input:focus-visible) { border-radius: 0; outline: 3px solid var(--link); }
+@media (forced-colors: active) {
+  .appearance label:has(:checked) { text-decoration: underline double; }
+}
+
+/* The sites use editorial pages without a personal signature. */
+.post-foot, .foot { border-top: none; }
+.post-foot > .p-author { display: none; }
+.post-foot:not(:has(> :not(.p-author))) { display: none; }
+.menu-foot { flex-direction: column; }
+.menu-foot-label { display: none; }
+.topbar-right { margin-inline-start: auto; }
