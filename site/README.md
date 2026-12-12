@@ -8,16 +8,27 @@ The docs generator copies the canonical theme showcase and its media into the ge
 
 ## Publishing release notes
 
-Add a level-two heading such as `## v0.0.42` to `docs/changelog.md` and write
-the changes in Markdown before tagging. Keep the full tag history in the checkout.
-The generator matches local stable tags to headings, ignoring snapshots and
-nested module tags. It produces one `type: changelog` entry per release from
-the first documented tag onwards, ordered by version with dates from Git.
-The original reference page keeps its existing anchors.
+Use a full Git checkout with tags. Both workflows read the same local history.
+A stable tag such as `v0.0.43` selects the commits since the highest earlier
+stable version in its ancestry. Snapshots, module tags and merge commits are
+excluded. A squash merge contributes its final subject and body, so put the
+reader-facing change in the merge title.
 
-Run `go run ./tools/gendocs -release-notes v0.0.41` to preview the Markdown
-sent to the release host. The docs site uses internal guide links and the
-release host uses repository links. Both workflows read local files independently.
-When an entry is missing after the first documented release, the generator
-links to the comparison with the previous stable tag. This keeps the release
-discoverable without publishing raw merge messages.
+- `feat(reader): Add bookmarks`, `fix: Preserve links` and `perf: Cache files`
+  produce features, fixes and performance sections.
+- A `!` before the colon or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` line
+  in the body takes precedence. Put the migration advice on that line.
+- Routine `build`, `chore`, `ci`, `deps`, `docs`, `refactor`, `style` and
+  `test` commits are omitted. Other subjects appear under Other changes.
+  A release with no remaining entries gets a maintenance summary.
+
+Run `go run ./tools/gendocs -release-notes v0.0.43` after tagging to preview
+the Markdown sent to the release host. The existing version action supplies
+the tag in CI. The installer action only installs the CLI.
+
+The docs build writes one `type: changelog` file per release under
+`site/content/releases/` and builds the combined reference from the same
+notes. Both the content tree and the rendered site are ignored by Git.
+To retain the published v0.0.29 through v0.0.42 summaries and links, the
+generator reads the historical file from the v0.0.42 tag. There is no
+changelog file to maintain in the working tree.

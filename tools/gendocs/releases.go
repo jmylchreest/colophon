@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -46,44 +45,73 @@ type release struct {
 	tag, date, notes string
 }
 
-// The manual and release workflows run independently. Both can read the
-// same local tags and Markdown before a release exists on a hosting service.
-func releases(dir string) ([]release, error) {
-	src, err := os.ReadFile(filepath.Join(dir, "changelog.md"))
-	if err != nil {
-		return nil, err
-	}
-	sections, err := releaseSections(string(src))
-	if err != nil {
-		return nil, err
-	}
-	cmd := exec.Command("git", "-C", filepath.Dir(dir), "tag", "--sort=version:refname", "--format=%(refname:short) %(creatordate:short)", "--list", "v*")
+// The last hand-written summaries are immutable in the published v0.0.42
+// tree. Keep their links and prose without maintaining a second source.
+const archiveTag = "v0.0.42"
+
+func gitOutput(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("read release tags: %w", err)
+		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
-	return taggedNotes(string(out), sections), nil
+	return string(out), nil
 }
 
-func taggedNotes(tags string, sections map[string]string) []release {
+// Both workflows use the checkout, including tags, without contacting a
+// release host. Restrict the history to releases reachable from this build.
+func releases(dir string) ([]release, error) {
+	root := filepath.Dir(dir)
+	tags, err := gitOutput(root, "tag", "--merged", "HEAD", "--sort=version:refname", "--format=%(refname:strip=2) %(creatordate:short)", "--list", "v*")
+	if err != nil {
+		return nil, err
+	}
+	var archive map[string]string
+	if strings.Contains("\n"+tags, "\n"+archiveTag+" ") {
+		src, err := gitOutput(root, "show", "refs/tags/"+archiveTag+":docs/changelog.md")
+		if err != nil {
+			return nil, err
+		}
+		archive, err = releaseSections(src)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var result []release
 	for _, line := range strings.Split(tags, "\n") {
 		tag, date, ok := strings.Cut(line, " ")
 		if !ok || !stableTag.MatchString(tag) {
 			continue
 		}
-		notes := strings.TrimSpace(sections[tag])
-		// The repository's written release history starts at v0.0.29.
-		if notes == "" && len(result) == 0 {
-			continue
+		notes := strings.TrimSpace(archive[tag])
+		if notes == "" && archive != nil && len(result) == 0 {
+			continue // Published summaries start at v0.0.29.
 		}
 		if notes == "" {
-			prev := result[len(result)-1].tag
-			notes = fmt.Sprintf("[Compare changes since %s](%s/compare/%s...%s).", prev, repoURL, prev, tag)
+			notes, err = gitNotes(root, tag)
+			if err != nil {
+				return nil, err
+			}
 		}
 		result = append(result, release{tag, date, notes})
 	}
-	return result
+	return result, nil
+}
+
+func changelogPage(history []release, links map[string]string) page {
+	var b strings.Builder
+	if len(history) > 0 {
+		b.WriteString("[[group:changelog|Browse individual releases and subscribe to updates]].\n")
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		r := history[i]
+		// Standalone category headings sit one level lower under a version.
+		notes := strings.ReplaceAll("\n"+r.notes, "\n## ", "\n### ")
+		fmt.Fprintf(&b, "\n## %s\n%s\n", r.tag, rewriteBody(notes, ".", links))
+	}
+	return page{out: "reference/changelog.md", section: secReference, title: "Changelog",
+		desc: "User-facing changes by release, with links to the relevant guides.", src: "Git release history", body: b.String()}
 }
 
 func printReleaseNotes(tag string) error {
@@ -107,6 +135,6 @@ func releasePage(r release, position int, links map[string]string) page {
 	body += fmt.Sprintf("\n\n[[group:changelog|All releases]] · [Release downloads](%s/releases/tag/%s)", repoURL, r.tag)
 	return page{
 		out: "releases/" + slug + ".md", title: "Colophon " + r.tag,
-		body: body, src: "docs/changelog.md", releaseDate: r.date, position: position,
+		body: body, src: "Git tag " + r.tag, releaseDate: r.date, position: position,
 	}
 }
