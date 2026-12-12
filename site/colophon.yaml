@@ -50,7 +50,7 @@ environments:
     overrides:
       cf:
         branch: main
-        # The version menu links directly to previous deployments.
+        # Retain older deployments for rollback.
         prune: never
         commit_hash: "{env:DOCS_COMMIT:-}"
         commit_message: "{env:DOCS_PUBLICATION:-}"

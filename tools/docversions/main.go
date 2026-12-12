@@ -1,65 +1,59 @@
-// Command docversions writes an optional theme fragment for a production
-// deployment. Git tags alone are not evidence that a manual was published.
+// Command docversions assembles the current manual and release guides into one static site.
 package main
 
 import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/json"
+	"flag"
 	"fmt"
 	"html/template"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/jmylchreest/colophon/internal/build"
 	"github.com/jmylchreest/colophon/internal/config"
+	"github.com/jmylchreest/colophon/internal/publish"
 	"github.com/jmylchreest/colophon/internal/publish/cloudflare"
+	_ "github.com/jmylchreest/colophon/internal/source/mddir"
 )
 
 //go:embed menu.html
 var menu string
 
-const marker = "colophon-docs/"
-
-var (
-	release = regexp.MustCompile(`^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-	branch  = regexp.MustCompile(`^refs/heads/[a-zA-Z0-9][a-zA-Z0-9._/-]*$`)
-	commit  = regexp.MustCompile(`^[0-9a-f]{40}$`)
-)
-
-func label(ref string) string {
-	switch {
-	case release.MatchString(ref):
-		return strings.TrimPrefix(ref, "refs/tags/")
-	case branch.MatchString(ref):
-		return strings.TrimPrefix(ref, "refs/heads/")
-	default:
-		return ""
-	}
+type edition struct {
+	Label  string `json:"label"`
+	URL    string `json:"url"`
+	Commit string `json:"commit"`
 }
 
-type link struct{ Label, URL string }
+var entry = regexp.MustCompile(`^(v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)) ([0-9a-f]{40})$`)
 
-func render(ref, project string, history []cloudflare.Publication) ([]byte, error) {
-	current := label(ref)
-	if current == "" {
-		return nil, fmt.Errorf("unexpected publication ref %q", ref)
-	}
-	// Restrict links to deployment hosts in this project. Never emit a moving
-	// alias, arbitrary API text or a template directive into the theme.
-	host := regexp.MustCompile(`^https://[a-f0-9]+\.` + regexp.QuoteMeta(project) + `\.pages\.dev/?$`)
-	seen := map[string]bool{ref: true}
-	var links []link
-	for _, item := range history {
-		source, ok := strings.CutPrefix(item.CommitMessage, marker)
-		name := label(source)
-		if !ok || seen[source] || name == "" || !commit.MatchString(item.CommitHash) || !host.MatchString(item.URL) {
-			continue
+// snapshots.sh lists reachable stable tags in descending version order.
+func versions(head, manifest string) (edition, []edition, error) {
+	root := edition{"main", "/", head}
+	var links []edition
+	for line := range strings.Lines(manifest) {
+		m := entry.FindStringSubmatch(strings.TrimSuffix(line, "\n"))
+		if m == nil {
+			return edition{}, nil, fmt.Errorf("invalid manual snapshot %q", line)
 		}
-		seen[source] = true
-		links = append(links, link{name, strings.TrimRight(item.URL, "/") + "/"})
+		links = append(links, edition{m[1], "/v/" + m[1][1:] + "/", m[5]})
 	}
-	if len(links) == 0 {
+	if len(links) > 0 && links[0].Commit == head {
+		root.Label = links[0].Label
+	} else {
+		links = append([]edition{root}, links...)
+	}
+	return root, links, nil
+}
+
+func render(current string, links []edition) ([]byte, error) {
+	if len(links) < 2 {
 		return nil, nil
 	}
 	t, err := template.New("menu").Parse(menu)
@@ -69,12 +63,85 @@ func render(ref, project string, history []cloudflare.Publication) ([]byte, erro
 	var buf bytes.Buffer
 	err = t.Execute(&buf, struct {
 		Current string
-		Links   []link
+		Links   []edition
 	}{current, links})
 	return buf.Bytes(), err
 }
 
-func run() error {
+const output = "site/public"
+const fragment = "site/themes/docs/components/publications.html"
+
+func buildEdition(e edition, links []edition) error {
+	cfg, err := config.Load("site")
+	if err != nil {
+		return err
+	}
+	if e.URL != "/" {
+		// The Git-backed example has its own version tree at /docs/. Avoid
+		// indexing every version of that example inside every release.
+		cfg.Sites[0].Documentation = nil
+		cfg.Sources = []config.SourceConfig{{ID: "content", Driver: "md-dir", Settings: map[string]any{"path": filepath.Join(".editions", e.Commit, "content")}}}
+	}
+	body, err := render(e.Label, links)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(fragment, body, 0644); err != nil {
+		return err
+	}
+	dir := filepath.Join(output, e.URL)
+	_, err = build.Run(cfg, build.Options{Env: "production", OutDir: dir, BaseURL: strings.TrimRight(cfg.Sites[0].BaseURL, "/") + e.URL})
+	if err != nil {
+		return err
+	}
+	for _, p := range []string{"index.html", "cli/index.html", "start/index.html"} {
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func assemble() (err error) {
+	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	if err != nil {
+		return err
+	}
+	manifest, err := os.ReadFile("site/.editions/editions")
+	if err != nil {
+		return err
+	}
+	root, links, err := versions(strings.TrimSpace(string(head)), string(manifest))
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cleanup := os.Remove(fragment); err == nil {
+			err = cleanup
+		}
+	}()
+	// Build the root first because each build cleans its output directory.
+	if err := buildEdition(root, links); err != nil {
+		return err
+	}
+	for _, e := range links {
+		if e.URL == "/" {
+			continue
+		}
+		fmt.Println("Rendering", e.Label)
+		if err := buildEdition(e, links); err != nil {
+			return fmt.Errorf("%s: %w", e.Label, err)
+		}
+	}
+	index, err := json.MarshalIndent(links, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(output+"/versions.json", index, 0644)
+}
+
+// Deploy the assembled tree once. A fresh single-site build would drop the archives.
+func deploy() error {
 	cfg, err := config.Load("site")
 	if err != nil {
 		return err
@@ -83,24 +150,27 @@ func run() error {
 	if cf == nil || prod == nil || cf.Driver != "cloudflare-pages" {
 		return fmt.Errorf("missing documentation Pages target")
 	}
-	target := cf.Merged(prod.Overrides["cf"])
-	p, err := cloudflare.New(cfg.Root, target)
+	p, err := cloudflare.New(cfg.Root, cf.Merged(prod.Overrides["cf"]))
 	if err != nil {
 		return err
 	}
-	history, err := p.(*cloudflare.Publisher).Publications(context.Background())
-	if err != nil {
+	if _, err := os.Stat(output + "/versions.json"); err != nil {
 		return err
 	}
-	project, _ := target.Settings["project"].(string)
-	body, err := render(os.Getenv("GITHUB_REF"), project, history)
-	if err != nil {
-		return err
+	result, err := publish.Run(context.Background(), os.DirFS(output), p)
+	if err == nil {
+		fmt.Println(result.URL)
 	}
-	return os.WriteFile("site/themes/docs/components/publications.html", body, 0644)
+	return err
 }
 
 func main() {
+	allow := flag.Bool("allow-publish", false, "deploy the previously assembled production tree")
+	flag.Parse()
+	run := assemble
+	if *allow {
+		run = deploy
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
