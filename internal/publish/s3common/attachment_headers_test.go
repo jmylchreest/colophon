@@ -18,14 +18,20 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 	const payload = "unchanged attachment"
 	hashes := core.State{name: publish.MD5Hex([]byte(payload))}
 	var served http.Header
-	var failObject bool
+	var failObject, failDelete bool
+	var heads int
 	client := newClient(t, func(w http.ResponseWriter, r *http.Request) {
 		key := strings.TrimPrefix(r.URL.Path, "/b/")
 		if r.Method == "HEAD" {
+			heads++
 			w.Header().Set("X-Amz-Meta-Colophon-Headers", served.Get("X-Amz-Meta-Colophon-Headers"))
 			return
 		}
 		if r.Method == "DELETE" {
+			if failDelete {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			delete(hashes, key)
 			return
 		}
@@ -80,8 +86,27 @@ func TestHeaderOnlyPublishAndRecovery(t *testing.T) {
 		t.Fatal(served)
 	}
 	delete(tree.Headers, name)
-	check(1)
+	key := markerKey(name)
+	failObject = true
+	if _, err := deploy(); err == nil || hashes[key] == "" {
+		t.Fatal("failed reset must retain its tracking marker")
+	}
+	failObject = false
+
+	failDelete = true
+	if res, err := deploy(); err == nil || res.Uploaded != 1 || hashes[key] == "" {
+		t.Fatalf("expected reset to succeed before marker cleanup fails, got %+v, %v", res, err)
+	}
+	failDelete = false
 	check(0)
+	if _, ok := hashes[key]; ok {
+		t.Fatal("retry did not retire the marker")
+	}
+	before := heads
+	check(0)
+	if heads != before {
+		t.Fatal("unchanged object triggered HEAD after marker retirement")
+	}
 	if served.Get("Content-Disposition") != "" || served.Get("Content-Type") == "text/csv" {
 		t.Fatal(served)
 	}

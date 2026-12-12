@@ -20,15 +20,17 @@ func markerKey(name string) string {
 	return fmt.Sprintf("%s%x", headerMarkerPrefix, sha256.Sum256([]byte(name)))
 }
 
-// CommitAttachments reconciles object bytes and response headers. The marker records
-// membership only. The fingerprint travels with the object's PUT, so overlapping
-// deploys cannot leave a separate state record claiming the wrong headers.
+// CommitAttachments reconciles object bytes and response headers. Markers identify
+// objects that need inspection. The fingerprint travels with the object's PUT.
+// Marker retirement follows the same destination ownership rules as orphan deletion.
 func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.Plan, deleteOrphaned bool) (core.Result, error) {
-	headers := core.Delivery(tree).Headers
-	markers := map[string]string{}
-	for key, hash := range plan.Existing {
+	delivery := core.Delivery(tree)
+	headers := delivery.Headers
+	retireMarkers := deleteOrphaned && delivery.Scope == nil
+	markers := map[string]bool{}
+	for key := range plan.Existing {
 		if strings.HasPrefix(key, headerMarkerPrefix) {
-			markers[key] = hash
+			markers[key] = true
 		}
 	}
 	for name := range plan.Desired {
@@ -46,9 +48,13 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 	res := core.Result{Total: len(plan.Desired)}
 	for _, name := range slices.Sorted(maps.Keys(plan.Desired)) {
 		key := markerKey(name)
-		_, tracked := markers[key]
-		delete(markers, key)
+		tracked := markers[key]
 		h, explicit := headers[name]
+		// Leave retired markers in the cleanup set. Cleanup runs only after
+		// every object PUT succeeds, so a failed reset remains discoverable.
+		if explicit || !retireMarkers {
+			delete(markers, key)
+		}
 		// The newline separator cannot occur in either validated HTTP field.
 		stamp := ""
 		if explicit {
@@ -109,7 +115,7 @@ func (c *Client) CommitAttachments(ctx context.Context, tree fs.FS, plan *core.P
 			}
 			res.Deleted++
 		}
-		if core.Delivery(tree).Scope != nil {
+		if !retireMarkers {
 			return res, nil
 		}
 		for _, key := range slices.Sorted(maps.Keys(markers)) {
