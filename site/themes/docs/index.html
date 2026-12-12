@@ -3,13 +3,25 @@
 <main id="main">
 <section class="home-hero">
   <h1 class="docs-title">{{ heading|default:site_title }}</h1>{% if tag_feeds %}{% include "layouts/tag-subscriptions.html" %}{% endif %}
-  {% if not group_index and heading == site_title %}<p><a href="{{ base_path }}docs/">Read the versioned Colophon manual</a> · <a href="{{ base_path }}showcase/">Style showcase</a></p>{% endif %}
+  {% if not group_index and heading == site_title %}<p><a href="{{ base_path }}docs/">Read the versioned Colophon manual</a> · <a href="{{ base_path }}showcase/">Style showcase</a>{% if groups.changelog %} · <a href="{{ groups.changelog.href }}">Release notes</a>{% endif %}</p>{% endif %}
   {% if tagline and not group_index %}<p class="lede">{{ tagline }}</p>{% endif %}
 </section>
 
   <div class="wrap">
-  {% if group_index %}{% include "layouts/group-list.html" %}{% else %}<ul class="post-list h-feed">
-  {% for p in pages %}
+  {% if group_index and path == "groups/changelog/" %}
+  <nav aria-label="Subscribe to release notes">
+    {% for feed in feeds %}<a href="{{ feed.href }}">{{ feed.label }}</a>{% if not forloop.Last %} · {% endif %}{% endfor %}
+  </nav>
+  <ul class="post-list">
+    {% for entry in pages %}
+    <li class="post-row">
+      <time datetime="{{ entry.date }}">{{ entry.date }}</time>
+      <div class="pt"><a class="post-row-link" href="{{ entry.href }}">{{ entry.title }}</a></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif group_index %}{% include "layouts/group-list.html" %}{% else %}<ul class="post-list h-feed">
+  {% for p in pages %}{% if p.type != "changelog" or heading != site_title %}
     <li class="post-row h-entry">
       <span class="doc-sec">{% ifchanged %}{{ p.tags.0.name }}{% endifchanged %}</span>
       <div>
@@ -17,7 +29,7 @@
         {% if p.draft %}<div class="badges"><span class="chip">draft</span></div>{% endif %}
       </div>
     </li>
-  {% endfor %}
+  {% endif %}{% endfor %}
   </ul>{% endif %}
   </div>
 </main>

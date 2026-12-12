@@ -12,6 +12,7 @@ sites:
     theme: docs                  # local override of press — see themes/docs/
     groups:
       doc: {title: Documentation articles}
+      changelog: {title: Release notes}
     documentation:
       directory: manual
       git:

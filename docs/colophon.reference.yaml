@@ -27,6 +27,7 @@ sites:
     # favicon: art/icon.svg                     # project-relative icon for preview and production
     # Optional labels and directory visibility for groups populated by Markdown entries.
     # groups:
+    #   changelog: {title: Release notes}      # type: changelog or group: changelog
     #   building-the-blog: {title: Building the blog}
     #   navbar: {listed: false}                # keep index and feeds accessible by URL
     #   nav_pages: {listed: true}              # the default navigation group is unlisted

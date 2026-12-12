@@ -190,6 +190,9 @@ the nav/list yourself per type — the build routes entries into `nav_pages` (st
 
 ### Standing-page navigation
 
+See [Groups and collections](groups.md) for the complete list of group keys,
+shortcuts, descriptor fields and listing item properties.
+
 Loop over `nav_pages` in any entry or listing template to place the menu in a header,
 sidebar or footer. Each link has a title and a URL that includes the site's base path.
 Entries without a date or explicit type are standing pages by default. Set `type: page` to include a dated entry.
@@ -672,7 +675,8 @@ pages like About), and per-tag pages:
 </html>
 ```
 
-`nav_pages` is the list of standing pages (`{title, url}`); `pages` is the chronological posts.
+On the home page, `nav_pages` holds standing pages and explicit additions.
+The `pages` list holds chronological posts.
 The build sorts entries into these two buckets by [page type](#page-types) — you just render
 them. (Add the same `nav_pages` block to `page.html` so the menu appears on entries too.)
 
