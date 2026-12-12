@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# colophon.yaml — ANNOTATED REFERENCE
+# Annotated colophon.yaml reference
 #
 # Not a starter config (`colophon init` writes a lean one). This shows every
 # option in one place, with a few list entries set side-by-side so the shapes
@@ -8,7 +8,7 @@
 # Markers used in comments below:
 #   [required]   must be set; no default
 #   [optional]   may be omitted; the shown value is the default
-#   [inherits]   only meaningful inside a profile — when omitted, the value is
+#   [inherits]   only meaningful inside a profile, when omitted, the value is
 #                taken from that modality's default block (see "generation")
 #
 # Any string may interpolate the environment: {env:VAR} or {env:VAR:-fallback}.
@@ -59,7 +59,7 @@ sites:
       #     url: https://docs.example.org/_search/manifest-01234567.json
       #     site_url: https://docs.example.org/
     # Derived slide decks. Site defaults; a post overrides either key in its `slides:`
-    # frontmatter (shallow/by-key — a key replaces this value, omitted keys inherit).
+    # frontmatter (shallow/by-key, a key replaces this value, omitted keys inherit).
     slides:
       enabled: false                           # [optional] default off; a post opts in with `slides: true`
       split: [h2]                              # [optional] slide boundaries (a list). default: every heading.
@@ -70,7 +70,7 @@ sites:
       statsfactory:
         server_url: "{env:STATSFACTORY_SERVER_URL:-}"
         app_key: "{env:STATSFACTORY_APP_KEY:-}"
-      # google_analytics:                      # GA4 — sets cookies, brings its own consent duties
+      # google_analytics:                      # GA4, sets cookies, brings its own consent duties
       #   measurement_id: "{env:GA_MEASUREMENT_ID:-}"
     # Routing rewrites matching output paths to a publisher's object store instead of
     # shipping them with the page host (which has a file/size budget). Inert until that
@@ -197,10 +197,10 @@ generation:
     postprocess:
       trim_letterbox: true                     # [optional] default true; strip baked-in letterbox bars
     profiles:                                  # [optional] named alternates; each inherits the block above
-      draft:                                   # cheap/fast — e.g. for previews
+      draft:                                   # cheap/fast, e.g. for previews
         provider: together                     # [inherits] all other fields from the default image block
         model: black-forest-labs/FLUX.1-schnell
-      poster:                                  # premium — e.g. for hero art
+      poster:                                  # premium, e.g. for hero art
         provider: openai
         model: gpt-image-1
         defaults: { quality: high }            # deep-merged over the default `defaults` (aspect kept)
@@ -245,13 +245,13 @@ generation:
 
 
 # ═══ telemetry ═══════════════════════════════════════════════════════════════
-# The colophon APP's own anonymous usage reporting (build/source/publisher TYPES —
+# The colophon APP's own anonymous usage reporting (build/source/publisher types,
 # never your content), separate from the site analytics above. Governs only itself.
 telemetry:
   enabled: true                                # [optional] default true; false (or COLOPHON_TELEMETRY=off) disables
 
 
-# ═══ per-post selection (frontmatter — NOT this file) ════════════════════════
+# ═══ per-post selection (frontmatter, NOT this file) ════════════════════════
 # Posts pick a profile in their own frontmatter. The selector keys are identical
 # at every scope (config block, environment, frontmatter): speech_profile /
 # image_profile.

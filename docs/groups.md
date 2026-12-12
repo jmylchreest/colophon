@@ -1,3 +1,12 @@
+---
+group: sidebar
+position: 301
+theme:
+  hints:
+    label: Groups and collections
+    section: Shape your site
+---
+
 # Groups and collections
 
 A group is a named collection of entries. The same membership drives a menu,

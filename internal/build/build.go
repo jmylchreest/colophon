@@ -255,6 +255,10 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	var manualVersions []map[string]any
+	if manuals != nil {
+		manualVersions = manuals.versionsFor(basePath, "", "")
+	}
 	// Where the browser reader loads the search index from: the routed object-store URL when
 	// _search/ is routed, else the local base_path. The manifest name is environment-specific so
 	// several environments can share one bucket without their roots colliding. Both are
@@ -656,6 +660,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			"has_code":         p.HasCode,
 			"page_type":        p.Type,
 			"search":           searchEnabled(site),
+			"manual_versions":  manualVersions,
 			"search_base":      searchURL,
 			"search_manifest":  searchManifest,
 		}
@@ -766,8 +771,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 
 	chrome := listingChrome{
-		site: site,
-		lang: siteLang, siteTitle: site.Title, baseURL: site.BaseURL, basePath: basePath,
+		manualVersions: manualVersions,
+		site:           site,
+		lang:           siteLang, siteTitle: site.Title, baseURL: site.BaseURL, basePath: basePath,
 		description: site.Description, shareImage: siteShareImage(site),
 		feedHead: feedHead, analyticsHead: analyticsListing, favicon: favicon,
 		search: searchEnabled(site), searchBase: searchURL, searchManifest: searchManifest,
@@ -1529,6 +1535,7 @@ func tagLinks(tags []string, basePath string) []map[string]any {
 // shared chrome here keeps that 13-key map in one place and spares the writers a long, position-
 // sensitive parameter list.
 type listingChrome struct {
+	manualVersions                     []map[string]any
 	siteNav                            []map[string]any
 	site                               core.Site
 	lang, siteTitle, baseURL, basePath string
@@ -1572,6 +1579,7 @@ func (c listingChrome) render(eng render.Engine, heading string, pages []map[str
 		"top_bar":         c.customPages["topbar"],
 		"pages":           pages,
 		"search":          c.search,
+		"manual_versions": c.manualVersions,
 		"search_base":     c.searchBase,
 		"search_manifest": c.searchManifest,
 	}

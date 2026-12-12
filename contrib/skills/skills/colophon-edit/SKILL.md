@@ -1,6 +1,8 @@
 ---
 name: colophon-edit
 description: Revise an existing colophon blog post — retitle, expand a section, tighten, or fix — while preserving the author's voice and the frontmatter contract. Use when the user asks to edit, rewrite, expand, shorten, or fix an existing post on their colophon site.
+metadata:
+  short-description: Revise a draft, keeping the byline, URL and publication status intact.
 ---
 
 # Edit a colophon post

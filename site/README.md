@@ -6,6 +6,25 @@ The workflow builds Colophon from the trusted main checkout with full tag histor
 
 The docs generator copies the canonical theme showcase and its media into the generated site. The documentation workflow checks the rendered showcase at `/showcase/` and the Groups directory at `/groups/` before deployment.
 
+## Update the guides
+
+Edit the Markdown in `docs/`. From the repository root, build the CLI and generate a fresh copy in a temporary directory before comparing it with the current manual.
+
+```sh
+preview=$(mktemp -d)
+go build -o "$preview/colophon" ./cmd/colophon
+go run ./tools/gendocs -bin "$preview/colophon" -site "$preview"
+diff -ru site/content "$preview/content"
+```
+
+The generator replaces the target content directory. Leave out `-site` to refresh the ignored files in `site/content` once you’ve checked the changes.
+
+Provider defaults come from the image and speech registries. Each embedded skill supplies `metadata.short-description`. The configuration index uses YAML field names, and the theme guide lists the initial page and listing context keys. Keep the explanations and annotated YAML examples in the guides. If a new frontmatter field lacks an explanation, the build reports its name.
+
+The writing guide supplies the Markdown and illustration for a temporary project. The generator creates a draft with the CLI, builds the published example and checks its article, home page, tag and feed. The site renders the same Markdown below the code sample.
+
+The Versions menu links into `site/manual/`. It appears only when two or more versions are available. The guides under `docs/` stay shared across releases.
+
 ## Publishing release notes
 
 Use a full Git checkout with tags. Both workflows read the same local history.
@@ -32,3 +51,7 @@ notes. Both the content tree and the rendered site are ignored by Git.
 To retain the published v0.0.29 through v0.0.42 summaries and links, the
 generator reads the historical file from the v0.0.42 tag. There is no
 changelog file to maintain in the working tree.
+
+## Preview both sites together
+
+Run `colophon serve --addr 127.0.0.1:8474` from the website’s `www/` directory and `colophon serve --addr 127.0.0.1:8479` from the generated manual project in `site/`. Links follow the same local environment in both directions. Both servers discover their addresses automatically, so the ports can change. For hosted preview builds, set `WEBSITE_PREVIEW_URL` to the other project’s deployed preview root. Leave it unset to use public links. Production retains the public URLs.

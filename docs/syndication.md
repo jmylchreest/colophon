@@ -1,85 +1,59 @@
-# Syndication (POSSE)
+---
+group: sidebar
+position: 404
+theme:
+  hints:
+    label: Syndication
+    section: Publish and share
+---
 
-**POSSE** — *Publish on your Own Site, Syndicate Elsewhere* — keeps the canonical copy of a post on
-your blog and pushes copies to social accounts ("silos") that link back. colophon does this with
-`colophon syndicate`: it walks your published posts, sends each to the configured **syndicators**,
-and records the result in a committed **ledger** so re-runs never double-post. The recorded silo
-URLs render on the post as `u-syndication` "Also posted on…" chips, each with the silo's brand icon
-and network name (e.g. "Bluesky") — the same [silo icons](themes.md#silo-icons) used by responses.
+# Syndication
 
-This page is the full reference; the [how-to guides](howto/) are quick per-silo recipes.
+Publish an article on your site first, then share a link through your social accounts. This approach is sometimes called POSSE, short for *Publish on your Own Site, Syndicate Elsewhere*. Start with the [guide for your account](howto/README.md) if you’re setting up your first connection.
+
+Colophon records each delivery in `.colophon/syndication.json`. On the next build the article links back to the published copies using the same [icons](themes.md#silo-icons) as the responses beneath it.
 
 ## How it works
 
-```
-colophon publish   --env production --allow-publish   # 1. canonical post goes live first
-colophon syndicate --env production --allow-publish    # 2. push copies to the silos, record the ledger
+Check the proposed posts and destinations before sharing anything, particularly if you already have an archive.
+
+```sh
+colophon syndicate --env production --dry-run
 ```
 
-1. **Publish first.** Syndication links back to the canonical URL, and some drivers (Bridgy) fetch
-   the live page — so the post must be deployed before you syndicate.
-2. **`syndicate`** gathers eligible posts (type `post`, not draft, not opted out), works out each
-   one's targets, and for every `(post, target)` *not already in the ledger*, calls the driver.
-3. Each driver returns the **silo URL**, which is written to `.colophon/syndication.json` and, on the
-   next build, rendered as a `u-syndication` link.
+Once the original articles are live and the list looks right, run `colophon syndicate --env production --allow-publish`. Colophon skips drafts and opted-out posts, checks the delivery record for each account and sends the remaining posts. Some services, including Bridgy, fetch the live page to make the copy.
 
 ### Editing a syndicated copy when the post changes
 
-The ledger stores a **content fingerprint** (title, summary, custom syndication text, link, tags)
-alongside each silo URL. On a later run, if a post's content has changed, colophon brings the
-existing silo copy up to date rather than skipping it — but *how* depends on what the silo allows:
+Colophon records a fingerprint of the title, summary, custom sharing text, link and tags. If these stay the same, it skips the post. When they change, the result depends on the service.
 
-- **Mastodon** edits the status **in place** (`PUT`), preserving its likes/replies/permalink. This
-  happens automatically on any content change.
-- **Bluesky can't edit a card in place** — its AppView ignores record edits, so an edit is
-  invisible. The only way to change a card is an **atomic swap** (delete + recreate at the *same*
-  rkey): the card re-indexes and the **permalink is kept**, but it's a new record, so the post's
-  **likes/reposts/replies reset** and the timestamp updates. Because that's lossy, automatic
-  edit-on-change **skips Bluesky** with a note — it's only done on an explicit **`--resync`** (below).
-- **Bridgy** / **command** can't edit a published copy; their copies are left as-is with a note.
-- An entry with **no recorded silo URL** (e.g. an old Bridgy post) is **skipped**, not failed.
-- A post with an **unchanged** fingerprint is skipped — edits only fire on a real change.
-- **Upgrade/backfill:** a ledger written by an older colophon has no fingerprints. The first run
-  after upgrading **backfills** the current fingerprint for each entry *without editing anything*
-  (there's nothing to compare against), so only genuine changes *after* that trigger an edit. The
-  run reports `backfilled=N`; commit the updated ledger.
-- **`--resync`:** a one-shot that brings **every** already-syndicated copy to the post's current
-  content, ignoring fingerprints. Use it to catch up copies created/changed before adopting this
-  feature — the backfill deliberately won't, since it can't tell which were stale. On `--resync`,
-  Mastodon re-edits in place and **Bluesky does the atomic swap** (so its cards refresh, accepting
-  the engagement reset). Reports `updated=N`.
+Mastodon updates the existing post and keeps its replies, likes and permalink. Bridgy and command integrations leave existing copies alone. Colophon also skips entries that have no recorded URL.
 
-It performs **irreversible external actions** (posting to real accounts), so it's fenced:
+> [!warning] Replacing a Bluesky post resets engagement
+> By default Colophon skips changed Bluesky posts. Running `--resync` replaces them at the same permalink with a new timestamp. Likes, reposts and replies reset. The flag also updates existing Mastodon posts in place.
 
-- Only an environment's `syndicate:` targets ever fire — a `preview`/`draft` env that omits the key
-  **never** posts.
+Older delivery records may lack fingerprints. The first run fills these in without editing published copies and reports `backfilled=N`. Commit the updated file. Only changes made after that run trigger automatic edits.
+
+### Check which posts will be sent
+
+- Each environment can send only to the targets in its `syndicate` list. Omit the list to prevent sharing from a preview.
 - A gated env (`allow_publish: false`, typically production) needs `--allow-publish`.
 - `--dry-run` shows exactly what would post and writes nothing.
 - If the ledger file is missing, a real run **refuses to start** (it would re-post your whole back
   catalogue) unless you pass `--allow-publish` to seed it.
 
-### The ledger — commit it
+### Keep the delivery record
 
-`.colophon/syndication.json` is authoritative: it's how colophon knows a post is already syndicated.
-**Commit it to your repo.** Without it, a fresh CI runner would treat every post as new and re-post
-everything. It maps post → driver → `{url, syndicated_at}`; `encoding/json` sorts keys so diffs stay
-clean.
+Commit `.colophon/syndication.json` so a fresh checkout knows which posts have already been shared. The starter project includes the following pattern in `.gitignore`. Ignore the contents of the directory so Git can still track the ledger.
 
-> **`.gitignore` gotcha:** to commit the ledger out of an otherwise-ignored `.colophon/`, ignore the
-> directory's *contents*, not the directory — git can't re-include a file under a wholly-ignored dir:
-> ```gitignore
-> /.colophon/*                       # build trees, caches
-> !/.colophon/syndication.json       # …but keep the ledger
-> ```
-> `/.colophon/` (trailing slash) followed by a `!` negation **silently fails** — the ledger stays
-> ignored. `colophon init` scaffolds the correct form.
+```gitignore
+/.colophon/*
+!/.colophon/syndication.json
+```
 
 ### Persisting the ledger in CI (commit it back)
 
-The catch on GitHub Actions (or any CI): `colophon syndicate` *writes* the ledger in the runner, but
-that runner is thrown away. Unless the workflow **commits the updated ledger back to the repo**, the
-next run checks out the old ledger and **re-posts everything**. So a CI syndication step is two
-parts — syndicate, then commit back:
+A CI runner discards local changes when it exits. Save the updated ledger in the repository before another job starts, or the next run may post the same links again.
 
 ```yaml
 permissions:
@@ -105,17 +79,9 @@ jobs:
           git push
 ```
 
-Three things make this safe:
+The workflow needs write access to save the ledger. The concurrency group prevents two runs sharing the same article before either has recorded it. The commit message includes `[skip ci]` to avoid starting another workflow.
 
-- **`contents: write`** — the default workflow is read-only; the commit-back needs write.
-- **`[skip ci]`** in the commit message — so pushing the ledger doesn't trigger the workflow again
-  (it would self-terminate anyway once the ledger is current, but this avoids the extra run).
-- **`concurrency:`** — serialises runs, so two in-flight deploys can't each syndicate before either
-  commits, which would double-post.
-
-`colophon init` scaffolds these as commented steps in the Deploy workflow. *(Alternative, not yet
-built: keeping the ledger in the asset store like the `_mentions/` pipeline, avoiding commit-back —
-at the cost of versioning. Commit-back is the supported path today.)*
+Look for the commented syndication steps in the workflow created by `colophon init`.
 
 ### Per-post controls (frontmatter)
 
@@ -129,8 +95,7 @@ at the cost of versioning. Commit-back is the supported path today.)*
 
 ### Configuration shape
 
-Syndicators are configured like sources/publishers — `{id, driver, …settings}` — under the site, and
-each environment lists the ids it may post to:
+Give each destination an ID and driver under the site. List the IDs to use in each environment.
 
 ```yaml
 sites:
@@ -144,8 +109,7 @@ environments:
     syndicate: [mastodon, bsky]   # preview/draft omit this → never syndicate
 ```
 
-Secrets (tokens, app passwords) **only** come from the environment via `{env:VAR}` — never written as
-literals.
+Use `{env:VAR}` for tokens and app passwords. Keep the actual values out of version control.
 
 ### Multi-language sites: one target per language
 
@@ -166,7 +130,7 @@ federation:
 | *(omitted)* | The **site's default language** only (`sites[].lang`, default `en`). |
 | `lang: es` | Spanish posts only. |
 | `lang: [en, fr]` | Either language. |
-| `lang: "*"` | Every language — one account for the whole site. |
+| `lang: "*"` | One account receives all languages. |
 
 Tags match case-insensitively, and a bare subtag covers its regions (`es` accepts `es-MX`; `es-MX`
 accepts `es`, but not `es-ES`). `colophon doctor` warns about a `lang:` the site doesn't publish, and
@@ -176,25 +140,21 @@ Because a translation has its own URL it also has its own ledger entry, so the t
 independently. The language is passed on to the silo too: Mastodon statuses set `language`, Bluesky
 records set `langs`, and the `command` driver gets `COLOPHON_POST_LANG`.
 
-> **Single-language sites are unaffected** — every post is in the default language, so an omitted
-> `lang:` matches everything as before.
+On a single-language site, omit `lang` to include all posts.
 
 ### Scheduling
 
 `syndicate` is idempotent (the ledger guards it), so it's safe to run after every publish, or on a
 cron. A typical CI step runs `publish` then `syndicate` for production.
 
----
 
 ## Drivers
 
-Four drivers, picked by `driver:`. All share the harness above (ledger, gating, `--dry-run`); they
-differ only in **how the silo post is created** and **where the auth lives**.
+Choose a driver for each account. They all use the same delivery record and support `--dry-run`.
 
-### `command` — run any program (you own the integration)
+### Run a command
 
-**For:** any target without a built-in driver — a silo's CLI, a webhook, an internal system, a
-notifier. Maximum flexibility; colophon holds no silo credentials.
+Use `driver: command` to call a webhook, a network’s CLI or an internal tool.
 
 **How:** runs your program once per post. The post is passed as environment variables
 (`COLOPHON_POST_URL`, `_TITLE`, `_SUMMARY`, `_TEXT`, `_TAGS`, `_LANG`, `_KEY`, `_PUBLISHED`) and as JSON on
@@ -209,14 +169,14 @@ federation:
 ```
 ```sh
 #!/usr/bin/env bash
-# bin/post-to-silo — receives one post via env/stdin, prints the created URL
+# bin/post-to-silo receives one post via env/stdin, prints the created URL
 set -euo pipefail
 curl -fsS -X POST https://silo.example/api/posts \
   -H "Authorization: Bearer $SILO_TOKEN" \
   --data-urlencode "text=${COLOPHON_POST_TITLE} ${COLOPHON_POST_URL}" | jq -r .url
 ```
 
-### `mastodon` — post to a Mastodon account you control
+### Mastodon
 
 **For:** cross-posting to your own Mastodon (any instance). You hold the access token.
 
@@ -236,11 +196,11 @@ federation:
 **Set up:** on your instance, *Preferences → Development → New application* with the `write:statuses`
 scope; copy the access token into `MASTODON_TOKEN`.
 
-### `bluesky` — post to a Bluesky account you control
+### Bluesky
 
 **For:** cross-posting to your own Bluesky. You hold an app password.
 
-**How:** AT-proto — `createSession` (handle + app password) gets a token, then `createRecord` writes
+In AT Protocol, `createSession` (handle + app password) gets a token, then `createRecord` writes
 an `app.bsky.feed.post` with an **external embed card** linking back to the canonical post. Returns
 the `https://bsky.app/profile/<handle>/post/<id>` permalink. Text (custom or title) is capped at 300
 characters; the link-back is the card.
@@ -257,13 +217,11 @@ federation:
 **Set up:** *Settings → Privacy and security → App passwords → Add* (don't use your main password);
 copy it into `BLUESKY_APP_PASSWORD`.
 
-### `bridgy` — let Bridgy post for you (no credentials in colophon)
+### Bridgy
 
-**For:** cross-posting *without* colophon holding any silo tokens — [Bridgy](https://brid.gy) holds
-your account auth. Good when you'd rather not manage credentials, or you syndicate to several
-networks through one mechanism.
+Connect your accounts at [Bridgy](https://brid.gy) to share links without storing social account tokens in Colophon.
 
-**How:** colophon sends Bridgy a *publish webmention* — `source` = your post, `target` =
+Colophon sends Bridgy a publish webmention with your post as `source` and the following `target`.
 `https://brid.gy/publish/<network>`. Bridgy fetches your post's microformats2 (which colophon emits)
 and creates the silo post on your behalf, returning its URL. The post must be **live** (Bridgy
 fetches it), and you must have **connected the account at brid.gy first**.
@@ -279,7 +237,7 @@ domain. No tokens go in colophon.
 
 > **`bridgy` driver vs Bridgy Fed:** different things. This driver is *syndication* (POSSE copies to
 > accounts you have). [Bridgy **Fed**](howto/bridgy-fed.md) makes your *site itself* followable from
-> the fediverse (no silo account) — that's federation, configured under `webmention`, not here.
+> the fediverse through federation. Configure it under `webmention`.
 
 ## Choosing a driver
 
@@ -289,11 +247,11 @@ domain. No tokens go in colophon.
 | No credentials in colophon; already use Bridgy; several networks | `bridgy` |
 | A silo with no built-in driver, a webhook, or custom logic | `command` |
 
-You can mix them — list several syndicators and put their ids in the env's `syndicate:`.
+To share to several accounts, list their IDs in the environment’s `syndicate` field.
 
 ## See also
 
 - Quick recipes: [Mastodon](howto/syndicate-mastodon.md) · [Bluesky](howto/syndicate-bluesky.md) ·
   [command](howto/syndicate-command.md)
-- [Webmentions](howto/webmentions.md) — replies/likes back on your posts (the receive side).
+- [Show replies and likes on your posts](howto/webmentions.md).
 - Design rationale: [design/federation.md](design/federation.md).

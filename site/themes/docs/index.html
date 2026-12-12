@@ -1,9 +1,11 @@
 {% extends "layouts/listing.html" %}
 {% block listing %}
+{% if not group_index and heading == site_title %}
+{% include "components/start.html" %}
+{% else %}
 <main id="main">
 <section class="home-hero">
   <h1 class="docs-title">{{ heading|default:site_title }}</h1>{% if tag_feeds %}{% include "layouts/tag-subscriptions.html" %}{% endif %}
-  {% if not group_index and heading == site_title %}<p><a href="{{ base_path }}docs/">Read the versioned Colophon manual</a> · <a href="{{ base_path }}showcase/">Style showcase</a>{% if groups.changelog %} · <a href="{{ groups.changelog.href }}">Release notes</a>{% endif %}</p>{% endif %}
   {% if tagline and not group_index %}<p class="lede">{{ tagline }}</p>{% endif %}
 </section>
 
@@ -33,5 +35,6 @@
   </ul>{% endif %}
   </div>
 </main>
+{% endif %}
 
 {% endblock %}

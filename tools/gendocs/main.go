@@ -30,6 +30,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/jmylchreest/colophon/markdown"
 )
 
 const repoURL = "https://github.com/jmylchreest/colophon"
@@ -55,8 +59,12 @@ type guide struct {
 // guides is the deliberate reading order. New files under docs/ that aren't listed here
 // are reported at the end of a run so they get placed on purpose, not by accident.
 var guides = []guide{
+	{"quickstart.md", "start/quickstart.md", secStart},
+	{"automation.md", "start/automation.md", secStart},
 	{"README.md", "start/index.md", secStart},
+	{"writing.md", "guides/writing.md", secGuides},
 	{"content.md", "start/content.md", secStart},
+	{"build.md", "guides/build.md", secGuides},
 	{"publishing.md", "start/publishing.md", secStart},
 	{"themes.md", "start/themes.md", secStart},
 
@@ -65,6 +73,8 @@ var guides = []guide{
 	{"manual-references.md", "guides/manual-references.md", secGuides},
 	{"seo.md", "guides/seo.md", secGuides},
 	{"image-generation.md", "guides/image-generation.md", secGuides},
+	{"text-to-speech.md", "guides/text-to-speech.md", secGuides},
+	{"site-search.md", "guides/site-search.md", secGuides},
 	{"personas.md", "guides/personas.md", secGuides},
 	{"syndication.md", "guides/syndication.md", secGuides},
 	{"analytics.md", "guides/analytics.md", secGuides},
@@ -84,12 +94,28 @@ var guides = []guide{
 
 // skipped are docs/ files knowingly excluded (internal roadmap, or embedded elsewhere).
 var skipped = map[string]bool{
-	"PLAN.md":                 true, // internal roadmap
-	"colophon.reference.yaml": true, // embedded by the reference/config page
+	"design/attachment-source-downloads.md": true, // Implementation notes for the attachment guide.
+	"design/little-internet.md":             true, // Theme maintenance notes.
+	"design/agent-skills.md":                true, // Historical proposal. The current guide lives in skills.md.
+	"PLAN.md":                               true, // internal roadmap
+	"colophon.reference.yaml":               true, // embedded by the reference/config page
 }
 
 // page is one generated content file, ready to write.
+func sidebarEntry(pos int, section, label string) string {
+	return fmt.Sprintf("group: sidebar\nposition: %d\ntheme:\n  hints:\n    section: %s\n    label: %s\n", pos, yamlString(section), yamlString(label))
+}
+
+func commandNav(cmd string) string {
+	if cmd == "" {
+		return sidebarEntry(500, "CLI commands", "Command reference")
+	}
+	return sidebarEntry(510, "CLI commands", "colophon "+cmd)
+}
+
 type page struct {
+	metadata string
+
 	out         string // path under content/
 	section     string // tag + index label; empty for nav pages
 	title       string
@@ -144,6 +170,16 @@ func run(bin, site string) error {
 		p, err := guidePage(g, links)
 		if err != nil {
 			return err
+		}
+		if g.src == "writing.md" {
+			if strings.Count(p.body, "<!-- example:first-leaves -->") != 1 {
+				return fmt.Errorf("expected one first-leaves example in %s", g.src)
+			}
+			example, err := draftExample(colophon)
+			if err != nil {
+				return fmt.Errorf("generate writing example: %w", err)
+			}
+			p.body = strings.Replace(p.body, "<!-- example:first-leaves -->", example, 1)
 		}
 		// Everything after the Guides block sits below the CLI/Reference sections, so
 		// collect internals separately and append them last.
@@ -206,6 +242,19 @@ func run(bin, site string) error {
 			return err
 		}
 	}
+	// Keep relative image links working when guides move from docs/ to guides/.
+	images := filepath.Join("assets", "examples", "first-leaves", "images")
+	if err := os.CopyFS(filepath.Join(contentDir, "guides", images), os.DirFS(filepath.Join(docsDir, images))); err != nil {
+		return err
+	}
+	// The writing tutorial deliberately uses the shorter path in the reader's project.
+	hero, err := os.ReadFile(filepath.Join(docsDir, images, "hero.webp"))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(contentDir, "guides", "assets", "first-leaves.webp"), hero, 0644); err != nil {
+		return err
+	}
 	// Publish the same showcase content and media used by local theme previews.
 	showcase := filepath.Join(filepath.Dir(docsDir), "internal", "showcase")
 	raw, err := os.ReadFile(filepath.Join(showcase, "showcase.md"))
@@ -218,7 +267,7 @@ func run(bin, site string) error {
 	if err := os.CopyFS(filepath.Join(contentDir, "assets"), os.DirFS(filepath.Join(showcase, "assets"))); err != nil {
 		return err
 	}
-	fmt.Printf("gendocs: wrote %d pages under %s\n", len(pages), contentDir)
+	fmt.Printf("gendocs: wrote %d pages under %s\n", len(pages)+1, contentDir)
 
 	warnUnmapped()
 	return nil
@@ -253,7 +302,7 @@ func warnUnmapped() {
 			return err
 		}
 		rel := strings.TrimPrefix(filepath.ToSlash(p), filepath.ToSlash(docsDir)+"/")
-		if !known[rel] && !skipped[rel] {
+		if !strings.HasPrefix(rel, "assets/") && !known[rel] && !skipped[rel] {
 			stray = append(stray, rel)
 		}
 		return nil
@@ -278,6 +327,7 @@ func render(p page, date string) string {
 		b.WriteString("type: page\n")
 	} else {
 		b.WriteString("type: doc\n")
+		b.WriteString(p.metadata)
 		fmt.Fprintf(&b, "tags: [%s]\n", yamlString(p.section))
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.
 		fmt.Fprintf(&b, "date: %s\n", date)
@@ -287,7 +337,7 @@ func render(p page, date string) string {
 	if p.src != "" {
 		src = p.src
 	}
-	fmt.Fprintf(&b, "<!-- Generated by tools/gendocs from %s — do not edit by hand. -->\n\n", src)
+	fmt.Fprintf(&b, "<!-- Generated by tools/gendocs from %s. Edit the source file. -->\n\n", src)
 	b.WriteString(strings.TrimRight(p.body, "\n"))
 	b.WriteString("\n")
 	return b.String()
@@ -309,18 +359,36 @@ func guidePage(g guide, links map[string]string) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	title, body := splitTitle(string(raw))
+	fm, article, err := markdown.ParseFrontmatter(raw)
+	if err != nil {
+		return page{}, err
+	}
+	metadata, err := yaml.Marshal(struct {
+		Group    string                `yaml:"group,omitempty"`
+		Position *int                  `yaml:"position,omitempty"`
+		Theme    markdown.ThemeOptions `yaml:"theme,omitempty"`
+	}{Group: fm.Group, Position: fm.Position, Theme: fm.Theme})
+	if err != nil {
+		return page{}, err
+	}
+	if fm.Group == "" && fm.Position == nil && len(fm.Theme.Hints) == 0 {
+		metadata = nil
+	}
+	title, body := splitTitle(string(article))
 	if title == "" {
 		title = strings.TrimSuffix(path.Base(g.src), ".md")
+	}
+	body, err = expandReference(g.src, body)
+	if err != nil {
+		return page{}, fmt.Errorf("%s: %w", g.src, err)
 	}
 	body = rewriteBody(body, path.Dir(g.src), links)
 	if g.section == secInternals {
 		body = "> [!note] Internal design note\n" +
-			"> This is an engineering design document — it describes how colophon works inside, and may run ahead of (or behind) the shipped code. The user-facing guides are the source of truth for behaviour.\n\n" + body
+			"> This document describes the design. Check the guides for behaviour in the current release.\n\n" + body
 	}
-	body += fmt.Sprintf("\n\n---\n\n*Generated from [`docs/%s`](%s/blob/main/docs/%s) — edit it there.*\n", g.src, repoURL, g.src)
 	return page{
-		out:     g.out,
+		out: g.out, metadata: string(metadata),
 		section: g.section,
 		title:   title,
 		desc:    firstParagraph(body),
@@ -397,7 +465,7 @@ func truncate(s string, n int) string {
 }
 
 // linkTargets maps a docs/-relative link target (lower-cased, cleaned) to the generated
-// page's slug, for rewriting inter-doc links into colophon [[wikilinks]] — which the
+// page's slug, for rewriting inter-doc links into colophon [[wikilinks]], which the
 // build resolves with the correct base path everywhere (serve, subpath hosting, prod).
 func linkTargets() map[string]string {
 	m := map[string]string{
@@ -524,6 +592,9 @@ func rewriteLink(text, target, srcDir string, links map[string]string, orig stri
 	isDir := strings.HasSuffix(target, "/")
 	rel := path.Clean(path.Join(srcDir, target))
 
+	if strings.HasPrefix(rel, "assets/") {
+		return orig
+	}
 	if slug, ok := links[strings.ToLower(rel)]; ok {
 		alias := strings.Join(strings.Fields(text), " ")
 		if alias == "" {
@@ -579,7 +650,7 @@ func cliReference(bin string) ([]page, error) {
 	}
 
 	pages := []page{{
-		out:     "cli/index.md",
+		out: "cli/index.md", metadata: commandNav(""),
 		section: secCLI,
 		title:   "CLI reference",
 		desc:    "Every colophon command, generated from the binary's --help output.",
@@ -667,7 +738,7 @@ func helpDescription(help string) string {
 
 func cliIndexBody(rootHelp string, order []string, groups map[string][]cliCmd) string {
 	var b strings.Builder
-	b.WriteString("The complete command surface, one page per command. Everything below is emitted by the binary itself (`colophon --help`), so it always matches the release it was generated from.\n\n")
+	b.WriteString("Choose a command to see its arguments, flags and defaults. Run `colophon --help` to check the commands in your installed version.\n\n| Command | Purpose |\n| --- | --- |\n")
 	for _, top := range order {
 		g := groups[top]
 		desc := g[0].desc
@@ -679,7 +750,7 @@ func cliIndexBody(rootHelp string, order []string, groups map[string][]cliCmd) s
 			}
 			desc = g[0].desc + " (subcommands: " + strings.Join(subs, ", ") + ")"
 		}
-		fmt.Fprintf(&b, "- [[cli/%s|colophon %s]] — %s\n", top, top, desc)
+		fmt.Fprintf(&b, "| [[cli/%s|colophon %s]] | %s |\n", top, top, strings.ReplaceAll(desc, "|", "\\|"))
 	}
 	b.WriteString("\n## colophon --help\n\n```text\n" + rootHelp + "```\n")
 	return b.String()
@@ -707,19 +778,14 @@ func cliCommandPage(bin, top string, cmds []cliCmd) (page, error) {
 		}
 		fmt.Fprintf(&b, "\n## colophon %s\n\n```text\n%s```\n", strings.Join(c.path, " "), sub)
 	}
-	b.WriteString(cliFooter())
 
 	return page{
-		out:     "cli/" + top + ".md",
+		out: "cli/" + top + ".md", metadata: commandNav(top),
 		section: secCLI,
 		title:   "colophon " + top,
 		desc:    desc,
 		body:    b.String(),
 	}, nil
-}
-
-func cliFooter() string {
-	return "\n---\n\n*Generated from the binary's `--help` output by `tools/gendocs`.*\n"
 }
 
 // ---------------------------------------------------------------------------
@@ -731,15 +797,14 @@ func configReferencePage() (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	body := "Every `colophon.yaml` option in one annotated file. It is **not** a starter config — `colophon init` writes a lean one — but the single place where every knob, default and shape is written down. Copy the bits you need.\n\n" +
-		"Any string value may interpolate the environment with `{env:VAR}` or `{env:VAR:-fallback}`; deploy secrets are always read from the environment and never stored in the file.\n\n" +
-		"```yaml\n" + strings.TrimRight(string(raw), "\n") + "\n```\n" +
-		fmt.Sprintf("\n---\n\n*Generated from [`docs/colophon.reference.yaml`](%s/blob/main/docs/colophon.reference.yaml) — edit it there.*\n", repoURL)
+	body := "Run `colophon init` to create a working configuration. Look up a setting below and copy the fields you need into the corresponding block in `colophon.yaml`.\n\n" +
+		"Use `{env:VAR}` for a value supplied by the environment or `{env:VAR:-fallback}` to provide a default. Keep deployment credentials outside the file.\n\n" +
+		configIndex() + "```yaml\n" + strings.TrimRight(string(raw), "\n") + "\n```\n"
 	return page{
 		out:     "reference/config.md",
 		section: secReference,
 		title:   "Configuration reference",
-		desc:    "The annotated colophon.yaml reference: every option, default and shape in one file.",
+		desc:    "Find a key in colophon.yaml and see how to use it in an annotated example.",
 		body:    body,
 		src:     "docs/colophon.reference.yaml",
 	}, nil
@@ -750,12 +815,12 @@ func internalsIndexPage() page {
 		out:     "internals/index.md",
 		section: secInternals,
 		title:   "Internals & design notes",
-		desc:    "Engineering design documents for colophon's subsystems — how search, federation, webmentions and the Obsidian source work inside.",
-		body: "Design documents for the systems behind colophon. These are **engineering notes**, kept for the curious and for contributors — they explain why the subsystems are shaped the way they are, and can run ahead of or behind the shipped code.\n\n" +
-			"- [[internals/search|Static search]] — the fully static lexical engine, index shards and the browser reader.\n" +
-			"- [[internals/federation|Federation]] — IndieWeb, POSSE and syndication architecture.\n" +
-			"- [[internals/webmention|Webmention]] — sending, receiving, caching and displaying mentions.\n" +
-			"- [[internals/obsidian|Obsidian]] — publishing straight from a vault.\n\n" +
+		desc:    "Engineering design documents for colophon's subsystems, including how search, federation, webmentions and the Obsidian source work inside.",
+		body: "These notes explain how Colophon works. They include proposals, so check the guides before configuring your site.\n\n" +
+			"- [[internals/search|Static search]] covers the fully static lexical engine, index shards and the browser reader.\n" +
+			"- [[internals/federation|Federation]] covers IndieWeb, POSSE and syndication architecture.\n" +
+			"- [[internals/webmention|Webmention]] covers sending, receiving, caching and displaying mentions.\n" +
+			"- [[internals/obsidian|Obsidian]] covers publishing straight from a vault.\n\n" +
 			fmt.Sprintf("The roadmap itself lives in the repository: [docs/PLAN.md](%s/blob/main/docs/PLAN.md).\n", repoURL),
 	}
 }
@@ -766,11 +831,10 @@ func aboutPage() page {
 		title:   "About these docs",
 		desc:    "How this documentation site is generated and where to fix things.",
 		navPage: true,
-		body: "This site is the documentation for [colophon](" + repoURL + "), a themed Markdown blog generator with pluggable publishers — and it is itself **a colophon site**, built and published by the tool it documents.\n\n" +
-			"Every page here is generated by [`tools/gendocs`](" + repoURL + "/tree/main/tools/gendocs):\n\n" +
-			"- the guides are copied from the repository's [`docs/`](" + repoURL + "/tree/main/docs) tree;\n" +
-			"- the CLI reference is emitted by the `colophon` binary's own `--help` output;\n" +
-			"- the configuration reference embeds the annotated `colophon.reference.yaml`.\n\n" +
-			"Spotted a mistake? Edit the source file named at the bottom of the page (or in its footer link) and the site regenerates from it — nothing on this site is edited by hand.\n",
+		body: "We build and publish this manual with [Colophon](" + repoURL + ").\n\n" +
+			"We write the guides in [Markdown](" + repoURL + "/tree/main/docs). The [manual builder](" + repoURL + "/tree/main/tools/gendocs) fills in the provider and skill tables, lists configuration keys and template variables, and checks the frontmatter guide against the fields Colophon reads.\n\n" +
+			"The builder runs the CLI to collect command help and publish the First leaves example in a temporary folder. It checks that the post appears on the home page, its tag page and the JSON feed.\n\n" +
+			"Use Versions beside the colour selector to open the example manual for a specific release. The guides you’re reading here are shared across releases.\n\n" +
+			"To suggest a correction, [open an issue](" + repoURL + "/issues) with the page URL.\n",
 	}
 }

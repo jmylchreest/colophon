@@ -331,6 +331,14 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 			t.Fatalf("missing Git provenance in %+v", ed)
 		}
 		body := read(ed.Path + "reference/index.html")
+		picker := body
+		for _, label := range []string{">Next (dev)</a>", ">Next (lts-next)</a>", ">1.1.0</a>", ">1.0.0</a>"} {
+			var found bool
+			_, picker, found = strings.Cut(picker, label)
+			if !found {
+				t.Fatalf("%s: missing or out-of-order edition %s", ed.Version, label)
+			}
+		}
 		var published []manualManifestPage
 		if err = json.Unmarshal([]byte(read(ed.Path+"manifest.json")), &published); err != nil {
 			t.Fatal(err)

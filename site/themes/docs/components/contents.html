@@ -1,0 +1,8 @@
+{% if toc %}
+<details class="guide-outline" open>
+  <summary>On this page</summary>
+  <nav class="toc" aria-label="On this page">
+    {% for h in toc %}<a class="lvl-{{ h.level }}" href="#{{ h.id }}">{{ h.text }}</a>{% endfor %}
+  </nav>
+</details>
+{% endif %}

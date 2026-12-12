@@ -1,0 +1,29 @@
+{% macro link(route, label) %}<a href="{{ base_path }}{{ route }}"{% if path == route %} aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+<nav aria-label="Manual chapters">
+  <a href="{{ base_path }}"{% if heading == site_title and not group_index %} aria-current="page"{% endif %}>Manual home</a>
+  {% for first in groups.sidebar.items %}
+    {% ifchanged first.theme.hints.section %}
+      <details{% if theme.hints.section == first.theme.hints.section or first.theme.hints.expanded %} open{% endif %}>
+        <summary>{{ first.theme.hints.section }}</summary>
+        {% for item in groups.sidebar.items %}
+          {% if item.theme.hints.section == first.theme.hints.section %}
+            <a href="{{ item.href }}"{% if item.path == path %} aria-current="page"{% endif %}>{{ item.theme.hints.label|default:item.title }}</a>
+          {% endif %}
+        {% endfor %}
+      </details>
+    {% endifchanged %}
+  {% endfor %}
+  {% if manual_version %}
+  <details class="edition-chapters" open>
+    <summary>Example · {{ manual_version }}</summary>
+    {{ manual_tree|safe }}
+  </details>
+  {% endif %}
+  {{ link("reference/config/", "Configuration") }}
+  {{ link("showcase/", "Style showcase") }}
+  {{ link("groups/changelog/", "Release notes") }}
+  {{ link("reference/changelog/", "Full changelog") }}
+  {{ link("groups/", "Collections") }}
+  {{ link("internals/", "Internals") }}
+  <a class="report" href="https://github.com/jmylchreest/colophon/issues">Report an issue ↗</a>
+</nav>

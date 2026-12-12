@@ -1,32 +1,35 @@
-# colophon documentation
+---
+group: sidebar
+position: 100
+theme:
+  hints:
+    label: Where to go next
+    section: Getting started
+---
 
-End-user guides for authoring, theming and publishing a colophon site.
+# Where to go next
 
-- **[Authoring content](content.md)** — frontmatter, supported Markdown, the rich blocks
-  (maths, diagrams, callouts, code) and how they render, wikilinks, embeds and images.
-- **[Versioned manuals](manual-authoring.md)** cover release-specific navigation, search and content reuse. The [reference guide](manual-references.md) describes OpenAPI and code fences.
-- **[Groups and collections](groups.md)** covers built-in navigation, custom groups, release notes and template fields.
-- **[Themes](themes.md)** — selecting a theme, per-environment theme overrides, writing or
-  overriding a theme, the template variables, and progressive enhancement.
-- **[SEO & social](seo.md)** — the `seo:` frontmatter block and the canonical / Open Graph /
-  Twitter / JSON-LD metadata colophon emits.
-- **[Image & audio generation](image-generation.md)** — `gen:` image prompts, AI or recorded
-  post audio (podcast feeds), providers, the `--generate-ai` step, the kill switch, and pruning.
-- **[Authors & personas](personas.md)** — the **author** (the shown byline + h-card) vs the
-  **persona** (a hidden, shareable writing voice), and the `persona context` command that emits
-  write-as context (style guide + relevant exemplars) for an AI author.
-- [Preview linked sites](publishing.md#link-sites-across-environments) with automatic discovery or `linked_sites` overrides.
-- **[Publishing](publishing.md)** — environments vs publishers, credentials, and routing
-  assets to an object store.
-- **[Syndication (POSSE)](syndication.md)** — cross-post to Mastodon/Bluesky/anywhere with
-  `colophon syndicate`: the ledger, gating, and the `command`/`mastodon`/`bluesky`/`bridgy` drivers.
-- **[Agent skills](skills.md)** *(design)* — the planned authoring skills (seo, draft, tag,
-  social…) and the prompt packs that drive them.
+Once your blog is online, try adding a second post. You can use it to see how a draft becomes a page, where it appears in the archive and what readers receive in their feeds.
 
-- **[How-to guides](howto/)** — short zero-to-published recipes: federate via Bridgy Fed, show
-  webmentions, syndicate to Mastodon/Bluesky. Each notes whether it's shipped or planned.
+> [!assistant] AI assistant tip
+> “Find two older posts that would help someone reading my latest article. Suggest where to link them and explain why.”
+>
+> [Use the colophon-crosslink skill](skills.md#install-the-skills)
 
-- **[Changelog](https://docs.colophon.blog/reference/changelog/)** — user-facing changes per release, each pointing at the guide that
-  documents it in full.
+If you’re starting with an empty directory, follow the [Quickstart](quickstart.md) first. You can [automate publishing](automation.md) whenever you’re ready to put the site in Git.
 
-Design notes and the roadmap live in [PLAN.md](PLAN.md) and [design/](design/).
+## Write something new
+
+Follow a short example to [write and preview a post](writing.md). Keep the [Markdown guide](content.md) handy when you want to add a photograph, link to an earlier entry or offer a file for download.
+
+For a shared blog, [choose the byline](personas.md) readers will see. You can also [record a reading or generate one with Piper](text-to-speech.md) and [illustrate the post](image-generation.md).
+
+## Help readers find their way
+
+Start with the question a visitor might ask. Where are the other posts in this series? [Group them together](groups.md) to give the series its own page and feed. Looking for a phrase from last month? [Try site search](site-search.md).
+
+To change how these pages look, [preview a theme](themes.md#selecting-a-theme). If you’re documenting software, [publish a versioned manual](manual-authoring.md) so readers can follow the instructions for their release.
+
+## Share the finished post
+
+[Check the build](build.md) before uploading it to your [host](publishing.md). Open the published URL and check [how the link will appear when someone shares it](seo.md). The [social publishing guides](howto/README.md) explain how to share a link, let people follow your blog and show replies on the original post.

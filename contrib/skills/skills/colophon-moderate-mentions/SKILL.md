@@ -1,6 +1,8 @@
 ---
 name: colophon-moderate-mentions
 description: Review a colophon site's received webmentions for spam/abuse and distill the bad ones into small, general glob rules in the committed blocklist (.colophon/webmention-block.yml), so moderation survives the cache's full regenerate. Use when the user asks to moderate, clean up, or block webmention spam/replies.
+metadata:
+  short-description: Review replies and suggest rules for repeated spam.
 ---
 
 # colophon webmention moderation

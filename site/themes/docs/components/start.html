@@ -1,0 +1,43 @@
+<main id="main" class="handbook">
+  <section class="welcome">
+    <div>
+      <h1>What are you<br>making?</h1>
+      <p>Go from a blank folder to a published blog.</p>
+      {% for guide in groups.doc.items %}
+        {% if guide.theme.hints.home_action %}
+          <a class="begin" href="{{ guide.href }}">{{ guide.theme.hints.home_action }} <span aria-hidden="true">→</span></a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <img src="{{ base_path }}art/writing-season.webp" width="670" height="670" alt="">
+  </section>
+  <section class="tasks">
+    <h2>Pick up where you are</h2>
+    <div class="paths">
+      <section>
+        <h3>Write a post</h3>
+        <a href="{{ base_path }}guides/writing/">Write and preview a post</a>
+        <a href="{{ base_path }}guides/personas/">Authors and personas</a>
+        <a href="{{ base_path }}guides/skills/">Use assistant skills</a>
+      </section>
+      <section>
+        <h3>Shape your site</h3>
+        <a href="{{ base_path }}start/themes/">Choose a theme</a>
+        <a href="{{ base_path }}guides/groups/">Organise your pages</a>
+        <a href="{{ base_path }}guides/site-search/">Add site search</a>
+      </section>
+      <section>
+        <h3>Publish and share</h3>
+        <a href="{{ base_path }}guides/build/">Check the build</a>
+        <a href="{{ base_path }}start/publishing/">Choose a host</a>
+        <a href="{{ base_path }}guides/howto/">Share a post</a>
+      </section>
+    </div>
+    <nav aria-label="Quick reference" class="quick">
+      <h3>Quick reference</h3>
+      <a href="{{ base_path }}cli/">CLI commands →</a>
+      <a href="{{ base_path }}reference/config/">Configuration →</a>
+      <a href="{{ base_path }}groups/changelog/">Release notes →</a>
+    </nav>
+  </section>
+</main>

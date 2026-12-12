@@ -1,8 +1,20 @@
+---
+group: sidebar
+position: 201
+theme:
+  hints:
+    label: Markdown and media
+    section: Writing and editing
+---
+
 # Authoring content
 
-A colophon post is a Markdown file with a YAML *frontmatter* block. Files come from one or
-more **sources** (a `content/` folder, an Obsidian vault, …); the source's folder structure
-becomes the site's URL structure.
+Write a post in Markdown. The YAML at the top of the file is called frontmatter. It tells Colophon how to list the post, who wrote it and when to publish it. For a worked example, [write and preview a post](writing.md).
+
+> [!assistant] AI assistant tip
+> “Tighten the opening of my latest draft and check the heading order. Keep my voice and leave the post in draft.”
+>
+> [Use the colophon-edit skill](skills.md#install-the-skills)
 
 ```markdown
 ---
@@ -24,27 +36,27 @@ All fields are optional unless noted.
 |-------|---------|
 | `title` | Post title. If omitted, falls back to a leading `# heading` or the file name. |
 | `date` | Publish date (`YYYY-MM-DD`). If omitted (Obsidian), the file's modified time is used. |
-| `type` | Page type (`post`, `page`, or a custom value). Overrides the date-based default — see [Page types](#page-types). |
+| `type` | Page type (`post`, `page`, or a custom value). Overrides the date-based default. See [Page types](#page-types). |
 | `group` | One named group to join, such as `building-the-blog`. Members share a page and feeds. |
 | `position` | Integer menu and group position. Lower numbers appear first. |
 | `static` | Set to `true` for standing-page placement with a custom type. An ordinary `type: page` already has this placement. |
 | `theme.hints` | Optional mapping of presentation choices for the active theme. See [Theme hints in Markdown](#theme-hints-in-markdown). |
 | `nav_hidden` | Set to `true` to omit this entry from all navigation groups while keeping its own page published. |
 | `slug` | Overrides the final URL segment (otherwise derived from the file path). |
-| `aliases` | Old/alternate URL paths that redirect here (e.g. after a rename) — see [Redirects](#redirects-aliases). |
+| `aliases` | Old/alternate URL paths that redirect here (e.g. after a rename). See [Redirects](#redirects-aliases). |
 | `description` | Summary for feeds, `<meta name="description">` and `og:description`. |
 | `tags`, `categories` | Lists for organisation/feeds. |
-| `author` | The byline — an `authors/<id>.yaml` id. Defaults to the first author, else "Anonymous". See [Authors & personas](personas.md). |
+| `author` | The byline uses an `authors/<id>.yaml` id. Defaults to the first author, else "Anonymous". See [Authors & personas](personas.md). |
 | `persona` | The hidden writing *voice* (a `personas/<id>.yaml` id) used by the agent; never shown. |
-| `hero` | Banner image shown at the top of the post. A path, an Obsidian `"[[image.png]]"`, or a `"gen:<prompt>"` to generate one — see [Image generation](image-generation.md). |
+| `hero` | Banner image shown at the top of the post. A path, an Obsidian `"[[image.png]]"`, or a `"gen:<prompt>"` to generate one. See [Image generation](image-generation.md). |
 | `image` | Preview/social-card image (`og:image` + index thumbnail). Accepts a path or a `"gen:<prompt>"`. |
 | `hero_alt`, `image_alt` | Alt text for those images. Empty = decorative (`alt=""`); set it when the image carries meaning. |
-| `hero_fit`, `image_fit` | How the image fills its box — CSS `object-fit`: `cover` (crop, default), `contain` (letterbox), `fill`, `scale-down`, `none`. |
-| `hero_position`, `image_position` | Which part shows when cropping — CSS `object-position`, e.g. `top` or `50% 20%`. |
+| `hero_fit`, `image_fit` | How the image fills its box using CSS `object-fit`: `cover` (crop, default), `contain` (letterbox), `fill`, `scale-down`, `none`. |
+| `hero_position`, `image_position` | Which part shows when cropping using CSS `object-position`, e.g. `top` or `50% 20%`. |
 | `audio` | Spoken (TTS) reading of the post. Omit to follow the site default (on when a speech provider is configured); set `true`/`false` to force it. Needs `generation.speech`. See [Image & audio generation](image-generation.md). |
-| `audio_file` | Attach a pre-recorded audio file (a path or `[[embed]]`) instead of generating one — no AI. Wins over `audio`. |
+| `audio_file` | Attach a pre-recorded audio file (a path or `[[embed]]`) instead of generating one. Wins over `audio`. |
 | `audio_voice` | Override the reading voice id (generated audio only); else the author's/persona's `voice`, else the site default. |
-| `attachments` | Downloadable files shipped with the post (scripts, archives, datasets, PDFs…). A list of paths or `{path, label, feed}` mappings — see [Attachments (downloads)](#attachments-downloads). |
+| `attachments` | Downloadable files shipped with the post (scripts, archives, datasets, PDFs…). A list of paths or `{path, label, feed}` mappings. See [Attachments (downloads)](#attachments-downloads). |
 | `syndication` | URLs where this post also lives (e.g. a Mastodon/Bluesky copy you cross-posted). A list of absolute URLs, rendered as mf2 `u-syndication` "Also posted on…" links. The `colophon syndicate` ledger also feeds these automatically. |
 | `syndicate` | POSSE control for `colophon syndicate`: `false` opts this post out; a list (`[mastodon]`) picks a subset of the environment's targets; absent = all of them. |
 | `syndicate_text` | Optional custom blurb for the syndicated copy (else the driver derives one from the title/summary). |
@@ -53,7 +65,13 @@ All fields are optional unless noted.
 | `draft` | `true` keeps the post out of production builds (shown in preview/serve). |
 | `publish` | Obsidian whitelist flag, honoured when a source sets `publish_required: true`. |
 | `publish_after` | Embargo: not published until this time (ISO 8601, e.g. `2026-07-01T09:00:00Z`). |
-| `predecessor` | The slug (or bare filename) of the post that *immediately precedes* this one in a series — see [Post series](#post-series). |
+| `predecessor` | The slug (or bare filename) of the post that *immediately precedes* this one in a series. See [Post series](#post-series). |
+| `speech_profile`, `image_profile` | Pick a named generation profile for this post, overriding the environment. |
+| `slides` | Enable a slide deck for the post or adjust how it splits into slides. |
+| `webmentions` | Set to `false` to hide replies when the site displays webmentions. |
+| `seo` | Override the title, description and image used in [link previews](seo.md). |
+| `publications` | Publish variants of one post with different personas, slugs or dates. |
+| `docs` | Set the position and other options for a versioned manual page. |
 | `series` | Optional series **title**. Latest-wins: the newest post in the chain that sets it names the series. |
 
 Slugs are normalised: each path segment is lower-cased and non-alphanumerics collapse to
@@ -142,15 +160,9 @@ See [Groups and collections](groups.md) for membership and ordering rules.
 
 ## Page types
 
-Every entry has a **type** that decides how it's placed and which theme template renders it:
+Colophon treats a dated entry as a post. It appears in the chronological list, feeds and tag pages. An undated entry such as About is a page and appears in the navigation menu.
 
-- A **`post`** is chronological — listed on the index, included in feeds, and shown on its tag
-  pages.
-- A **`page`** is standing chrome — surfaced in the theme's nav menu instead, and kept out of
-  the blog index and site-wide feeds (e.g. About, Now).
-
-By default the type is inferred: an entry **with a date** is a `post`, one **without** is a
-`page`. Set `type:` in frontmatter to override that, or to use a custom type:
+Set `type` in the frontmatter to override this choice or give the entry a custom type.
 
 ```yaml
 ---
@@ -161,8 +173,8 @@ type: project        # a custom type; styled by a theme's project.html if it has
 
 - `type: page` makes a *dated* entry standing (nav, not feeds); `type: post` makes a *dateless*
   entry a listed post.
-- A custom type (e.g. `project`) is listed like a post, but a theme can give it its own look —
-  see [Themes → Page types](themes.md#page-types). This `type` is unrelated to `seo.type`
+- A custom type (e.g. `project`) is listed like a post, but a theme can give it its own look.
+  See [Themes → Page types](themes.md#page-types). This `type` is unrelated to `seo.type`
   (the schema.org type).
 
 ## Groups and tag subscriptions
@@ -214,9 +226,7 @@ and the template variables available on group and tag pages.
 
 ## Post series
 
-A post can declare that it follows an earlier post with a single **backward** link, and
-colophon reconstructs the whole ordered series from those links — adding "Part N of M" /
-previous / next navigation to **every** member.
+Set `predecessor` on each new instalment to link it to the previous one. Colophon adds the part number and links to neighbouring posts throughout the series.
 
 ```yaml
 ---
@@ -227,17 +237,14 @@ predecessor: building-a-widget-part-one   # the post just before this one
 ```
 
 - **`predecessor:`** pins the slug (or bare filename, resolved like a `[[wikilink]]`) of the
-  immediately preceding post. It's a single linear chain — a post is in at most one series.
+  immediately preceding post. It's a single linear chain. A post is in at most one series.
 - **`series:`** is the optional title. It's **latest-wins**: the name is taken from the *newest*
   post in the chain that sets it; if no member sets it, the series is untitled.
 
-Because colophon rebuilds the whole site every time, a backward pointer is enough — **you never
-edit old posts**. Publishing Part Two (which points back at Part One) is what gives Part One its
-forward link to Part Two; the engine walks the chain and regenerates both. The series renders
-oldest→newest, and the current post is highlighted in the list.
+When you publish Part Two, Colophon adds the forward link to Part One on the next build. You can leave Part One untouched. Readers see the series in chronological order with the current post highlighted.
 
 Themes get per-post variables (`series_name`, `series_total`, `series_index`,
-`series_parts`, `series_prev`, `series_next`) — set only for posts in a series of two or more —
+`series_parts`, `series_prev`, `series_next`) for series of two or more posts
 and a `series` flag on each post-list item. The bundled **press** theme shows the series in the
 left rail and marks series entries on the index; other themes can adopt the variables.
 
@@ -246,14 +253,12 @@ when the links form a cycle, or when two posts name the same predecessor (a bran
 
 ## Markdown support
 
-colophon parses [GitHub Flavored Markdown](https://github.github.com/gfm/) — tables,
-strikethrough, task lists, autolinks — plus automatic heading IDs (so `## My Heading` is
-linkable as `#my-heading`).
+Colophon supports [GitHub Flavored Markdown](https://github.github.com/gfm/), including tables, strikethrough, task lists and autolinks. Headings get automatic IDs, so you can link to `## My Heading` with `#my-heading`.
 
 ### The raw-block contract (progressive enhancement)
 
 Rich blocks are rendered as **semantic HTML that carries its raw source as text**, tagged by
-type. colophon itself loads **no JavaScript** — it only guarantees the markup. A theme then
+type. colophon itself loads **no JavaScript** for these blocks. A theme then
 chooses how to present each block: a no-JS/minimal theme shows readable raw text; the default
 theme upgrades it with [highlight.js](https://highlightjs.org/),
 [KaTeX](https://katex.org/) and [Mermaid](https://mermaid.js.org/).
@@ -271,38 +276,34 @@ Notes:
 
 - **Maths** is matched on a single line. A currency heuristic leaves prose like `$5 and $10`
   alone. The LaTeX source is preserved verbatim, so it is readable even without KaTeX.
-- **Callouts** use Obsidian syntax — a blockquote whose first line is `[!type] Optional
+- **Callouts** use Obsidian syntax with a blockquote whose first line is `[!type] Optional
   Title`. The body is normal Markdown. Types map to colours via CSS classes
   (`note`/`info`, `tip`/`success`, `warning`, `danger`, `example`, …).
-- **Pull-quotes** are the `[!quote]` callout type — they render as a semantic `<figure>` with
+- **Pull-quotes** are the `[!quote]` callout type. They render as a semantic `<figure>` with
   the text after `[!quote]` as the attribution `<figcaption>` (omit it for an unattributed
   quote). The **press** theme styles this as a large display epigraph; other themes can target
   `.pullquote`. Plain blockquotes (`>` without `[!quote]`) are unchanged.
 - **Mermaid** uses the diagram source as the element's text, so it degrades to a readable
   description without the library.
 
-> **Tip — preview every feature in your theme.** `colophon serve --showcase` injects a built-in
-> `/showcase/` page (embedded in the binary, never written to your content) that renders every one
-> of these blocks — callouts, pull-quotes, tables, maths, diagrams, media, attachments, glossary —
-> in your active theme, with the source shown alongside. Handy when writing or styling a theme.
+> [!tip] Try the blocks in your own theme
+> Run `colophon serve --showcase` and open the showcase page to compare the Markdown with the result. The examples live in the binary and leave your content directory untouched.
 
 ### Links, wikilinks and images
 
 - Standard Markdown links and images work as usual.
-- **Wikilinks** resolve across every source at build time — a vault note can link to a post
+- **Wikilinks** resolve across every source at build time. A vault note can link to a post
   in `content/` and vice versa: `[[note]]`, `[[note|alias]]`, `[[note#heading]]`. An
   unresolved link degrades to plain text rather than breaking.
-- **Tags** (`tags:` frontmatter) render on each post and on the index, linked to a generated
-  page per tag at `/tags/<tag>/` that lists every post sharing it — so tags become sideways
-  navigation across entries.
+- Follow a tag to `/tags/<tag>/` to see all posts with that tag.
 - **Embeds** (`![[image.png]]`, `![[image.png|alt]]`) resolve attachments vault-wide and are
   copied next to the page.
 - `![](relative.png)` images are copied beside the page so the relative `src` resolves;
   external (`https://…`) images are left untouched.
-- **Generated images** — `![alt](<gen:a prompt here>)` produces the image with an AI provider
+- **Generated images**. `![alt](<gen:a prompt here>)` produces the image with an AI provider
   and caches it. Wrap the prompt in `<…>` when it contains spaces. See
   [Image generation](image-generation.md).
-- **Video & audio embeds** — an image embed whose target is a media file renders as a player,
+- **Video & audio embeds**. An image embed whose target is a media file renders as a player,
   not a broken image. `![A short demo](demo.mp4)` becomes a `<video controls>`; `![](clip.mp3)`
   becomes an `<audio controls>`. The file is copied/routed exactly like an image (so object
   storage works the same), and the embed's alt text becomes the player's `aria-label`. See
@@ -311,14 +312,14 @@ Notes:
 ### Images and object storage
 
 By default images are co-located with the page and served relatively. A site can **route**
-images (or any path glob) to an object store (e.g. Cloudflare R2) instead — see the publisher
+images (or any path glob) to an object store (e.g. Cloudflare R2) instead. See the publisher
 configuration. When routing is active the build rewrites those image URLs to the store's
 public base, so the page references `https://assets.example.com/…` while the bytes are
 uploaded to the store rather than your HTML host.
 
 ### Embedding video and audio
 
-There is **no new syntax** — use the markdown image embed you already know, pointing at a media
+There is **no new syntax**. Use the markdown image embed you already know, pointing at a media
 file. colophon recognises the extension and renders a player instead of an `<img>`:
 
 ```markdown
@@ -330,7 +331,7 @@ file. colophon recognises the extension and renders a player instead of an `<img
 - **Video**: `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`. **Audio**: `.mp3`, `.m4a`, `.aac`,
   `.oga`, `.ogg`, `.wav`, `.flac`, `.opus`.
 - The file is discovered, copied beside the page, and **routed to object storage** exactly like
-  an image — self-hosting "just works", including via R2.
+  an image, including when you host it on R2.
 - A direct **external** file URL plays too (e.g. `![](https://cdn.example.com/clip.mp4)`); it is
   left untouched and not copied.
 - This is independent of `audio_file:`/`audio:`, which attach a single *podcast-style reading* of
@@ -401,14 +402,14 @@ attachments:
 **Attachments in feeds.** A post's audio reading and any `feed: true` attachment are emitted to
 the syndication feeds so podcast/feed clients can fetch them:
 
-- **JSON Feed** — every item appears in `attachments` (multiple allowed).
-- **Atom** — each is a `<link rel="enclosure">` (multiple allowed).
-- **RSS** — carries a single `<enclosure>` per the spec: the audio reading wins, else the first
+- In **JSON Feed**, every item appears in `attachments` (multiple allowed).
+- In **Atom**, each is a `<link rel="enclosure">` (multiple allowed).
+- **RSS** carries a single `<enclosure>` per the spec: the audio reading wins, else the first
   `feed: true` attachment.
 
 ### Slide decks
 
-A post can be projected into a **themed slide deck** — published at `…/<slug>/slides/`, linked from
+A post can be projected into a **themed slide deck** published at `…/<slug>/slides/`, linked from
 the post's Downloads box, and flagged with a slides marker in the listing (alongside the audio and
 attachment markers). It's **derived** from the post: headings become slides (or bullets), prose
 becomes speaker notes, and other blocks render on the slide. With JavaScript it's a keyboard/swipe
@@ -434,7 +435,7 @@ slides: true                 # or the block form below
 - The post's `slides:` **overwrites** the site default by key (it does not deep-merge): a key you set
   replaces that value, keys you omit inherit.
 - A site-wide `slides.enabled: true` applies to **listed content** (posts and custom types); standing
-  **pages** (About, etc.) don't get a deck from the default — they opt in with their own `slides: true`.
+  **pages** (About, etc.) don't get a deck from the default. They opt in with their own `slides: true`.
 - An **environment** can override the site default (`slides: { enabled, split }` under the environment),
   e.g. decks **on in preview, off in production**.
 - Three inline markers mirror the `<tts>` family: `<splitslide>` forces a break, `<slide>…</slide>`
@@ -464,28 +465,22 @@ content/posts/my-post.fr.md    → French    →  /fr/posts/my-post/
 - Every translation emits **`hreflang` alternates** (plus `x-default`) so search engines serve the
   right language, and the **press** theme shows a **language selector** in the post header.
 - A small, dismissible banner offers a reader their preferred language (from the browser) when the
-  post is available in it — it never force-redirects.
+  post is available in it. Readers choose whether to switch.
 - Each translation is a normal post, so it gets its own spoken reading, feeds, glossary and deck.
 - Syndication targets each accept one language, so the Spanish account gets the Spanish post and the
-  English account the English one — see [Syndication → Multi-language sites](syndication.md#multi-language-sites-one-target-per-language).
-- A `.<lang>` is only treated as a language when `<lang>` is in `languages` — a file like
+  English account the English one. See [Syndication → Multi-language sites](syndication.md#multi-language-sites-one-target-per-language).
+- A `.<lang>` is only treated as a language when `<lang>` is in `languages`. A file like
   `my.notes.md` is unaffected.
 
 ### How file references resolve
 
 Two kinds of reference resolve differently:
 
-- **Per-post references** — markdown embeds/images, and a post's `hero`/`image` — resolve
-  against *that post's own source* (its driver's rules: a vault searches its scan roots and the
-  vault, an `md-dir` resolves dir-relative). They stay driver-relative so a missing embed is a
-  real error, not silently masked by another source.
-- **Project-level references** — an author `avatar` — resolve across *every* content source and
-  then fall back to the **project root**. The same `avatar: assets/me.png` therefore works whether
-  the file lives in a content dir, a vault, or the project's own `assets/` — portable across
-  drivers.
+- Colophon looks for post images, embeds, `hero` and `image` in the post’s own source. For a Markdown folder it starts beside the post. For Obsidian it checks the scan roots and vault.
+- For an author’s `avatar`, Colophon checks each content source and finally the project root. That means `avatar: assets/me.png` can refer to a file shared by several sources.
 
 `colophon doctor` dry-resolves every *defined* reference through the same machinery and warns when
-one can't be sourced (a likely broken link). An *undefined* reference is fine — it just means none
+one can't be sourced (a likely broken link). An *undefined* reference is fine. It just means none
 was wanted. `data:`/`http(s)://` references always pass through untouched.
 
 ## Redirects (aliases)
@@ -523,22 +518,22 @@ ignored (the page wins), and if two posts claim the same alias the newest wins.
 Drop a `glossary.yaml` (term → definition) at the project root and colophon publishes it as
 `glossary.json`; a JS-enabled theme then **automatically** decorates the first occurrence of
 each term in your prose with an accessible pop-over (a "dictionary stanza" with the term and
-its definition). It is never rendered as a page, and it degrades gracefully — the text-only
+its definition). It is never rendered as a page, and it degrades gracefully. The text-only
 theme just shows the words plain.
 
 ```yaml
 # glossary.yaml
-API: "Application Programming Interface — the contract one program exposes for another to call."
-SSG: "Static Site Generator — renders content into static HTML served as-is."
+API: "Application Programming Interface. The contract one program exposes for another to call."
+SSG: "Static Site Generator. Renders content into static HTML served as-is."
 ```
 
-You write naturally — no markup needed. When you *do* want control over a specific word, three
+Ordinary prose needs no extra markup. When you *do* want control over a specific word, three
 controls are available (the syntactic sugar):
 
 | You want… | Write… | Effect |
 |-----------|--------|--------|
 | Turn the whole post off | `glossary: false` in frontmatter | No automatic matching. Explicit `<abbr>` forces still work. |
-| **Force** a specific word | `<abbr>API</abbr>` | Always decorated, even mid-post or in an opted-out post — the same `<abbr>` auto-match produces. An `<abbr title="…">` you write yourself is left alone. |
+| **Force** a specific word | `<abbr>API</abbr>` | Always decorated, even mid-post or in an opted-out post, using the same `<abbr>` auto-match produces. An `<abbr title="…">` you write yourself is left alone. |
 | **Suppress** one word | `<noabbr>Go</noabbr>` | That occurrence is left plain (use it when a term is also a common word). The mirror of `<abbr>`. |
 
 Decoration always skips code, links, headings, your own `<abbr title="…">` and anything inside
@@ -547,8 +542,8 @@ peppered with repeats.
 
 ## Sources
 
-- **`md-dir`** — a directory of Markdown files (default: `content/`).
-- **`obsidian`** — an Obsidian vault, read in place. By convention it publishes only notes
+- **`md-dir`** reads a directory of Markdown files (default: `content/`).
+- **`obsidian`** reads an Obsidian vault, read in place. By convention it publishes only notes
   with `publish: true` (unless the source sets `publish_required: false`), derives a missing
   title from a leading `# heading` or the file name, and a missing date from the file's
   modified time.

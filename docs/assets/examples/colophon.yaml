@@ -1,0 +1,11 @@
+sites:
+  - id: garden
+    title: Field journal
+    theme: little-internet
+    base_url: https://example.org
+    personas: [journal, company, football-club]
+    search: {mode: lexical}
+sources:
+  - id: posts
+    driver: md-dir
+    path: ./first-leaves

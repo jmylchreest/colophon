@@ -1,0 +1,11 @@
+<div{% if manual_version %} data-site-base="{{ base_path }}"{% endif %} class="post-wrap{% if manual_version %} manual-layout{% endif %}{% if not toc %} solo{% endif %}">
+  {% if toc %}<aside class="rail">{% include "components/contents.html" %}</aside>{% endif %}
+  <main id="main" class="post-main">
+    <header class="post-hero">
+      <a href="{{ base_path }}">Manual home</a>{% if manual_version %} / Example manual · {{ manual_version }}{% elif category %} / {{ category }}{% endif %}
+      <h1>{{ title }}</h1>
+      {% if manual_version and description %}<p class="dek">{{ description }}</p>{% endif %}
+    </header>
+    <article class="prose e-content">{{ content|safe }}</article>
+  </main>
+</div>

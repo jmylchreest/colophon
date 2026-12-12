@@ -27,3 +27,4 @@ dist-*/
 .claude/
 .playwright-mcp/
 .wrangler/
+/docs/assets/examples/public/
