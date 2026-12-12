@@ -43,7 +43,7 @@ func TestCommitNotes(t *testing.T) {
 		"Keep ordinary subjects", "fix: <img> [[group:navbar]] [test](link)",
 	}, "\x00")
 	got := commitNotes(log)
-	for _, want := range []string{"### Breaking changes\n\n- Remove old API", "Rename key. Set new", "### Features\n\n- Add bookmarks", "### Fixes\n\n- Keep page numbers", "### Performance\n\n- Cache files", "### Other changes\n\n- Keep ordinary subjects"} {
+	for _, want := range []string{"## Breaking changes\n\n- Remove old API", "Rename key. Set new", "## Features\n\n- Add bookmarks", "## Fixes\n\n- Keep page numbers", "## Performance\n\n- Cache files", "## Other changes\n\n- Keep ordinary subjects"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
 		}
@@ -96,7 +96,7 @@ func TestGitReleases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(history) != 2 || history[0].notes != "Historical summary" || history[1].tag != "v0.0.44" || history[1].notes != "### Features\n\n- Publish automatically\n\n### Fixes\n\n- Respect tags" {
+	if len(history) != 2 || history[0].notes != "Historical summary" || history[1].tag != "v0.0.44" || history[1].notes != "## Features\n\n- Publish automatically\n\n## Fixes\n\n- Respect tags" {
 		t.Fatalf("%+v", history)
 	}
 	ref := changelogPage(history, linkTargets())

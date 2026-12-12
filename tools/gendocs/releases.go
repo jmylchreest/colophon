@@ -106,7 +106,9 @@ func changelogPage(history []release, links map[string]string) page {
 	}
 	for i := len(history) - 1; i >= 0; i-- {
 		r := history[i]
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n", r.tag, rewriteBody(r.notes, ".", links))
+		// Standalone category headings sit one level lower under a version.
+		notes := strings.ReplaceAll("\n"+r.notes, "\n## ", "\n### ")
+		fmt.Fprintf(&b, "\n## %s\n%s\n", r.tag, rewriteBody(notes, ".", links))
 	}
 	return page{out: "reference/changelog.md", section: secReference, title: "Changelog",
 		desc: "User-facing changes by release, with links to the relevant guides.", src: "Git release history", body: b.String()}

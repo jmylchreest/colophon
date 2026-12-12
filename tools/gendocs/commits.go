@@ -97,7 +97,7 @@ func commitNotes(log string) string {
 	var b strings.Builder
 	for i, items := range groups {
 		if len(items) > 0 {
-			fmt.Fprintf(&b, "### %s\n\n- %s\n\n", titles[i], strings.Join(items, "\n- "))
+			fmt.Fprintf(&b, "## %s\n\n- %s\n\n", titles[i], strings.Join(items, "\n- "))
 		}
 	}
 	if b.Len() == 0 {
