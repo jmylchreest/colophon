@@ -1,6 +1,4 @@
-// Package generate turns text prompts into images for colophon's `gen:` references.
-// Provider drivers (Google Gemini, OpenAI-compatible, MiniMax) sit behind one
-// ImageGenerator interface; all speak plain HTTP, so no provider SDK is required.
+// Package generate turns text into images and speech using HTTP providers or local programs.
 // The package also owns the content-addressed cache naming (CacheKey/FileName) and
 // the sidecar metadata written beside each generated image.
 package generate

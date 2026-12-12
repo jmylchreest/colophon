@@ -26,13 +26,16 @@ type Generation struct {
 // Active reports whether AI generation is switched on (default true).
 func (g Generation) Active() bool { return g.Enabled == nil || *g.Enabled }
 
-// SpeechGen configures the text-to-speech generator that reads posts opting in with
-// `audio: true`. Mirrors ImageGen: Provider selects a profile (driver/endpoint/default
-// model/key-env); the rest overrides it. Voice is the default voice id; a post or its
-// author/persona can override it.
+// SpeechGen configures readings for posts. A post, author or persona can override Voice.
+//
+// The piper provider requires Model to identify a voice pack. It sends one
+// line of narration to piper-tts or piper on stdin and reads a temporary WAV.
+// Voice, when set, is the numeric speaker ID. The command provider runs
+// colophon-speech with the narration on stdin, Model in COLOPHON_MODEL and
+// Voice in COLOPHON_VOICE. It expects a mono 16-bit PCM WAV on stdout.
 type SpeechGen struct {
 	Enabled   *bool  `yaml:"enabled,omitempty"`    // per-modality guard + per-post audio default; nil/true → on
-	Provider  string `yaml:"provider,omitempty"`   // minimax (more later)
+	Provider  string `yaml:"provider,omitempty"`   // minimax | elevenlabs | piper | command
 	Model     string `yaml:"model,omitempty"`      // overrides the profile default
 	Voice     string `yaml:"voice,omitempty"`      // default voice id
 	OutputDir string `yaml:"output_dir,omitempty"` // cache dir; default content/assets/generated
@@ -192,9 +195,14 @@ func (g SpeechGen) On() bool { return g.Enabled == nil || *g.Enabled }
 // remaining fields override the profile. The API key is taken from APIKey when set
 // (typically a {env:VAR} reference) else from the profile's default env var, so the
 // secret stays in the environment and is never required in the config file.
+//
+// The command provider runs colophon-image with the prompt and optional
+// house style separated by a blank line on stdin. COLOPHON_MODEL carries the
+// required model name. COLOPHON_PARAMS contains the merged parameters as JSON.
+// The command must write one PNG or JPEG to stdout.
 type ImageGen struct {
 	Enabled      *bool             `yaml:"enabled,omitempty"`       // per-modality guard; nil/true → on
-	Provider     string            `yaml:"provider,omitempty"`      // google | minimax | openai | together | deepinfra | custom
+	Provider     string            `yaml:"provider,omitempty"`      // google | minimax | openai | together | deepinfra | custom | command
 	Model        string            `yaml:"model,omitempty"`         // overrides the profile's default model
 	OutputDir    string            `yaml:"output_dir,omitempty"`    // cache dir for images + sidecars; default content/assets/generated
 	BaseURL      string            `yaml:"base_url,omitempty"`      // overrides the profile endpoint (required for `custom`)

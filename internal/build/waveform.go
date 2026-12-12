@@ -3,6 +3,8 @@ package build
 import (
 	"encoding/binary"
 	"math"
+
+	"github.com/jmylchreest/colophon/internal/wav"
 )
 
 // waveformBuckets is how many amplitude bars a precomputed waveform carries — enough detail
@@ -13,11 +15,11 @@ const waveformBuckets = 120
 // peaksFromWAV reads 16-bit PCM from a RIFF/WAVE file (for recorded .wav attachments),
 // averaging channels to mono. Other recorded formats return ok=false → live visualiser.
 func peaksFromWAV(b []byte) ([]float64, bool) {
-	s, ok := decodeWAV(b)
+	data, _, channels, ok := wav.PCM16(b)
 	if !ok {
 		return nil, false
 	}
-	return peaksFromSamples(s)
+	return peaksFromSamples(wavSamples(data, channels))
 }
 
 func peaksFromSamples(samples []int16) ([]float64, bool) {
@@ -51,42 +53,6 @@ func peaksFromSamples(samples []int16) ([]float64, bool) {
 		peaks[i] = math.Round(peaks[i]/maxPeak*1000) / 1000 // normalise + trim precision for a small sidecar
 	}
 	return peaks, true
-}
-
-// decodeWAV returns mono 16-bit samples from a RIFF/WAVE file's data chunk, or ok=false if
-// it isn't 16-bit PCM.
-func decodeWAV(b []byte) ([]int16, bool) {
-	if len(b) < 44 || string(b[0:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
-		return nil, false
-	}
-	var channels uint16 = 1
-	var bits uint16 = 16
-	p := 12
-	for p+8 <= len(b) {
-		id := string(b[p : p+4])
-		size := int(binary.LittleEndian.Uint32(b[p+4 : p+8]))
-		body := p + 8
-		if body+size > len(b) {
-			size = len(b) - body
-		}
-		switch id {
-		case "fmt ":
-			if size >= 16 {
-				channels = binary.LittleEndian.Uint16(b[body+2 : body+4])
-				bits = binary.LittleEndian.Uint16(b[body+14 : body+16])
-			}
-		case "data":
-			if bits != 16 || channels == 0 {
-				return nil, false
-			}
-			return wavSamples(b[body:body+size], int(channels)), true
-		}
-		p = body + size
-		if size%2 == 1 {
-			p++ // chunks are word-aligned
-		}
-	}
-	return nil, false
 }
 
 func wavSamples(data []byte, channels int) []int16 {

@@ -12,6 +12,8 @@ Start with `colophon --version` and select the matching release of this manual. 
 
 [Build and search a site](build/) from its project directory. The guide shows the output files to open and a query that finds the English edition.
 
+[Generate speech and images locally](build/local-media/) with Piper or a command that reads from standard input.
+
 ## Prepare a publication
 
 [Check syndication targets](publishing/syndication/) before sending translated posts to another service. The dry run shows which post would go to which destination. Its results depend on your Colophon version.

@@ -22,8 +22,8 @@ Publish a versioned software manual alongside your blog using the [documentation
 - **Rich media** — embed video/audio with plain image syntax (`![](demo.mp4)` → a player) and
   attach downloadable files (scripts, datasets, PDFs) to a post — copied/routed like images.
 - **AI media generation** *(opt-in)* — generate images from a `gen:<prompt>` reference and
-  spoken (TTS) audio readings of posts, via configured providers (Google, OpenAI-compatible,
-  MiniMax). Results are content-addressed and cached; secrets stay in the environment.
+  spoken readings of posts. Use hosted providers or [run Piper and other local tools](docs/image-generation.md#local-generation).
+  Colophon caches results so ordinary builds can reuse them offline.
 - **Feeds & SEO** — RSS, Atom and JSON feeds (podcast-style enclosures for audio/attachments);
   canonical / Open Graph / Twitter / JSON-LD metadata; sitemap and robots.
 - **Authors & personas** — a shown **author** (byline + h-card, Gravatar supported) vs a hidden
