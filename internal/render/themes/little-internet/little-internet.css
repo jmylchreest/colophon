@@ -100,3 +100,77 @@ html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; 
   .js .feeds[data-open="true"] { flex-basis: 100%; }
   .prose { font-size: 1.05rem; }
 }
+
+/* The folded selector enhances the Press radios once the shared preference is ready. */
+.paper-menu { position: relative; z-index: 30; width: 8rem; flex: none; }
+.js .appearance[hidden], .paper-menu[hidden] { display: none; }
+.paper-menu :is(summary,button) {
+  --paper: #ffdb69;
+  --ink: #231834;
+  --fold: #512097;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  color: var(--ink);
+  font: 750 1.05rem/1.2 var(--display);
+  padding: .65rem 1.2rem .65rem .95rem;
+  width: 100%;
+  min-height: 48px;
+  cursor: pointer;
+  border-radius: 0;
+}
+.paper-menu summary { list-style: none; }
+.paper-menu summary::-webkit-details-marker { display: none; }
+/* System previews the device preference even when the page has a manual override. */
+.paper-menu [data-mode="dark"] {
+  --paper: #1b152a; --ink: #fff7e1; --fold: #ffda62;
+}
+@media (prefers-color-scheme: dark) {
+  .paper-menu [data-mode="system"] {
+    --paper: #1b152a; --ink: #fff7e1; --fold: #ffda62;
+  }
+}
+.paper-menu :is(summary,button)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(45deg, var(--fold) 49%, transparent 50%) top right / 13px 13px no-repeat, var(--paper);
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%);
+}
+.paper-menu summary, .paper-menu button { filter: drop-shadow(0 2px 0 #10071d55) drop-shadow(0 0 1px #887995); }
+.paper-menu[open] summary svg { transform: rotate(180deg); }
+.paper-menu button[hidden] { display: none; }
+.paper-menu button { border: 0; background: transparent; }
+.paper-options {
+  position: absolute;
+  top: calc(100% + .55rem);
+  right: 0;
+  width: 100%;
+  height: auto;
+  display: grid;
+  gap: .34rem;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.paper-menu :is(summary,button):hover { text-decoration: underline; text-underline-offset: .2em; }
+.paper-menu button:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .paper-menu summary svg { transition: transform .18s; }
+  .paper-options button { transform-origin: top center; }
+}
+@media (forced-colors: active) {
+  .paper-menu :is(summary,button) { border: 1px solid ButtonText; background: Canvas; }
+}
+
+/* Press clips the collapsing navigation panel. Reserve space for both sheets inside it. */
+.menu-foot:has(.paper-menu:not([hidden])) { flex-direction: column; }
+.menu-foot:has(.paper-menu:not([hidden])) .menu-foot-label { display: none; }
+.menu-foot .paper-options { position: static; margin-block: .55rem .25rem; }
+@media (max-width: 25rem) {
+  .paper-menu { width: 7rem; }
+  .paper-menu summary { font-size: .95rem; }
+}
