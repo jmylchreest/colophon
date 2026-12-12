@@ -17,19 +17,20 @@ import (
 // its absolute URL for feeds, display metadata, and whether it should appear as a feed
 // enclosure/attachment.
 type pageAttachment struct {
-	URL       string // page link (root-relative when co-located, absolute when routed/external)
-	Abs       string // absolute URL, for feed enclosures
-	Label     string // link text
-	Desc      string // optional one-line description
-	Name      string // file base name (e.g. dataset.zip)
-	Type      string // MIME type
-	TypeLabel string // short human filetype badge (e.g. ZIP, PDF, MP4)
-	Bytes     int64  // file size, 0 if unknown (external link)
-	Size      string // human-readable size, "" if unknown
-	Feed      bool   // also list as a feed enclosure/attachment
-	SourceURL string
-	source    *attachmentSource
-	View      bool // open in the browser (no download attr) — e.g. the slide deck page
+	URL        string // page link (root-relative when co-located, absolute when routed/external)
+	Abs        string // absolute URL, for feed enclosures
+	Label      string // link text
+	Desc       string // optional one-line description
+	Name       string // file base name (e.g. dataset.zip)
+	Type       string // MIME type
+	TypeLabel  string // short human filetype badge (e.g. ZIP, PDF, MP4)
+	Bytes      int64  // file size, 0 if unknown (external link)
+	Size       string // human-readable size, "" if unknown
+	Feed       bool   // also list as a feed enclosure/attachment
+	SourceURL  string
+	outputPath string
+	source     *attachmentSource
+	View       bool // open in the browser (no download attr) — e.g. the slide deck page
 }
 
 // slidesAttachment is the synthetic Downloads-box entry for a post's derived slide deck. It opens
@@ -76,7 +77,7 @@ func resolveAttachments(ctx context.Context, it included, basePath, baseURL stri
 		entry := pageAttachment{
 			URL: url, Abs: abs, Label: attachmentLabel(a, ref), Desc: a.Description,
 			Name: path.Base(ref), Type: mimeForName(ref), TypeLabel: typeLabel(ref),
-			Feed: a.Feed,
+			Feed: a.Feed, outputPath: outPath,
 		}
 		if a.ShowSource {
 			source, err := readAttachmentSource(ctx, it, srcPath, outPath)

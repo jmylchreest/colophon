@@ -836,6 +836,14 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
+	localAttachments := map[string]bool{}
+	for _, p := range pages {
+		for _, a := range p.Attachments {
+			if a.outputPath != "" {
+				localAttachments[a.outputPath] = true
+			}
+		}
+	}
 	attachmentSources, err := indexAttachmentSources(pages, assets)
 	if err != nil {
 		return Result{}, err
@@ -844,11 +852,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
+		full := filepath.Join(outDir, a.outPath)
+		isAttachment := localAttachments[a.outPath]
+		if _, exists := written[full]; exists && isAttachment {
+			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
+		}
 		if source := attachmentSources[a.outPath]; source != nil {
-			full := filepath.Join(outDir, a.outPath)
-			if _, exists := written[full]; exists {
-				return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
-			}
 			if err := write(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
@@ -867,6 +876,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		if err := write(a.outPath, b); err != nil {
 			return Result{}, err
+		}
+		if isAttachment {
+			attachmentOutputs[full] = true
 		}
 		opts.Log.Detail("ASSET", a.src.ID(), "file", a.outPath, "bytes", len(b))
 	}
