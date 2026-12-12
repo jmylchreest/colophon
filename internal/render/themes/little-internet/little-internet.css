@@ -1,0 +1,102 @@
+@import url("base.css");
+@import url("vendor/fonts.css");
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("type/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url("type/newsreader.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("type/ibm-plex-mono.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --sans: Inter, system-ui, sans-serif;
+  --serif: Newsreader, Georgia, serif;
+  --mono: "IBM Plex Mono", monospace;
+  --bg: #fff9ea;
+  --surface: #fffdf7;
+  --elevated: #eee3ff;
+  --cover: #ffdb69;
+  --text: #231834;
+  --muted: #40354f;
+  --border: #8b8094;
+  --accent: #512097;
+  --on-accent: #fff9ea;
+  --accent-soft: #eee3ff;
+  --link: #461681;
+  --accent-2: var(--link);
+  --faint: var(--muted);
+}
+html.js[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  html:not(.js) { color-scheme: dark; }
+}
+@supports (color: light-dark(black, white)) {
+  :root {
+    --bg: light-dark(#fff9ea, #1b152a);
+    --surface: light-dark(#fffdf7, #241b36);
+    --elevated: light-dark(#eee3ff, #2d2043);
+    --cover: light-dark(#ffdb69, #1b152a);
+    --text: light-dark(#231834, #fff7e1);
+    --muted: light-dark(#40354f, #dad0e7);
+    --border: light-dark(#8b8094, #998aa9);
+    --accent: light-dark(#512097, #ffda62);
+    --on-accent: light-dark(#fff9ea, #1b152a);
+    --accent-soft: var(--elevated);
+    --link: light-dark(#461681, #d4b8ff);
+  }
+}
+html { scroll-behavior: auto; }
+body { overflow-wrap: anywhere; transition: none; }
+.topbar { position: relative; background: var(--bg); backdrop-filter: none; }
+.topbar-in, .topbar-right { flex-wrap: wrap; }
+.topbar-in { height: auto; min-height: 5rem; padding-block: .8rem; max-width: 74rem; }
+.brand, .home-hero h1, .post-hero h1, .post-row .pt, .prose :is(h2,h3,h4), .slide-title, .cover-title {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+.brand { display: inline-flex; gap: .5rem; align-items: center; font-size: clamp(1.35rem,3vw,2rem); white-space: normal; }
+.brand img { width: 1.12em; height: auto; }
+.home-hero { padding-block: clamp(3rem,7vw,6rem); margin-bottom: 2rem; background: var(--cover); }
+.home-hero h1 { font-size: clamp(2.3rem,6vw,4.8rem); }
+.home-hero .lede, .post-hero .dek { font-weight: 400; line-height: 1.6; }
+.post-wrap { max-width: 74rem; }
+.post-main, .post-row > div { min-width: 0; }
+.prose { font-size: 1.125rem; line-height: 1.7; }
+.prose :is(pre,code,kbd), .slide code { font-family: var(--mono); }
+.prose pre { background: var(--elevated); border: none; border-left: .24rem solid var(--accent); border-radius: 0; }
+.prose pre code.hljs, .prose pre code.hljs * { color: var(--text); background: transparent; }
+.prose :is(blockquote,.pullquote) { font-family: var(--serif); }
+.prose a, .foot a { text-decoration: underline; text-underline-offset: .2em; }
+.post-hero, .cover, .js .post-row, .js .post-row.in:hover, .post-row:hover { animation: none; transition: none; transform: none; opacity: 1; }
+.post-row-link:hover, .brand:hover { text-decoration: underline; }
+.js .appearance { --step: 44px; height: 44px; }
+.appearance label { height: 44px; }
+.appearance .rolling-icon { top: 10px; left: 10px; }
+.menu-btn, .js .feeds-toggle, html.js .search-toggle, .feed, .menu-panel a, .auth, .chip, .post-lang {
+  min-height: 44px;
+  min-width: 44px;
+}
+.menu-panel { min-width: min(14rem, 92vw); }
+.menu-btn[aria-expanded="false"] ~ .menu-panel, .js .feeds[data-open="false"] .feeds-track { visibility: hidden; }
+html body :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+@media (max-width: 48rem) {
+  .topbar-right { gap: .35rem; }
+  .topbar-in { gap: .5rem; }
+  .js .feeds[data-open="true"] { flex-basis: 100%; }
+  .prose { font-size: 1.05rem; }
+}

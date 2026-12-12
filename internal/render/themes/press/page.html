@@ -2,12 +2,7 @@
 {% block page_body %}<div class="post-wrap{% if not toc and not series_parts %} solo{% endif %}">
   {% if toc or series_parts %}
   <aside class="rail">
-    {% if toc %}
-    <nav class="toc">
-      <div class="toc-title">Contents</div>
-      {% for h in toc %}<a class="lvl-{{ h.level }}" href="#{{ h.id }}">{{ h.text }}</a>{% endfor %}
-    </nav>
-    {% endif %}
+    {% include "components/contents.html" %}
     {% if series_parts %}
     <nav class="series-nav" aria-label="Series">
       <div class="series-title">{{ series_name|default:"In this series" }}</div>
@@ -31,14 +26,7 @@
       {% block standing_navigation %}{% endblock %}
 <h1 class="p-name">{{ title }}</h1>
       {% if description %}<p class="dek p-summary">{{ description }}</p>{% endif %}
-      {% if not is_static %}<div class="byline">
-        <div class="av">{% if author_avatar %}<img src="{{ author_avatar }}" alt="{{ author_name }}"{% if author_avatar_style %} style="{{ author_avatar_style }}"{% endif %}>{% else %}{{ author_initials|default:"·" }}{% endif %}</div>
-        <div>
-          <div class="nm">{{ author_name|default:site_title }}</div>
-          <div class="mt">{% if date %}<time class="dt-published" datetime="{{ date }}">{{ date }}</time> · {% endif %}{{ read_time }} min read</div>
-        </div>
-      </div>
-      {% endif %}
+      {% block byline %}{% include "components/byline.html" %}{% endblock %}
       {% if has_translations %}<nav class="post-langs" aria-label="Available languages">{% for t in translations %}{% if t.current %}<span class="post-lang is-current" aria-current="true" lang="{{ t.lang }}">{{ t.label }}</span>{% else %}<a class="post-lang" href="{{ t.url }}" hreflang="{{ t.lang }}" lang="{{ t.lang }}">{{ t.label }}</a>{% endif %}{% endfor %}</nav>{% endif %}
     </header>
 

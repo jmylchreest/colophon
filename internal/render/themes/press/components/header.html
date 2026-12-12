@@ -1,0 +1,11 @@
+<header class="topbar">
+  <div class="topbar-in">
+    {% include "components/brand.html" %}
+    <div class="topbar-right">
+      {% if page_type %}{% include "components/authors.html" %}{% endif %}
+      {% include "components/search.html" %}
+      {% if page_type != "documentation" %}{% include "components/feeds.html" %}{% endif %}
+      {% include "components/menu.html" %}
+    </div>
+  </div>
+</header>

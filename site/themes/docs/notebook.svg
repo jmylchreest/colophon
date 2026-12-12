@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <style>
+    .cover {fill:#231834} .paper {fill:#512097} .ink {fill:#fff9ea} .crease {fill:#281042}
+    @media (prefers-color-scheme:dark) {
+      .cover {fill:#fff9ea} .paper {fill:#ffda62} .ink {fill:#1b152a} .crease {fill:#965220}
+    }
+  </style>
+  <path class="cover" d="M51 8H39Q6 8 6 41V59Q6 92 39 92H92L70 68H42Q31 68 31 56V44Q31 32 42 32H51Z"/>
+  <path class="paper" d="M55 8H93.5L71.5 32H55ZM94 9L72 33V51L94 43Z"/>
+  <path class="crease" d="M72 33L94 9Q81 26 72 35Z"/>
+  <path class="ink" d="M59 13h21v1.45H59ZM59 18.6h16v1.45H59ZM59 24.2h9v1.45H59ZM88.6 23.5v16h1.45v-16ZM83.4 29v12.5h1.45V29ZM78.2 34.5v8h1.45v-8Z"/>
+</svg>

@@ -23,7 +23,8 @@ sites:
   - id: main                                   # [required] stable id, used in URLs/serve paths
     title: "My Blog"                           # [required]
     base_url: "{env:SITE_URL:-http://localhost:8080}"  # [required] canonical origin
-    theme: press                               # [optional] default: the bundled "default" theme
+    theme: press                               # [optional] default: press
+    # favicon: art/icon.svg                     # project-relative icon for preview and production
     # Optional labels and directory visibility for groups populated by Markdown entries.
     # groups:
     #   building-the-blog: {title: Building the blog}

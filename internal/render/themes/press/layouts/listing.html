@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% include "layouts/appearance-head.html" %}
+<title>{{ heading|default:site_title }}</title>
+{{ seo_head|safe }}
+<link rel="stylesheet" href="{{ base_path }}style.css">
+{% if favicon %}<link rel="icon" href="{{ base_path }}{{ favicon }}">{% endif %}
+{{ feed_head|safe }}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="colo-goo"><feColorMatrix in="SourceGraphic" type="matrix"
+    values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10"/></filter>
+</defs></svg>
+
+{% include "components/header.html" %}
+
+{% block listing %}{% include "components/listing.html" %}{% endblock %}
+<footer class="foot"><span>Published with colophon</span></footer>
+
+<script defer src="{{ base_path }}app.js"></script>
+{% if search %}<script type="module" src="{{ base_path }}search-ui.js"></script>{% endif %}
+{% if analytics_head %}{{ analytics_head|safe }}{% endif %}
+</body>
+</html>

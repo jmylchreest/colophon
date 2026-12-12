@@ -6,10 +6,11 @@ import yaml "go.yaml.in/yaml/v3"
 // layering as any other theme file.
 const themeMetaFile = "theme.yaml"
 
-// ThemeMeta is a theme's optional metadata (theme.yaml). It is descriptive, not
-// behavioural: today only image generation reads it (for a house style), so unknown
-// keys are ignored and a missing file yields the zero value.
+// ThemeMeta is a theme's optional metadata (theme.yaml). Unknown keys are ignored.
 type ThemeMeta struct {
+	Base       string `yaml:"base"`
+	TrimVendor bool   `yaml:"trim_vendor"`
+
 	Description string     `yaml:"description"`
 	Image       ThemeImage `yaml:"image"`
 }
