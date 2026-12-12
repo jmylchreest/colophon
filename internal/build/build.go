@@ -849,11 +849,6 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			headers[a.outputPath] = a.headers
 		}
 	}
-	for k, h := range headers {
-		if h == (AttachmentHeaders{}) {
-			delete(headers, k)
-		}
-	}
 	attachmentSources, err := indexAttachmentSources(pages, assets)
 	if err != nil {
 		return Result{}, err
@@ -863,9 +858,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	ctx := context.Background()
 	for _, a := range assets {
 		source := attachmentSources[a.outPath]
-		_, explicit := headers[a.outPath]
+		h, isAttachment := headers[a.outPath]
 		full := filepath.Join(outDir, a.outPath)
-		if _, exists := written[full]; exists && (source != nil || explicit) {
+		if _, exists := written[full]; exists && isAttachment {
 			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
 		}
 		if source != nil {
@@ -877,7 +872,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		rc, err := a.src.Open(ctx, a.srcPath)
 		if err != nil {
-			if explicit {
+			if h != (AttachmentHeaders{}) {
 				return Result{}, fmt.Errorf("read attachment %q for response headers: %w", a.srcPath, err)
 			}
 			opts.Log.Step("ASSET", a.src.ID(), "missing", a.srcPath)
@@ -891,7 +886,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		if err := write(a.outPath, b); err != nil {
 			return Result{}, err
 		}
-		if explicit {
+		if isAttachment {
 			attachmentOutputs[full] = true
 		}
 		opts.Log.Detail("ASSET", a.src.ID(), "file", a.outPath, "bytes", len(b))
@@ -931,6 +926,11 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	for _, p := range pages {
 		if !p.Draft && !p.Embargoed {
 			eligible = append(eligible, p.Slug)
+		}
+	}
+	for k, h := range headers {
+		if h == (AttachmentHeaders{}) {
+			delete(headers, k)
 		}
 	}
 	return Result{AttachmentHeaders: headers, EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
