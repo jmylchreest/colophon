@@ -13,9 +13,12 @@ import (
 )
 
 // New constructs the image generator for these settings, dispatching on the
-// resolved driver. It fails when the API key is missing, so callers can warn and
-// skip generation rather than discovering the gap mid-request.
+// resolved driver. HTTP drivers require an API key. The command driver sends
+// UTF-8 input to colophon-image on stdin and reads a PNG or JPEG from stdout.
 func New(s Settings) (ImageGenerator, error) {
+	if s.Driver == driverCommand {
+		return localImage{}, nil
+	}
 	if s.APIKey == "" {
 		return nil, fmt.Errorf("provider %q: no API key (set api_key or the provider's env var)", s.Provider)
 	}

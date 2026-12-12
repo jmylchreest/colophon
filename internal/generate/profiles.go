@@ -14,6 +14,8 @@ import (
 const DefaultOutputDir = "content/assets/generated"
 
 const (
+	driverCommand    = "command"
+	driverPiper      = "piper"
 	driverGoogle     = "google"
 	driverOpenAI     = "openai"
 	driverMiniMax    = "minimax"
@@ -26,8 +28,7 @@ const DefaultConcurrency = 5
 
 // Settings is a fully-resolved image-generation configuration: a provider profile's
 // defaults with the user's explicit overrides layered on top. It carries everything
-// needed to compute cache paths; constructing a live generator (New) additionally
-// requires APIKey to be non-empty.
+// needed to compute cache paths; only HTTP drivers require an API key.
 type Settings struct {
 	Provider      string
 	Driver        string
@@ -56,6 +57,7 @@ type profile struct {
 // profiles are the built-in provider presets. `custom` carries no endpoint: the
 // user supplies base_url/api_path (and a key) for any other OpenAI-compatible host.
 var profiles = map[string]profile{
+	driverCommand: {driver: driverCommand},
 	driverGoogle:  {driver: driverGoogle, baseURL: "https://generativelanguage.googleapis.com", defaultModel: "gemini-3.1-flash-image", keyEnv: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"}},
 	driverMiniMax: {driver: driverMiniMax, baseURL: "https://api.minimax.io/v1", apiPath: "/image_generation", defaultModel: "image-01", keyEnv: []string{"MINIMAX_API_KEY"}},
 	"openai":      {driver: driverOpenAI, baseURL: "https://api.openai.com/v1", apiPath: "/images/generations", defaultModel: "gpt-image-1", keyEnv: []string{"OPENAI_API_KEY"}},
@@ -67,7 +69,7 @@ var profiles = map[string]profile{
 
 // Providers lists the configurable provider names, for diagnostics/help.
 func Providers() []string {
-	return []string{driverGoogle, driverMiniMax, "openai", "xai", "together", "deepinfra", "custom"}
+	return []string{driverGoogle, driverMiniMax, "openai", "xai", "together", "deepinfra", "custom", driverCommand}
 }
 
 // Resolve applies the provider profile to a config block, layering explicit fields
@@ -97,7 +99,7 @@ func Resolve(g core.ImageGen) (Settings, error) {
 		Reuse:         strings.ToLower(strings.TrimSpace(g.Reuse)),
 	}
 	if s.Concurrency <= 0 {
-		s.Concurrency = DefaultConcurrency
+		s.Concurrency = defaultConcurrency(s.Driver)
 	}
 	if s.APIKey == "" {
 		for _, k := range p.keyEnv {

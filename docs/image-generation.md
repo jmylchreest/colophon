@@ -78,6 +78,7 @@ generation:
 | `together` | *(set `model:`)* | `TOGETHER_API_KEY` |
 | `deepinfra` | *(set `model:`)* | `DEEPINFRA_API_KEY` |
 | `custom` | *(set `model:`)* | set `api_key:` |
+| [`command`](#local-generation) | *(set `model:`)* | none |
 
 `custom` targets any OpenAI-compatible images endpoint — also set `base_url:` and
 `api_path:` (e.g. `/images/generations`).
@@ -102,6 +103,77 @@ Keys are read from the environment, never required in the file:
 - Otherwise colophon reads the provider's default environment variable from the table.
 
 Either way the secret stays in your shell / `.env` / CI secrets, not in `colophon.yaml`.
+
+## Local generation
+
+Run `colophon build --generate-ai` to generate missing media locally. Ordinary
+builds can reuse the cache without any generator installed. Local providers need
+no API key. They default to one job at a time per modality when selected as the
+default provider, since each process may load a model into memory. When mixing
+local and hosted profiles, set `concurrency: 1` on the parent block to limit work.
+
+### Piper
+
+Install [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md)
+and a voice with its matching `.onnx.json` file. Colophon looks for `piper-tts`
+first, then `piper` on your PATH. Set the model path for your machine.
+
+```yaml
+generation:
+  speech:
+    provider: piper
+    model: /usr/share/piper-voices/en/en_GB/alan/medium/en_GB-alan-medium.onnx
+    # voice: "2"  # Optional numeric speaker ID for a multi-speaker model.
+```
+
+The model selects the voice pack. Any post, author or persona voice override
+must also be a numeric speaker ID. Use named speech profiles to switch packs.
+Set `voice: "0"` to override an inherited hosted voice ID.
+The cache sidecar records the model path, so choose a path you can commit.
+
+### Other speech and image tools
+
+Install an executable named `colophon-speech` or `colophon-image` on your PATH
+for the corresponding `command` provider. Each invocation handles one request.
+Use a wrapper to adapt your tool's options or call a local model server.
+
+```yaml
+generation:
+  speech:
+    provider: command
+    model: espeak
+    voice: en-gb
+  image:
+    provider: command
+    model: my-local-checkpoint
+```
+
+Both programs receive UTF-8 text on stdin and the configured model in
+`COLOPHON_MODEL`. Write only the result to stdout, send diagnostics to stderr
+and exit nonzero on failure. Colophon stops a request after 30 minutes.
+
+| Executable | Input | Extra environment variable | Output |
+|---|---|---|---|
+| `colophon-speech` | Narration | `COLOPHON_VOICE` carries the resolved voice | Complete mono 16-bit PCM WAV |
+| `colophon-image` | Prompt followed by the house style, separated by a blank line | `COLOPHON_PARAMS` carries merged settings as JSON, e.g. `{"aspect":"16:9"}` | One PNG or JPEG |
+
+For example, save this as `colophon-speech` and make it executable to use eSpeak.
+Writing to a temporary file lets eSpeak finish the WAV header.
+
+```sh
+#!/bin/sh
+set -eu
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+espeak --stdin -w "$out" -v "$COLOPHON_VOICE"
+cat "$out"
+```
+
+Both local speech providers apply pronunciation dictionary `say` entries and
+omit timed pauses and IPA markup. Treat input and settings as data in wrappers.
+Colophon launches programs directly and they inherit the build environment.
+Use trusted programs and sites. If you change a wrapper or replace model weights
+under the same name, use `--generate-ai --regenerate` to refresh the cache.
 
 ## House style (theme system prompt)
 
@@ -188,10 +260,9 @@ Configure the speech provider alongside the image one:
 ```yaml
 generation:
   speech:
-    provider: minimax        # MiniMax t2a (more providers later)
+    provider: minimax
     model: speech-2.6-hd
     voice: "English_Graceful_Lady"
-    format: mp3              # default — the podcast-portable, now-patent-free choice
 ```
 
 Authors/personas can carry a default voice (e.g. a cloned voice id):

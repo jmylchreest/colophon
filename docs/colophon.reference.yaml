@@ -174,13 +174,13 @@ generation:
   # ── images ──────────────────────────────────────────────────────────────────
   image:
     enabled: true                              # [optional] default true; per-modality switch
-    provider: google                           # [required] google|minimax|openai|xai|together|deepinfra|custom
+    provider: google                           # [required] google|minimax|openai|xai|together|deepinfra|custom|command
     model: gemini-3.1-flash-image              # [optional] default: the provider profile's default model
     api_key: "{env:GEMINI_API_KEY}"            # [optional] default: the provider's env var (kept out of config)
     base_url: ""                               # [optional] override endpoint (required for `custom`)
     api_path: ""                               # [optional] override request path (OpenAI-compatible hosts)
     output_dir: content/assets/generated       # [optional] default shown; cache + sidecars (committed)
-    concurrency: 5                             # [optional] default 5; max parallel generations
+    concurrency: 5                             # [optional] default 5 (1 locally); max parallel generations
     reuse: exact                               # [optional] exact (re-render on provider/model change) | content
     system_prompt: ""                          # [optional] house style; default: the theme's
     defaults:                                  # [optional] tuning params applied to every request
@@ -199,14 +199,14 @@ generation:
   # ── speech ──────────────────────────────────────────────────────────────────
   speech:
     enabled: true                              # [optional] default true; also the per-post `audio:` default
-    provider: elevenlabs                       # [required] elevenlabs | minimax
+    provider: elevenlabs                       # [required] elevenlabs | minimax | piper | command
     voice: "{env:ELEVENLABS_VOICE:-Ee4WTXzxagFpoj4PUkHV}"  # [optional] default: provider profile's default voice
     model: ""                                  # [optional] default: provider profile's default model
     api_key: "{env:ELEVENLABS_API_KEY}"        # [optional] default: the provider's env var
     base_url: ""                               # [optional] override endpoint
     api_path: ""                               # [optional] override request path
     output_dir: content/assets/generated       # [optional] default shown; clip cache + sidecars
-    concurrency: 5                             # [optional] default 5; max parallel clips
+    concurrency: 5                             # [optional] default 5 (1 locally); max parallel clips
     reuse: exact                               # [optional] exact | content (reuse a prior voice's reading)
     pronunciation_dict: en_GB                  # [optional] built-in name (contrib/pronunciation: en_GB, es_ES) or a
                                                #   YAML path. A naked ref applies to the SITE DEFAULT LANGUAGE only;

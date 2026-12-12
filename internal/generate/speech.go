@@ -63,6 +63,8 @@ type speechProfile struct {
 // speechProfiles are the built-in TTS provider presets. New providers are added by writing a
 // driver (see minimax_speech.go / elevenlabs_speech.go) and an entry here.
 var speechProfiles = map[string]speechProfile{
+	driverPiper:      {driver: driverPiper},
+	driverCommand:    {driver: driverCommand},
 	driverMiniMax:    {driver: driverMiniMax, baseURL: minimaxBaseURL, apiPath: minimaxAPIPath, defaultModel: minimaxDefaultModel, defaultVoice: minimaxDefaultVoice, keyEnv: []string{"MINIMAX_API_KEY"}},
 	driverElevenLabs: {driver: driverElevenLabs, baseURL: elevenLabsBaseURL, apiPath: elevenLabsAPIPath, defaultModel: elevenLabsDefaultModel, defaultVoice: elevenLabsDefaultVoice, keyEnv: []string{"ELEVENLABS_API_KEY", "COLOPHON_ELEVENLABS_API_KEY", "ELEVEN_API_KEY"}},
 }
@@ -103,7 +105,7 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 		Transcript:        g.Transcript,
 	}
 	if s.Concurrency <= 0 {
-		s.Concurrency = DefaultConcurrency
+		s.Concurrency = defaultConcurrency(s.Driver)
 	}
 	if s.APIKey == "" {
 		for _, k := range p.keyEnv {
@@ -113,11 +115,19 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 			}
 		}
 	}
+	if (s.Driver == driverCommand || s.Driver == driverPiper) && s.Model == "" {
+		return SpeechSettings{}, fmt.Errorf("provider %q: set generation.speech.model", name)
+	}
 	return s, nil
 }
 
-// NewSpeech constructs the speech generator for these settings.
+// NewSpeech constructs the speech generator for these settings. Both local
+// drivers receive narration on stdin. Piper writes a temporary WAV file and
+// colophon-speech writes WAV to stdout. Both must supply mono 16-bit PCM.
 func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
+	if s.Driver == driverCommand || s.Driver == driverPiper {
+		return localSpeech{piper: s.Driver == driverPiper}, nil
+	}
 	if s.APIKey == "" {
 		return nil, fmt.Errorf("provider %q: no API key (set api_key or the provider's env var)", s.Provider)
 	}
