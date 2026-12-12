@@ -459,7 +459,9 @@ After uploading to a remote route target, `colophon publish` checks every routed
 
 The check requests the first 512 bytes without storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
 
-For R2, check that the hostname is connected to the bucket under **Custom Domains**. A DNS record alone does not set up that connection. An explicit `public_url` overrides discovery, including a value supplied through `.env.defaults`. Test that address from a reader’s browser. The check verifies reachability, not browser CORS policy or complete file integrity.
+For R2, check that the hostname is connected to the bucket under **Custom Domains**. Use the [R2 custom domain setup](https://developers.cloudflare.com/r2/buckets/public-buckets/#custom-domains) to connect the hostname. A CNAME pointing to the account’s S3 API endpoint (`<account-id>.r2.cloudflarestorage.com`) does not select a bucket.
+
+An explicit `public_url` overrides discovery, including a value supplied through `.env.defaults`. Test that address from a reader’s browser. The check verifies reachability, not browser CORS policy or complete file integrity.
 
 ### Routing the search index
 

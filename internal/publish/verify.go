@@ -60,6 +60,9 @@ func VerifyAssets(ctx context.Context, tree fs.FS, assetURL func(string) string)
 }
 
 func checkAsset(ctx context.Context, client *http.Client, raw string) error {
+	// Cap the overall wait even if the CDN sends a long Retry-After.
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil || req.URL.User != nil || req.URL.Hostname() == "" || (req.URL.Scheme != "https" && req.URL.Scheme != "http") {
 		return fmt.Errorf("public asset URL must use HTTP or HTTPS without credentials")
@@ -67,14 +70,14 @@ func checkAsset(ctx context.Context, client *http.Client, raw string) error {
 	// A small GET exercises the reader's path even on hosts that reject HEAD.
 	req.Header.Set("Range", "bytes=0-511")
 	policy := retry.Policy{MaxAttempts: 3, Base: time.Second, Max: 3 * time.Second}
-	return retry.Do(ctx, policy, func() error {
+	err = retry.Do(ctx, policy, func() error {
 		resp, err := client.Do(req)
 		if err != nil {
 			return retry.FromDoErr(err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-			err := fmt.Errorf("GET %s returned HTTP %d", raw, resp.StatusCode)
+			err := fmt.Errorf("HTTP %d", resp.StatusCode)
 			if resp.StatusCode == http.StatusNotFound {
 				return retry.Transient(err)
 			}
@@ -82,16 +85,20 @@ func checkAsset(ctx context.Context, client *http.Client, raw string) error {
 		}
 		sample, err := io.ReadAll(io.LimitReader(resp.Body, 512))
 		if err != nil {
-			return retry.Transient(fmt.Errorf("read %s: %w", raw, err))
+			return retry.Transient(fmt.Errorf("read response: %w", err))
 		}
 		if len(sample) == 0 {
-			return fmt.Errorf("empty public response for %s", raw)
+			return fmt.Errorf("empty public response")
 		}
 		// A CDN may serve a branded error or sign-in page with status 200.
 		path := strings.ToLower(req.URL.Path)
 		if !strings.HasSuffix(path, ".html") && !strings.HasSuffix(path, ".htm") && strings.HasPrefix(http.DetectContentType(sample), "text/html") {
-			return fmt.Errorf("unexpected HTML at %s", raw)
+			return fmt.Errorf("unexpected HTML")
 		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("GET %s returned %w", raw, err)
+	}
+	return nil
 }
