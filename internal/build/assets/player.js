@@ -6,8 +6,8 @@
 // server render. Until peaks exist, a live visualiser (same-origin) or a resting shape shows.
 // Bars map linearly to time, so clicking/dragging seeks accurately.
 (function () {
-  var PLAY = '▶';  // ▶
-  var PAUSE = '⏸'; // ⏸
+  var PLAY = 'M7 4v16l13-8z';
+  var PAUSE = 'M5 4h5v16H5zM14 4h5v16h-5z';
 
   var nodes = document.querySelectorAll('[data-audioplayer]');
   for (var i = 0; i < nodes.length; i++) init(nodes[i]);
@@ -23,7 +23,16 @@
     var btn = el('button', 'ap-toggle');
     btn.type = 'button';
     btn.setAttribute('aria-label', labelPlay);
-    btn.textContent = PLAY;
+    var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('width', '50%');
+    icon.setAttribute('height', '50%');
+    icon.setAttribute('aria-hidden', 'true');
+    var glyph = document.createElementNS(icon.namespaceURI, 'path');
+    glyph.setAttribute('fill', 'currentColor');
+    glyph.setAttribute('d', PLAY);
+    icon.appendChild(glyph);
+    btn.appendChild(icon);
     var canvas = el('canvas', 'ap-wave');
     var time = el('span', 'ap-time');
     time.textContent = '0:00';
@@ -32,9 +41,7 @@
     fig.insertBefore(time, audio);
     fig.classList.add('ap-ready');
 
-    var cs = getComputedStyle(fig);
-    var colPlayed = (cs.getPropertyValue('--accent') || '#9aa').trim();
-    var colBase = (cs.getPropertyValue('--border') || '#555').trim();
+    var colPlayed, colBase;
 
     var peaks = null, mode = 'idle', analyser = null, freq = null, raf = 0, computed = false;
 
@@ -51,19 +58,45 @@
 
     btn.addEventListener('click', function () { audio.paused ? audio.play() : audio.pause(); });
     audio.addEventListener('play', function () {
-      btn.textContent = PAUSE; btn.setAttribute('aria-label', labelPause);
+      glyph.setAttribute('d', PAUSE); btn.setAttribute('aria-label', labelPause);
       computePeaks(); // derive the real waveform from the audio (once), now that it's being fetched
       if (mode === 'live') { resumeCtx(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
     });
     audio.addEventListener('pause', function () {
-      btn.textContent = PLAY; btn.setAttribute('aria-label', labelPlay);
+      glyph.setAttribute('d', PLAY); btn.setAttribute('aria-label', labelPlay);
       cancelAnimationFrame(raf); draw();
     });
-    audio.addEventListener('ended', function () { btn.textContent = PLAY; });
+    audio.addEventListener('ended', function () { glyph.setAttribute('d', PLAY); btn.setAttribute('aria-label', labelPlay); });
     audio.addEventListener('timeupdate', function () { updateTime(); if (mode !== 'live') draw(); });
-    audio.addEventListener('loadedmetadata', function () { updateTime(); draw(); });
-    window.addEventListener('resize', draw);
 
+    window.addEventListener('resize', draw);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // Enable keyboard seeking once there is a duration to announce.
+    audio.addEventListener('loadedmetadata', function () {
+      if (!isFinite(audio.duration)) return;
+      canvas.tabIndex = 0;
+      canvas.setAttribute('role', 'slider');
+      canvas.setAttribute('aria-label', fig.querySelector('figcaption')?.textContent || labelPlay);
+      canvas.setAttribute('aria-valuemin', '0');
+      canvas.setAttribute('aria-valuemax', String(audio.duration));
+      updateTime(); draw();
+    });
+    canvas.addEventListener('keydown', function (e) {
+      if (!isFinite(audio.duration)) return;
+      var t = audio.currentTime;
+      switch (e.key) {
+        case 'Home': t = 0; break;
+        case 'End': t = audio.duration; break;
+        case 'ArrowLeft': case 'ArrowDown': t -= 5; break;
+        case 'ArrowRight': case 'ArrowUp': t += 5; break;
+        default: return;
+      }
+      e.preventDefault();
+      audio.currentTime = Math.max(0, Math.min(audio.duration, t));
+      updateTime(); draw();
+    });
     var dragging = false;
     canvas.addEventListener('pointerdown', function (e) { dragging = true; canvas.setPointerCapture(e.pointerId); seek(e.clientX); });
     canvas.addEventListener('pointermove', function (e) { if (dragging) seek(e.clientX); });
@@ -71,6 +104,10 @@
 
     function updateTime() {
       time.textContent = fmt(audio.currentTime) + (isFinite(audio.duration) ? ' / ' + fmt(audio.duration) : '');
+      if (canvas.hasAttribute('role')) {
+        canvas.setAttribute('aria-valuenow', String(audio.currentTime));
+        canvas.setAttribute('aria-valuetext', time.textContent);
+      }
     }
     function seek(clientX) {
       var r = canvas.getBoundingClientRect();
@@ -81,6 +118,9 @@
     function progress() { return isFinite(audio.duration) && audio.duration ? audio.currentTime / audio.duration : 0; }
 
     function draw() {
+      // Canvas needs resolved colours, including when the theme uses light-dark().
+      colPlayed = getComputedStyle(btn).backgroundColor;
+      colBase = getComputedStyle(canvas).color;
       if (mode === 'static' && peaks) bars(peaks, progress());
       else if (mode === 'live') live();
       else bars(idle(src), progress());
@@ -90,7 +130,7 @@
       c.x.clearRect(0, 0, w, h);
       for (var i = 0; i < n; i++) {
         var bh = Math.max(2, vals[i] * h);
-        c.x.fillStyle = (i / n) <= played ? colPlayed : colBase;
+        c.x.fillStyle = (i / n) < played ? colPlayed : colBase;
         c.x.fillRect(i * bw + bw * 0.15, (h - bh) / 2, bw * 0.7, bh);
       }
     }

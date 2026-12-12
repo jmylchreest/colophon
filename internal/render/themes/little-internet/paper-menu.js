@@ -1,8 +1,11 @@
 (() => {
-  const menu = document.querySelector(".paper-menu");
+  const menu = document.querySelector(".paper-picker .paper-menu");
   if (!menu) return;
   const summary = menu.querySelector("summary");
-  const group = menu.previousElementSibling;
+  const picker = menu.closest(".paper-picker");
+  const system = picker.querySelector(".paper-system");
+  const device = matchMedia("(prefers-color-scheme: dark)");
+  const group = picker.previousElementSibling;
   if (!group?.matches(".appearance[data-choice]")) return;
 
   // Use buttons for the available actions. The shared radios still own the preference.
@@ -10,6 +13,14 @@
   options.className = "paper-options";
   menu.append(options);
   for (const input of group.querySelectorAll("input")) {
+    if (input.value === "system") {
+      system.addEventListener("click", () => {
+        menu.open = false;
+        input.click();
+        summary.focus({ preventScroll: true });
+      });
+      continue;
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.mode = input.value;
@@ -25,23 +36,38 @@
   function sync() {
     const current = group.querySelector("input:checked");
     if (!current) return;
-    const label = current.getAttribute("aria-label");
+    // Hide the displayed colour even when the saved preference is system.
+    const mode = document.documentElement.dataset.theme;
+    const label = group.querySelector('input[value="' + mode + '"]').getAttribute("aria-label");
+    const preferred = device.matches ? "dark" : "light";
+    system.disabled = mode === preferred;
+    const action = system.disabled
+      ? (current.value === "system" ? "Following system theme" : "Selected theme matches system")
+      : "Follow system theme (" + preferred + ")";
+    system.title = action;
+    system.setAttribute("aria-label", action);
     for (const button of options.children) {
-      button.hidden = button.dataset.mode === current.value;
+      button.hidden = button.dataset.mode === mode;
     }
-    summary.dataset.mode = current.value;
+    summary.dataset.mode = mode;
     summary.querySelector("span").textContent = label;
     summary.setAttribute("aria-label", "Colour theme, " + label);
   }
+  // A pinned colour stays fixed when the device changes, so data-theme alone
+  // cannot tell us when the reset action becomes available.
+  device.addEventListener("change", sync);
   sync();
   group.hidden = true;
-  menu.hidden = false;
+  picker.hidden = false;
+  new MutationObserver(sync).observe(document.documentElement, {
+    attributes: true, attributeFilter: ["data-theme"]
+  });
   new MutationObserver(sync).observe(group, {
     attributes: true, attributeFilter: ["data-choice"]
   });
 
   // A closed disclosure can retain its children's completed CSS animations.
-  // Reset before paint and stagger only the two visible pages in reading order.
+  // Reset before paint and stagger the available pages in reading order.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function resetPages() {
     for (const animation of options.getAnimations({ subtree: true })) {

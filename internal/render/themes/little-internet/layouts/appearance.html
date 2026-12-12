@@ -1,5 +1,13 @@
 {% include "layouts/appearance-radios.html" %}
-<details class="paper-menu" hidden>
-  <summary><span></span><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
-</details>
+<div class="paper-picker" hidden>
+  <details class="paper-menu">
+    <summary><span></span><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
+  </details>
+  <button class="paper-system" type="button" aria-label="Follow system theme" title="Follow system theme" disabled>
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="20" height="15" rx="2"/>
+      <path d="M11 19v3m4-3v3M7 22h12M7 8l3 3-3 3m6 0h5"/>
+    </svg>
+  </button>
+</div>
 <script defer src="{{ base_path }}paper-menu.js"></script>

@@ -152,9 +152,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .post-audio.ap-ready { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 0.85rem; }
 .post-audio.ap-ready figcaption { flex-basis: 100%; margin: 0; }
 .post-audio.ap-ready audio { display: none; }
-.ap-toggle { flex: 0 0 auto; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: none; cursor: pointer; background: var(--accent); color: #fff; font-size: 0.85rem; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; transition: opacity 0.2s; }
+.ap-toggle { flex: 0 0 auto; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: none; cursor: pointer; background: var(--accent); color: var(--on-accent); font-size: 0.85rem; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; transition: opacity 0.2s; }
 .ap-toggle:hover { opacity: 0.85; }
-.ap-wave { flex: 1 1 140px; min-width: 100px; height: 44px; cursor: pointer; }
+.ap-wave { color: var(--muted); flex: 1 1 140px; min-width: 100px; height: 44px; cursor: pointer; }
 .ap-time { flex: 0 0 auto; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* inline media embeds (![](clip.mp4) / ![](song.mp3)) render as players, not images */
 .prose .post-video { display: block; max-width: 100%; height: auto; margin: 1.5rem 0; border-radius: 8px; }
@@ -445,7 +445,12 @@ pre.mermaid { background: none; border: 0; text-align: center; }
    control for no-JS visitors); the engine reader is fetched on first open. Uses the shared
    custom-property palette so any theme built on this base inherits a working search box. */
 .search { position: relative; }
-.search-toggle { display: none; }
+.search-toggle, html:not(.js) .search-inline { display: none; }
+.search.search-inline { position: relative; min-width: 0; }
+.search-inline > svg { position: absolute; top: 50%; transform: translateY(-50%); left: .85rem; width: 1.12rem; height: 1.12rem; pointer-events: none; }
+.search-inline .search-input { min-width: 0; min-height: 46px; padding-left: 2.4rem; border-radius: 2rem; background: var(--surface); font: 500 1rem var(--sans); }
+.search-inline .search-input::placeholder { color: var(--muted); }
+.search-inline .search-panel { left: 0; right: auto; width: 100%; box-sizing: border-box; }
 /* match .feed / .auth exactly (circular bordered icon, accent-fill hover) so the topbar reads as
    one consistent set of controls. */
 html.js .search-toggle {

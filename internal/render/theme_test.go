@@ -160,7 +160,7 @@ func TestThemeSelectorInRenderedLayouts(t *testing.T) {
 					t.Fatal(err)
 				}
 				folded := tc.theme == "little-internet" || tc.theme == "docs"
-				for _, marker := range []string{`class="paper-menu"`, `/project/paper-menu.js`} {
+				for _, marker := range []string{`class="paper-menu"`, `class="paper-system"`, `/project/paper-menu.js`} {
 					if strings.Contains(page, marker) != folded || strings.Count(page, marker) > 1 {
 						t.Errorf("%s: unexpected selector markup for %s", layout, marker)
 					}
@@ -202,5 +202,26 @@ func TestProjectThemeBase(t *testing.T) {
 	}
 	if _, err := newThemeSource(root, "custom"); err == nil {
 		t.Error("expected unknown embedded base error")
+	}
+}
+
+func TestSearchFieldPlacement(t *testing.T) {
+	engine, err := New("", "little-internet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, inline := range []bool{true, false} {
+		page, err := engine.Render("components/search.html", map[string]any{
+			"search": true, "inline_search": inline, "search_prompt": "Find a page",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, after, found := strings.Cut(page, `class="search-panel"`)
+		if !found || strings.Count(page, "<input") != 1 || strings.Contains(before, "<input") != inline ||
+			strings.Contains(before, "search-toggle") == inline || !strings.Contains(after, "search-results") ||
+			!strings.Contains(page, `placeholder="Find a page"`) {
+			t.Errorf("incorrect search markup for inline=%t: %s", inline, page)
+		}
 	}
 }

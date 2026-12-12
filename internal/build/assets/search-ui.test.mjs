@@ -66,3 +66,28 @@ test('the emitted search UI labels hits, retains available matches and distingui
   await query('offline','No results.');
   assert.equal(readers.length, 3);
 });
+
+test('inline search keeps one input and only opens results for a query', async t => {
+  const input = new Element(), panel = new Element(), doc = new Element();
+  const controls = {'.search-panel': panel, '.search-input': input, '.search-results': new Element(), '.search-empty': new Element()};
+  panel.hidden = true;
+  input.value = '';
+  input.focus = () => input.listeners.focus();
+  doc.querySelector = () => ({dataset: {}, querySelector: selector => controls[selector]});
+  globalThis.document = doc;
+  t.after(() => {delete globalThis.document;});
+  const source = await readFile(new URL('./search-ui.js', import.meta.url), 'utf8');
+  await import('data:text/javascript,' + encodeURIComponent(source + '\nattachSearch(null);'));
+  input.focus();
+  assert.equal(panel.hidden, true);
+  input.value = 'leaves';
+  input.listeners.input();
+  assert.equal(input.attrs['aria-expanded'], 'true');
+  doc.listeners.keydown({key:'Escape', preventDefault() {}});
+  assert.equal(panel.hidden, true);
+  input.listeners.click();
+  assert.equal(panel.hidden, false);
+  input.value = '';
+  input.listeners.input();
+  assert.equal(panel.hidden, true);
+});
