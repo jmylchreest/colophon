@@ -35,3 +35,5 @@ The browser reader uses the published index. To open the English post in the loc
 ```sh
 colophon serve --addr 127.0.0.1:8080 --env preview --open home
 ```
+
+[Preview links between sites](linked-sites/) when the website and manual live in different repositories.

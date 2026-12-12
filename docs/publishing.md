@@ -313,6 +313,64 @@ environments:
 
 Overrides also carry per-environment publisher tweaks like a Cloudflare Pages `branch`.
 
+## Link sites across environments
+
+Write ordinary public links in Markdown and templates, including any section
+anchor. For example, use `[Install](https://docs.example.org/start/#install)`.
+Two local projects can follow each other without sharing a repository.
+
+### Automatic local discovery
+
+Keep the public `base_url` in each site configuration. Run these commands in
+separate terminals, each from its own project directory.
+
+```sh
+# Website with site ID www and base_url https://example.org
+colophon serve --addr 127.0.0.1:8474
+
+# Manual with site ID docs and base_url https://docs.example.org
+colophon serve --addr 127.0.0.1:8479
+```
+
+Open `http://127.0.0.1:8474/www/preview/`. The Install link now opens
+`http://127.0.0.1:8479/docs/preview/start/#install`. A link back to the
+website works the same way. Refresh after starting or stopping either server.
+
+Colophon matches the other project's public base URL and the current
+environment name. Both processes must share the same user's cache directory.
+Discovery works for local requests on loopback or wildcard listeners. It uses
+short-lived files under `colophon/previews` in the user cache. If the other
+server crashes, its registration expires after six seconds. Missing or
+ambiguous matches keep the public link. Check for duplicate previews, a
+different environment name or a changed `base_url` if a link stays public.
+
+### Override destinations with linked_sites
+
+Add the optional top-level `linked_sites` list to the project containing
+the links. Configure the other project too if it needs a return override.
+
+```yaml
+linked_sites:
+  - origin: https://docs.example.org
+    serve: "http://127.0.0.1:9000/docs/{environment}/"
+    environments:
+      preview: "https://preview.docs.example.org/"
+```
+
+- `origin` is a unique public HTTP or HTTPS origin, including the port if
+  needed. Omit the path.
+- `serve` takes precedence over discovery, even if that address is offline.
+  Use `{environment}` for the current name or a fixed URL to target a specific
+  environment. Omit this field to keep automatic discovery.
+- `environments` maps named builds and publishes to deployed base URLs.
+  For example, `colophon build --env preview` uses the hosted preview above.
+  An empty or missing destination keeps the public link. Builds and publishes
+  never consult the local registry.
+
+Only HTML anchor destinations change. Paths, query strings and section IDs
+survive the change. Canonical tags, media sources, code examples and feed
+files keep their original URLs. No browser script is required.
+
 ## Redirects (aliases)
 
 A post's `aliases:` ([Authoring → Redirects](content.md#redirects-aliases)) produce, at build

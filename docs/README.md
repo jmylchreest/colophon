@@ -15,6 +15,7 @@ End-user guides for authoring, theming and publishing a colophon site.
 - **[Authors & personas](personas.md)** — the **author** (the shown byline + h-card) vs the
   **persona** (a hidden, shareable writing voice), and the `persona context` command that emits
   write-as context (style guide + relevant exemplars) for an AI author.
+- [Preview linked sites](publishing.md#link-sites-across-environments) with automatic discovery or `linked_sites` overrides.
 - **[Publishing](publishing.md)** — environments vs publishers, credentials, and routing
   assets to an object store.
 - **[Syndication (POSSE)](syndication.md)** — cross-post to Mastodon/Bluesky/anywhere with

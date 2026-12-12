@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -92,8 +93,22 @@ type Environment struct {
 // Gated reports whether deploying this environment requires the --allow-publish flag.
 func (e Environment) Gated() bool { return e.AllowPublish != nil && !*e.AllowPublish }
 
+// LinkedSite maps a public origin to its counterparts in other environments.
+type LinkedSite struct {
+	// Origin is the public HTTP(S) scheme and host, including any port.
+	Origin string `yaml:"origin"`
+	// Serve overrides local discovery. Each {environment} expands to the
+	// active environment name. Empty leaves discovery enabled.
+	Serve string `yaml:"serve,omitempty"`
+	// Environments maps build and publish environment names to base URLs.
+	// Unset or empty destinations keep the public URL.
+	Environments map[string]string `yaml:"environments,omitempty"`
+}
+
 // Config is the parsed colophon.yaml plus personas loaded from personas/*.yaml.
 type Config struct {
+	// LinkedSites optionally redirects HTML links to other projects.
+	LinkedSites  []LinkedSite      `yaml:"linked_sites,omitempty"`
 	Sites        []core.Site       `yaml:"sites"`
 	Sources      []SourceConfig    `yaml:"sources"`
 	Publishers   []PublisherConfig `yaml:"publishers"`
@@ -302,6 +317,34 @@ func (c *Config) Author(id string) *core.Author {
 
 // Validate checks cross-references between sites, publishers, and personas.
 func (c *Config) Validate() error {
+	origins := map[string]bool{}
+	for i, link := range c.LinkedSites {
+		field := fmt.Sprintf("linked_sites[%d]", i)
+		origin := strings.TrimSuffix(link.Origin, "/")
+		u, err := url.Parse(origin)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || origin != u.Scheme+"://"+u.Host || origins[origin] {
+			return &core.ValidationError{Field: field + ".origin", Msg: "expected a unique HTTP(S) origin without a path"}
+		}
+		origins[origin] = true
+		check := func(key, base string) error {
+			if base == "" {
+				return nil
+			}
+			v, err := url.Parse(base)
+			if err != nil || v.Hostname() == "" || (v.Scheme != "http" && v.Scheme != "https") || v.User != nil || strings.ContainsAny(base, "?#") {
+				return &core.ValidationError{Field: field + "." + key, Msg: "expected an HTTP(S) base URL without credentials, query or fragment"}
+			}
+			return nil
+		}
+		if err := check("serve", strings.ReplaceAll(link.Serve, "{environment}", "preview")); err != nil {
+			return err
+		}
+		for name, base := range link.Environments {
+			if err := check("environments."+name, base); err != nil {
+				return err
+			}
+		}
+	}
 	pubIDs := make(map[string]bool, len(c.Publishers))
 	for _, p := range c.Publishers {
 		if p.ID == "" {

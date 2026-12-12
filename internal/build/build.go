@@ -27,6 +27,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/feed"
+	"github.com/jmylchreest/colophon/internal/linked"
 	"github.com/jmylchreest/colophon/internal/render"
 	"github.com/jmylchreest/colophon/internal/showcase"
 	"github.com/jmylchreest/colophon/internal/source"
@@ -319,7 +320,18 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	trimVendor := eng.Meta().TrimVendor && manuals == nil
 	bundles := map[string]bool{"vendor/mermaid/": false, "vendor/highlight/": false, "vendor/katex/": false}
 	attachmentOutputs := map[string]bool{}
+	links := linked.Bases{}
+	if opts.Env != "" {
+		for _, site := range cfg.LinkedSites {
+			if base := site.Environments[opts.Env]; base != "" {
+				links[strings.TrimSuffix(site.Origin, "/")] = base
+			}
+		}
+	}
 	writeOutput := func(rel string, b []byte) error {
+		if len(links) > 0 && strings.HasSuffix(rel, ".html") {
+			b = links.Rewrite(b)
+		}
 		if trimVendor && strings.HasSuffix(rel, ".html") {
 			for prefix, used := range bundles {
 				if !used && bytes.Contains(b, []byte(prefix)) {
