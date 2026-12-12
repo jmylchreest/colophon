@@ -7,18 +7,20 @@ import (
 	"sort"
 
 	"github.com/jmylchreest/colophon/internal/clog"
+	"github.com/jmylchreest/colophon/internal/core"
 )
 
 // fileInfo is one entry of the classification manifest the command can read via $COLOPHON_MANIFEST.
 type fileInfo struct {
-	Kind        string `json:"kind"`         // page | asset | feed | sitemap | meta
-	ContentType string `json:"content_type"` // best-effort MIME type
-	Bytes       int64  `json:"bytes"`
+	ContentDisposition string `json:"content_disposition,omitempty"`
+	Kind               string `json:"kind"`         // page | asset | feed | sitemap | meta
+	ContentType        string `json:"content_type"` // best-effort MIME type
+	Bytes              int64  `json:"bytes"`
 }
 
 // writeManifest serialises path → {kind, content_type, bytes} to a stable, sorted JSON document,
 // so a deploy command can act on the asset-vs-content distinction (cache headers, etc.).
-func writeManifest(filePath string, entries map[string]int64) error {
+func writeManifest(filePath string, entries map[string]int64, headers map[string]core.AttachmentHeaders) error {
 	names := make([]string, 0, len(entries))
 	for name := range entries {
 		names = append(names, name)
@@ -27,7 +29,12 @@ func writeManifest(filePath string, entries map[string]int64) error {
 
 	doc := make(map[string]fileInfo, len(entries))
 	for _, name := range names {
-		doc[name] = fileInfo{Kind: classify(name), ContentType: contentType(name), Bytes: entries[name]}
+		h := headers[name]
+		ct := h.ContentType
+		if ct == "" {
+			ct = contentType(name)
+		}
+		doc[name] = fileInfo{Kind: classify(name), ContentDisposition: h.ContentDisposition, ContentType: ct, Bytes: entries[name]}
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

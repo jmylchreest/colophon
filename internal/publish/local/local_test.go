@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/jmylchreest/colophon/internal/config"
+	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
 )
 
@@ -94,5 +95,39 @@ func TestLocalDeleteOrphanedFalse(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, "b.html")); err != nil {
 		t.Error("b.html should be preserved when delete_orphaned=false")
+	}
+}
+
+func TestLocalHeaderConflictLeavesDestinationIntact(t *testing.T) {
+	p, dest := newLocal(t, true)
+	ctx := context.Background()
+	initial := map[string]string{
+		"index.html":          "old site",
+		"old.txt":             "previous deploy",
+		publish.HeaderSidecar: "operator-owned",
+	}
+	for path, body := range initial {
+		if err := p.Put(ctx, path, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tree := core.DeliveryTree{
+		FS: fstest.MapFS{
+			"index.html":     {Data: []byte("new site")},
+			"attachment.txt": {Data: []byte("download")},
+		},
+		Headers: map[string]core.AttachmentHeaders{"attachment.txt": {ContentType: "text/plain"}},
+	}
+	if _, err := publish.Run(ctx, tree, p); err == nil {
+		t.Fatal("expected an operator sidecar conflict")
+	}
+	for path, want := range initial {
+		got, err := os.ReadFile(filepath.Join(dest, path))
+		if err != nil || string(got) != want {
+			t.Errorf("%s = %q, want %q, error=%v", path, got, want, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dest, "attachment.txt")); !os.IsNotExist(err) {
+		t.Fatalf("expected no attachment upload, got %v", err)
 	}
 }

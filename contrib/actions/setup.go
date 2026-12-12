@@ -20,10 +20,19 @@ import (
 	"time"
 )
 
+const latestReleaseURL = "https://api.github.com/repos/jmylchreest/colophon/releases/latest"
+
 var client = http.Client{Timeout: 2 * time.Minute}
 
 func download(url string, dst io.Writer) error {
-	resp, err := client.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	if token := os.Getenv("COLOPHON_RELEASE_TOKEN"); url == latestReleaseURL && token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -38,7 +47,7 @@ func download(url string, dst io.Writer) error {
 func releaseTag(tag string) (string, error) {
 	if tag == "latest" {
 		var body bytes.Buffer
-		if err := download("https://api.github.com/repos/jmylchreest/colophon/releases/latest", &body); err != nil {
+		if err := download(latestReleaseURL, &body); err != nil {
 			return "", err
 		}
 		var release struct {

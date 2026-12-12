@@ -199,11 +199,7 @@ func (a pageAttachment) downloadAttr() string {
 	return " download"
 }
 
-// AttachmentHeaders holds explicit HTTP response overrides for one built file.
-type AttachmentHeaders struct {
-	ContentType        string
-	ContentDisposition string
-}
+type AttachmentHeaders = core.AttachmentHeaders
 
 func attachmentHeaders(a markdown.Attachment) (AttachmentHeaders, error) {
 	var h AttachmentHeaders

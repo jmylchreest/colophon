@@ -2,7 +2,7 @@
 
 **Status**
 
-`show_source` is implemented for posts and pages. The build and local preview support `content_type`, `disposition`, and `filename`. Publisher support is planned. The full design below covers both phases.
+`show_source` is implemented for posts and pages. The build and local preview support `content_type`, `disposition`, and `filename`. Publishers now carry explicit response headers through the routed deployment. The full design below covers both phases.
 
 ## Existing behavior
 

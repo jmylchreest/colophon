@@ -105,6 +105,11 @@ func (p *Publisher) Protected(name string) bool        { return false }
 // are simply absent from the manifest, so the immutable deployment stops serving them.
 func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (core.Result, error) {
 	res := core.Result{Total: len(plan.Desired)}
+	delivery := core.Delivery(tree)
+	rules, err := deploymentHeaders(delivery)
+	if err != nil {
+		return res, err
+	}
 
 	paths := make([]string, 0, len(plan.Desired))
 	for name := range plan.Desired {
@@ -116,7 +121,15 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 	pathFor := make(map[string]string, len(plan.Desired))
 	var hashes []string
 	for _, name := range paths {
+		if name == "_headers" {
+			continue
+		}
 		h := plan.Desired[name]
+		// Pages deduplicates upload metadata by asset key, even across deployments.
+		if typ := delivery.Headers[name].ContentType; typ != "" {
+			sum := blake3.Sum256([]byte(h + "\x00" + typ))
+			h = hex.EncodeToString(sum[:16])
+		}
 		manifest["/"+name] = h
 		if _, seen := pathFor[h]; !seen {
 			pathFor[h] = name
@@ -161,11 +174,15 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 				return res, err
 			}
 		}
+		typ := delivery.Headers[rel].ContentType
+		if typ == "" {
+			typ = contentType(rel)
+		}
 		batch = append(batch, uploadItem{
 			Key:      h,
 			Value:    base64.StdEncoding.EncodeToString(b),
 			Base64:   true,
-			Metadata: uploadMetadata{ContentType: contentType(rel)},
+			Metadata: uploadMetadata{ContentType: typ},
 		})
 		batchBytes += int64(len(b))
 		res.Uploaded++
@@ -179,7 +196,7 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 		return res, err
 	}
 
-	dep, err := p.api.createDeployment(ctx, p.accountID, p.project, p.branch, manifest)
+	dep, err := p.api.createDeployment(ctx, p.accountID, p.project, p.branch, manifest, rules)
 	if err != nil {
 		return res, err
 	}

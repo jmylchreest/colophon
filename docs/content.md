@@ -297,7 +297,17 @@ attachments:
   An optional `filename` suggests a basename and defaults the disposition to `attachment`.
   For example, `{ path: measurements.dat, content_type: text/csv, filename: results.csv }`
   downloads the original bytes under the suggested name. Preview serves these headers on GET and HEAD.
-  On published sites, HTTP response headers depend on the host.
+  S3-compatible stores and R2 set the headers on each object. Cloudflare Pages uses asset
+  metadata and deployment header rules. When a hostname-specific operator rule controls an
+  attachment’s disposition on another host, the generated disposition rule applies only to
+  the configured public hostname. The command publisher includes the headers in its
+  manifest. For local and Git exports, configure the host using the public paths in
+  `.well-known/colophon-attachment-headers.json`.
+  If an S3 or R2 upload ends before the store confirms its result, Colophon keeps its pending
+  tracking marker for later reconciliation. To retire an abandoned marker for an attachment
+  that now uses default headers, pause publishes to the bucket and complete a full publish
+  with the desired configuration. Then remove the corresponding `pending` marker under
+  `.well-known/colophon-attachment-state/<sha256-of-output-path>/` before resuming publishes.
 - `feed: true` also lists the file as a feed enclosure/attachment (see below). Without it, the
   file is downloadable on the page but stays out of the feeds.
 - Posts with attachments get a small paperclip marker in the listing (alongside the audio
