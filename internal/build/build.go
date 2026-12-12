@@ -311,8 +311,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		}
 		defer func() { _ = outputRoot.Close() }()
 	}
+	attachmentOutputs := map[string]bool{}
 	writeOutput := func(rel string, b []byte) error {
 		full := filepath.Join(outDir, rel)
+		if attachmentOutputs[full] {
+			return fmt.Errorf("output %q conflicts with an attachment", rel)
+		}
 		if outputRoot != nil {
 			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
 				return err
@@ -841,9 +845,14 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	ctx := context.Background()
 	for _, a := range assets {
 		if source := attachmentSources[a.outPath]; source != nil {
+			full := filepath.Join(outDir, a.outPath)
+			if _, exists := written[full]; exists {
+				return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
+			}
 			if err := write(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
+			attachmentOutputs[full] = true
 			continue
 		}
 		rc, err := a.src.Open(ctx, a.srcPath)
