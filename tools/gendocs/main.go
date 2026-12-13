@@ -338,7 +338,7 @@ func render(p page, date string) string {
 	} else if p.navPage {
 		b.WriteString("type: page\n")
 	} else {
-		b.WriteString("type: doc\n")
+		b.WriteString("type: doc\nseo:\n  type: TechArticle\n  omit_dates: true\n")
 		b.WriteString(p.metadata)
 		fmt.Fprintf(&b, "tags: [%s]\n", yamlString(p.section))
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.

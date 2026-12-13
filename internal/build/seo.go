@@ -34,6 +34,14 @@ func metaTitle(p page) string {
 	return p.Title
 }
 
+func (p *page) noIndex() bool {
+	return p.Draft || p.Embargoed || (p.SEO != nil && p.SEO.NoIndex)
+}
+
+func (p *page) hasSEODates() bool {
+	return !p.Published.IsZero() && (p.SEO == nil || !p.SEO.OmitDates)
+}
+
 // seoHead renders the SEO <head> block for a post: canonical, robots, description, Open
 // Graph, Twitter card and a JSON-LD BlogPosting. Every value comes from the page's resolved
 // fields and its seo: overrides, so the markup mirrors the frontmatter exactly.
@@ -56,7 +64,7 @@ func seoHead(site core.Site, p page, author core.Author) string {
 	if isAbsURL(s.Image) {
 		image = s.Image
 	}
-	noindex := s.NoIndex || p.Draft || p.Embargoed
+	noindex := p.noIndex()
 	kw := seoKeywords(s, p)
 
 	var b strings.Builder
@@ -87,7 +95,7 @@ func seoHead(site core.Site, p page, author core.Author) string {
 	meta("property", "og:description", ogDesc)
 	meta("property", "og:image", image)
 	meta("property", "og:locale", ogLocale(firstNonEmpty(p.Lang, site.Lang)))
-	if !p.Published.IsZero() {
+	if p.hasSEODates() {
 		iso := p.Published.UTC().Format(time.RFC3339)
 		meta("property", "article:published_time", iso)
 		meta("property", "article:modified_time", iso)
@@ -135,7 +143,7 @@ func jsonLD(site core.Site, p page, author core.Author, canonical, desc, image, 
 	if kw != "" {
 		doc["keywords"] = kw
 	}
-	if !p.Published.IsZero() {
+	if p.hasSEODates() {
 		iso := p.Published.UTC().Format(time.RFC3339)
 		doc["datePublished"] = iso
 		doc["dateModified"] = iso
@@ -198,7 +206,7 @@ func ogLocale(lang string) string {
 // listingSEOHead renders the SEO <head> block for a listing page — the home page, a tag index or
 // an author index. Listings carry no per-post metadata, so the markup draws on the site's title,
 // description and default share image. It emits canonical, description, website-flavoured Open
-// Graph + Twitter, og:locale, and a schema.org JSON-LD: a Blog for the home page (home true), a
+// Graph + Twitter, og:locale, and a schema.org JSON-LD: the configured homepage type (default Blog), a
 // CollectionPage for the narrower tag/author listings.
 func listingSEOHead(site core.Site, canonical, title, desc, image string, home bool) string {
 	var b strings.Builder
@@ -228,7 +236,7 @@ func listingSEOHead(site core.Site, canonical, title, desc, image string, home b
 
 	typ := "CollectionPage"
 	if home {
-		typ = "Blog"
+		typ = firstNonEmpty(site.HomeSEO.Type, "Blog")
 	}
 	doc := map[string]any{
 		"@context": "https://schema.org",

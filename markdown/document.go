@@ -157,6 +157,7 @@ type SEO struct {
 	Description string     `yaml:"description,omitempty"` // meta description; ~140–160 chars
 	Keywords    []string   `yaml:"keywords,omitempty"`    // focus terms (also JSON-LD keywords)
 	Canonical   string     `yaml:"canonical,omitempty"`   // absolute canonical URL override
+	OmitDates   bool       `yaml:"omit_dates,omitempty"`  // suppress dates used only for sorting in SEO and sitemaps
 	NoIndex     bool       `yaml:"noindex,omitempty"`     // emit robots noindex
 	Image       string     `yaml:"image,omitempty"`       // absolute social-image URL override
 	Type        string     `yaml:"type,omitempty"`        // schema.org type (default BlogPosting)

@@ -24,6 +24,7 @@ seo:
   description:  # meta description; 140–160 chars (else: description / excerpt)
   keywords: []  # focus terms (else: the post's tags)
   canonical:    # absolute URL override (else: base_url + slug)
+  omit_dates: false # hide sorting dates from search metadata, social cards and sitemap
   noindex: false # robots noindex (drafts & embargoed posts are noindex regardless)
   image:        # absolute social-image URL override (else: the `image` field)
   type:         # schema.org @type (default: BlogPosting)
@@ -79,3 +80,59 @@ Both are optional. Leaving one unset omits the corresponding tags. `description`
 pages' `<meta name="description">` and the JSON-LD; `image` is their default `og:image`/
 `twitter:image`. Per-tag and per-author listings reuse the same `description`/`image` with their
 own heading as the title.
+
+## Homepage titles and structured data
+
+Keep the site name short for the masthead and feeds. Use `home_seo` on the site
+to give the homepage a more descriptive title and choose a Schema.org type.
+
+```yaml
+sites:
+  - id: main
+    title: Garden Notes
+    base_url: https://example.org
+    description: "A practical guide to growing vegetables in small spaces."
+    image: /art/garden.webp
+    home_seo:
+      title: "Garden Notes — Growing vegetables on a balcony"
+      type: WebSite
+```
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `home_seo.title` | Site title | Homepage browser title, social titles and JSON-LD name |
+| `home_seo.type` | `Blog` | Homepage JSON-LD type. Use `WebSite` for a general site |
+| `description` | Omitted | Search and social summary for the homepage and listings |
+| `image` | Omitted | Default sharing image for the homepage and listings |
+
+Other listings keep their own titles and the `CollectionPage` type. Set
+`seo.type: TechArticle` in a guide's frontmatter for a technical article.
+Custom listing templates can use `{{ meta_title|default:heading|default:site_title }}`
+inside `<title>`. Press-based themes can add a separate JSON-LD entity such as
+`SoftwareApplication` in the listing layout's `extra_head` block.
+
+Pages marked `noindex`, drafts, embargoed pages and pages pointing to a
+different canonical URL stay out of the sitemap. If a date only controls
+the order of your guides, `seo.omit_dates: true` leaves it out of JSON-LD,
+Open Graph and the sitemap. It still controls sorting and feeds.
+
+## Missing pages
+
+Add `404.html` to the root of your theme to build a custom error page.
+The template receives `site_title`, `lang`, `base_path` and `base_url`.
+Use `base_path` for internal links so they work from deeply nested URLs.
+
+```html
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <title>Page not found · {{ site_title }}</title>
+  <meta name="robots" content="noindex">
+</head>
+<body><h1>Page not found</h1><a href="{{ base_path }}">Go home</a></body>
+</html>
+```
+
+Colophon excludes this file from the sitemap, feeds and search index.
+Configure your host to serve it with HTTP status 404. After deploying,
+check a missing URL with `curl -I https://example.org/missing-page/`.

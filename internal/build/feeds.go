@@ -76,7 +76,7 @@ func feedDiscoveryLinks(site core.Site, formats []string) string {
 }
 
 // writeFeeds generates the configured feeds plus a sitemap and writes them. The feed
-// includes dated pages (posts); the sitemap includes every page plus the home URL.
+// includes dated pages (posts); the sitemap includes canonical, indexable pages and the home URL.
 func writeFeeds(write func(string, []byte) error, site core.Site, cfg *config.Config, formats []string, pages []page) error {
 	base := strings.TrimRight(site.BaseURL, "/")
 
@@ -85,7 +85,13 @@ func writeFeeds(write func(string, []byte) error, site core.Site, cfg *config.Co
 	sitemap = append(sitemap, feed.SitemapEntry{URL: base + "/"})
 	for _, p := range pages {
 		abs := base + "/" + p.URL
-		sitemap = append(sitemap, feed.SitemapEntry{URL: abs, LastMod: p.Published})
+		if !p.noIndex() && (p.SEO == nil || p.SEO.Canonical == "" || p.SEO.Canonical == abs) {
+			entry := feed.SitemapEntry{URL: abs}
+			if p.hasSEODates() {
+				entry.LastMod = p.Published
+			}
+			sitemap = append(sitemap, entry)
+		}
 		// Feed items are chronological posts (standing pages like About are nav chrome, not
 		// feed entries) that carry a date to order by.
 		if !p.Static && !p.Published.IsZero() {

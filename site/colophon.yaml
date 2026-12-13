@@ -7,6 +7,11 @@
 sites:
   - id: docs
     title: "colophon docs"
+    home_seo:
+      title: "Colophon documentation — Markdown sites, CLI and publishing"
+      type: WebSite
+    description: "Learn how to install Colophon, write a blog in Markdown, build versioned documentation and publish a static website. Includes CLI and configuration references."
+    image: /art/writing-season.webp
     tagline: "Guides and reference for the colophon static site generator"
     base_url: "{env:SITE_URL:-https://docs.colophon.blog}"
     theme: docs                  # local override of press — see themes/docs/
