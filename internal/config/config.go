@@ -64,8 +64,9 @@ func (p PublisherConfig) Merged(overrides map[string]any) PublisherConfig {
 // chooses which publishers to deploy to, whether drafts are included, optional site
 // overrides, and per-publisher setting overrides.
 type Environment struct {
-	Name    string   `yaml:"name"`
-	Publish []string `yaml:"publish"`
+	IndexNowKey string   `yaml:"indexnow_key,omitempty"`
+	Name        string   `yaml:"name"`
+	Publish     []string `yaml:"publish"`
 	// Syndicate lists the syndicator ids this environment may POSSE to. Empty = never syndicate,
 	// so preview/draft envs that omit it never post to a silo.
 	Syndicate     []string `yaml:"syndicate,omitempty"`
