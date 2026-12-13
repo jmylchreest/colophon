@@ -2,3 +2,9 @@ description: "Press — a clean editorial broadsheet theme with a restrained, pr
 image:
   genai:
     system_prompt: "editorial illustration in a restrained, print-inspired style; muted palette, soft depth, considered composition, no text or lettering"
+  variants:
+    default: light
+    roles: {sky: "var(--bg)", ink: "var(--text)", accent: "var(--accent)"}
+    recipes:
+      light: {}
+      dark: {}

@@ -79,10 +79,14 @@ func parseGenRef(ref string) (genRef, bool) {
 // and reuse policy, plus a lazily-built generator (constructed once, only on a cache miss). The
 // resolver caches one per effective profile name as `gen:` refs reference them.
 type resolvedImage struct {
-	settings     generate.Settings
-	cacheDir     string
-	reuseContent bool
-	resolveErr   error // ResolveProfile/Resolve failure → refs using this profile don't resolve
+	variantConfig *core.ImageVariants
+	variants      *core.ImageVariants
+	paletteOnce   sync.Once
+	paletteErr    error
+	settings      generate.Settings
+	cacheDir      string
+	reuseContent  bool
+	resolveErr    error // ResolveProfile/Resolve failure → refs using this profile don't resolve
 
 	once sync.Once
 	gen  generate.ImageGenerator
@@ -99,6 +103,8 @@ type genJob struct {
 	legacyStem string         // pre-content-naming single hash, adopted on migration if present
 	ri         *resolvedImage // the resolved image profile that renders this image
 	filename   string
+	plans      map[string]*variantPlan
+	masks      []string
 }
 
 // genResolver maps gen: references to stable asset URLs and accumulates the distinct
@@ -106,6 +112,8 @@ type genJob struct {
 // across posts is generated once). It is inert when s is nil (generation off),
 // leaving gen: refs to fall through unresolved.
 type genResolver struct {
+	variantErr error
+	themeAsset func(string) ([]byte, error)
 	imageGen   core.ImageGen // default block + named profiles
 	configured bool          // an image provider is set (generation possible)
 	envProfile string        // environment-selected image profile; a post's (or ?profile=) wins
@@ -152,6 +160,7 @@ func (gr *genResolver) resolve(profileName string) *resolvedImage {
 		if s, err = generate.Resolve(g); err == nil {
 			s.Retry = gr.retry
 			ri.settings = s
+			ri.variantConfig = g.Variants
 			ri.reuseContent = s.Reuse == "content"
 			ri.cacheDir = gr.dirFor(s.OutputDir)
 		}
@@ -187,27 +196,66 @@ func (gr *genResolver) ensureGen(ri *resolvedImage) (generate.ImageGenerator, er
 // (![…](<gen:…?profile=poster>)), beating the post's image_profile and the environment's.
 const profileParam = "profile"
 
-// register returns the job for a gen ref, creating it on first sight. The ref's reserved
+// register returns the job and palette plan, creating them only during collection. The ref's reserved
 // `profile` param (else the post's image_profile) selects which image profile renders it; the
 // `systemprompt` param is resolved into the request's system prompt. Both reserved keys are
 // dropped from the provider params. Returns nil when the selected profile failed to resolve.
-func (gr *genResolver) register(g genRef, postProfile string) *genJob {
+func (gr *genResolver) register(g genRef, postProfile string, collect bool) (*genJob, *variantPlan) {
 	profName, params := takeParam(g.Params, profileParam)
 	if profName == "" {
 		profName = postProfile
 	}
 	ri := gr.resolve(profName)
 	if ri.resolveErr != nil {
-		return nil
+		return nil, nil
 	}
 	system, params := effectiveSystem(params, gr.systemDefault)
+	// Unused themes must not read CSS or change the master request.
+	if variantsRequested(ri.variantConfig, params) {
+		ri.paletteOnce.Do(func() { ri.variants, ri.paletteErr = resolvePaletteTokens(ri.variantConfig, gr.themeAsset) })
+		if ri.paletteErr != nil {
+			gr.variantErr = fmt.Errorf("image variants for %q: %w", g.Prompt, ri.paletteErr)
+			return nil, nil
+		}
+	}
+	plan, err := planVariants(ri.variants, params)
+	if err != nil {
+		gr.variantErr = fmt.Errorf("image variants for %q: %w", g.Prompt, err)
+		return nil, nil
+	}
+	_, params = takeParam(params, "variants")
+	if plan != nil {
+		_, params = takeParam(params, "palette")
+		_, params = takeParam(params, "strength")
+		_, params = takeParam(params, "contrast")
+		for _, key := range sceneParams {
+			_, params = takeParam(params, key)
+		}
+		system = plan.system(system)
+	}
 	stem := ri.settings.ImageContentStem(g.Prompt, system, params)
 	j := gr.jobs[stem]
+	if !collect {
+		if j == nil || plan == nil {
+			return j, nil
+		}
+		return j, j.plans[plan.key]
+	}
 	if j == nil {
 		j = &genJob{req: ri.settings.Request(g.Prompt, system, params), stem: stem, legacyStem: ri.settings.ImageStem(g.Prompt, system, params), ri: ri}
 		gr.jobs[stem] = j
 	}
-	return j
+	if plan != nil {
+		if j.plans == nil {
+			j.plans = map[string]*variantPlan{}
+		}
+		if previous := j.plans[plan.key]; previous != nil {
+			plan = previous
+		} else {
+			j.plans[plan.key] = plan
+		}
+	}
+	return j, plan
 }
 
 // takeParam returns params[key] (trimmed) and a copy of params with that key removed; the
@@ -258,7 +306,8 @@ func effectiveSystem(params map[string]string, def string) (string, map[string]s
 func (gr *genResolver) note(ref, postProfile string) *genJob {
 	if gr.active() {
 		if g, ok := parseGenRef(ref); ok {
-			return gr.register(g, postProfile)
+			j, _ := gr.register(g, postProfile, true)
+			return j
 		}
 	}
 	return nil
@@ -276,13 +325,21 @@ func (gr *genResolver) resolveURL(ref, postProfile, basePath, baseURL string, ro
 	if !isGen {
 		return "", "", false
 	}
-	j := gr.register(g, postProfile)
+	j, plan := gr.register(g, postProfile, false)
 	if j == nil || j.filename == "" {
 		// Not produced — uncached and not generated this run, or generation failed/errored
 		// (bad key, expired plan, refusal). Resolve to nothing so we never emit a broken ref.
 		return "", "", false
 	}
-	out := genOutDir + "/" + j.filename
+	name := j.filename
+	if plan != nil && plan.files != nil {
+		name = plan.files[plan.cfg.Default]
+	}
+	return generatedURL(name, basePath, baseURL, router)
+}
+
+func generatedURL(name, basePath, baseURL string, router *core.Router) (string, string, bool) {
+	out := genOutDir + "/" + name
 	if u := router.AssetURL(out); u != "" {
 		return u, u, true
 	}
@@ -312,7 +369,12 @@ func rewriteGenRefs(body, postProfile, basePath, baseURL string, router *core.Ro
 			return m // not a gen ref — leave it for rewriteAssetURLs
 		}
 		if rel, _, ok := gr.resolveURL(dest, postProfile, basePath, baseURL, router); ok {
-			return "![" + sub[1] + "](" + rel + ")"
+			inline := "![" + sub[1] + "](" + rel + ")"
+			v := gr.variantURLs(dest, postProfile, basePath, baseURL, router)
+			if v.Picture != "" {
+				return v.Picture + inline + "</picture>"
+			}
+			return inline
 		}
 		return sub[1] // not produced → drop the embed, keep the caption text
 	})
@@ -338,6 +400,9 @@ type genResult struct {
 // (s.Concurrency); each writes only its own distinct cache files. The cached/
 // generated/skip log lines replay serially after the barrier, in deterministic order.
 func (gr *genResolver) ensure(generateAI bool, log *clog.Logger, now time.Time) error {
+	if gr != nil && gr.variantErr != nil {
+		return gr.variantErr
+	}
 	if !gr.active() || len(gr.jobs) == 0 {
 		return nil
 	}
@@ -348,9 +413,7 @@ func (gr *genResolver) ensure(generateAI bool, log *clog.Logger, now time.Time) 
 			gr.jobs[st].attempted = true
 		}
 	}
-	if len(stems) == 0 {
-		return nil
-	}
+
 	results := make([]genResult, len(stems))
 	limit := generate.DefaultConcurrency
 	if ri := gr.resolve(""); ri.resolveErr == nil && ri.settings.Concurrency > 0 {
@@ -377,6 +440,14 @@ func (gr *genResolver) ensure(generateAI bool, log *clog.Logger, now time.Time) 
 			log.Detail("IMAGE", r.provider, r.logArgs...)
 		} else {
 			log.Step("IMAGE", r.provider, r.logArgs...)
+		}
+	}
+	for _, stem := range gr.sortedStems() {
+		j := gr.jobs[stem]
+		if j.filename != "" && len(j.plans) > 0 {
+			if err := j.deriveVariants(); err != nil {
+				return fmt.Errorf("image variants for %s: %w", stem, err)
+			}
 		}
 	}
 	return nil
@@ -459,15 +530,17 @@ func publishGeneratedImages(write func(string, []byte) error, gr *genResolver, l
 		if j.filename == "" {
 			continue // never produced (skipped/failed) — nothing to publish
 		}
-		b, err := os.ReadFile(filepath.Join(j.ri.cacheDir, j.filename))
-		if err != nil {
-			log.Step("IMAGE", j.ri.settings.Provider, "warn", "cached image vanished: "+j.filename)
-			continue
+		for _, filename := range j.publicFiles() {
+			b, err := os.ReadFile(filepath.Join(j.ri.cacheDir, filename))
+			if err != nil {
+				log.Step("IMAGE", j.ri.settings.Provider, "warn", "cached image vanished: "+filename)
+				continue
+			}
+			if err := write(genOutDir+"/"+filename, b); err != nil {
+				return err
+			}
+			log.Detail("IMAGE", j.ri.settings.Provider, "publish", filename, "bytes", len(b))
 		}
-		if err := write(genOutDir+"/"+j.filename, b); err != nil {
-			return err
-		}
-		log.Detail("IMAGE", j.ri.settings.Provider, "publish", j.filename, "bytes", len(b))
 	}
 	return nil
 }

@@ -1,6 +1,10 @@
 package render
 
-import yaml "go.yaml.in/yaml/v3"
+import (
+	yaml "go.yaml.in/yaml/v3"
+
+	"github.com/jmylchreest/colophon/internal/core"
+)
 
 // themeMetaFile is the optional per-theme manifest, read with the same override/base
 // layering as any other theme file.
@@ -18,7 +22,8 @@ type ThemeMeta struct {
 // ThemeImage groups image-related theme settings. GenAI namespaces the
 // generation-time hints (system prompt today; attention/negative prompt/etc. later).
 type ThemeImage struct {
-	GenAI ThemeGenAI `yaml:"genai"`
+	Variants *core.ImageVariants `yaml:"variants"`
+	GenAI    ThemeGenAI          `yaml:"genai"`
 }
 
 // ThemeGenAI holds defaults applied to AI image generation for posts using this theme.
@@ -38,6 +43,12 @@ func (t *themeSource) readMeta() ThemeMeta {
 	var m ThemeMeta
 	if err := yaml.Unmarshal(b, &m); err != nil {
 		return ThemeMeta{}
+	}
+	// A project manifest can select an embedded parent without repeating its
+	// recipes. Keep prompts local so adding variants never changes plain jobs.
+	if t.diskDir != "" && len(t.layers) > 0 && m.Base != "" {
+		parent := (&themeSource{layers: t.layers}).readMeta()
+		m.Image.Variants = core.MergeImageVariants(parent.Image.Variants, m.Image.Variants)
 	}
 	return m
 }

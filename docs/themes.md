@@ -60,6 +60,84 @@ For custom navigation, include `{% include "layouts/appearance-head.html" %}` in
 
 Override `layouts/appearance.html` in a project theme to change the presentation. To use the original Press selector, put `{% include "layouts/appearance-radios.html" %}` in that override. Both presentations use the shared Press preference and system detection.
 
+### Matching illustrations to theme colours
+
+All built-in themes supply light and dark recipes. Try the
+[enamel kettle example](image-generation.md#one-enamel-kettle-three-palettes)
+with `?variants=all`. Press, Broadsheet, Gazette and Little Internet follow
+the appearance menu. Minimal uses the browser's colour preference.
+
+A local theme with `base: little-internet` inherits the recipes. Import
+`little-internet.css` from your `style.css` to keep the colour bindings.
+Override `--cover` for the background or `--print-dark-ink` for dark outlines.
+
+Declare the meaning of each ink once in `theme.yaml`. Colophon reads the
+colours from your theme's `style.css` at build time. Choose roles that can
+change independently. For example, a sky and a sheet of paper need separate
+source colours if only the sky will turn dark.
+
+```css
+:root { --cover: #FFDB69; --stroke: #231834; --paper: #FFF7E1; }
+[data-theme="dark"] { --cover: #1B152A; --stroke: #4D445D; }
+[data-theme="forest"] { --cover: #C5E8B6; --stroke: #163723; }
+```
+
+```yaml
+image:
+  variants:
+    default: light
+    roles:
+      sky: "var(--cover)"
+      ink: "var(--stroke)"
+      paper: "var(--paper)"
+    recipes:
+      light: {}
+      dark: {strength: 1, contrast: 0.8}
+      forest: {}
+```
+
+Each recipe inherits the root colours and reads overrides from its matching
+`data-theme` selector. For ten palettes, add seven more named selectors and
+seven matching recipe entries. Each entry can be as small as `dawn: {}`.
+The number of palettes is independent of the number of inks. This example
+uses three masks for one master drawing, even with ten palettes. Each extra
+edition costs local rendering time and storage. To limit a page to the
+default plus two editions, use `hero: "gen:A mailbox?variants=dark,forest"`.
+
+Only light and dark follow the device preference. Press's built-in menu
+offers those choices and System. For a custom menu using Press's
+`appearance.js`, set `document.documentElement.dataset.theme = "forest"`
+to switch CSS and generated pictures together. Adding recipes alone does
+not add menu items. When using `light-dark()` for a custom name, set
+`scheme: light` or `scheme: dark` in the recipe to select a branch.
+
+`strength` controls the colour shift. `contrast` controls how much original
+dark ink returns near pale areas after recolouring. Both range from 0 to 1.
+Inspect fine lines against both backgrounds before overriding contrast.
+A dark stroke on pale paper can recover definition while the same stroke
+on dark grass stays lighter. Nearby highlights can also darken hatching.
+Changing a target recipe reuses the saved masks and master. Changing the
+default colours changes the generation prompt.
+
+See [image variants](image-generation.md#named-image-variants-and-palette-correction)
+for supported CSS expressions, site overrides, custom templates and caching.
+
+Defining recipes leaves ordinary images unchanged. A site opts in with
+`sites[].image_variants.enabled: true`, a project with
+`generation.image.variants.enabled: true`, or an image with `?variants=all`
+or a list of names. A theme cannot opt a site in. Active variants use
+`auto` by default. Set `image.variants.tuning: manual`
+to opt out. A standalone palette keeps manual defaults.
+Read [choosing a tuning strategy](image-generation.md#choosing-a-tuning-strategy)
+for recipe overrides and how to inspect the decision in a sidecar.
+[Edge trimming](image-generation.md#trimming-the-edges-of-a-print) can remove
+stray paper marks or crop a fixed number of pixels from each edge.
+
+See [when Colophon calls the image provider](image-generation.md#when-does-colophon-call-the-image-provider)
+before changing shared CSS tokens. [Local edition controls](image-generation.md#tuning-a-local-edition)
+cover exterior grain, shadow density and interior colour. You can enable
+them later using the masks saved alongside each master.
+
 ## Inspecting and ejecting themes
 
 ```sh

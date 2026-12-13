@@ -1,4 +1,20 @@
 (() => {
+  // Native <picture> handles system appearance without JavaScript. When
+  // an explicit theme is selected, it takes priority over the OS preference.
+  const variants = document.querySelectorAll("picture[data-image-variants] source[data-appearance]");
+  if (variants.length) {
+    const root = document.documentElement;
+    const defaults = new Map(Array.from(variants, source => [source, source.media]));
+    function selectImages() {
+      const theme = root.dataset.theme;
+
+      for (const source of variants) {
+        source.media = theme ? (source.dataset.appearance === theme ? "all" : "not all") : defaults.get(source);
+      }
+    }
+    selectImages();
+    new MutationObserver(selectImages).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  }
   const control = document.querySelector(".appearance");
   if (!control) return;
   const choices = [...control.querySelectorAll("input")];

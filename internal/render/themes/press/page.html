@@ -32,7 +32,7 @@
 
     {% include "components/audio.html" %}
 
-    {% if hero %}<figure class="cover"><img src="{{ hero }}" alt="{{ hero_alt }}"{% if hero_style %} style="{{ hero_style }}"{% endif %}></figure>{% endif %}
+    {% if hero %}<figure class="cover">{{ hero_picture|safe }}<img src="{{ hero }}" alt="{{ hero_alt }}"{% if hero_style %} style="{{ hero_style }}"{% endif %}>{% if hero_picture %}</picture>{% endif %}</figure>{% endif %}
 
     <article class="prose e-content">{{ content|safe }}</article>
 

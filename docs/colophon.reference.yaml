@@ -25,6 +25,10 @@ sites:
     base_url: "{env:SITE_URL:-http://localhost:8080}"  # [required] canonical origin
     theme: press                               # [optional] default: press
     # favicon: art/icon.svg                     # project-relative icon for preview and production
+    # image_variants:                          # Override project defaults for this site
+    #   enabled: true                          # Requires theme or project recipes
+    #   tuning: auto                           # manual disables automatic tuning
+    #   edge_trim: auto                        # Independent of tuning
     # Optional labels and directory visibility for groups populated by Markdown entries.
     # groups:
     #   changelog: {title: Release notes}      # type: changelog or group: changelog
@@ -194,6 +198,21 @@ generation:
     system_prompt: ""                          # [optional] house style; default: the theme's
     defaults:                                  # [optional] tuning params applied to every request
       aspect: "16:9"
+    # Optional local image variants. See image-generation.md for image.variants
+    # in theme.yaml and per-image ?variants=, ?palette= and ?strength=.
+    # variants:
+    #   enabled: false  # Opt in per image with ?variants=all or a list of names
+    #   default: paper
+    #   tuning: auto  # default for configured variants. Use manual to opt out.
+    #   edge_trim: auto  # default with a background role. Use off to disable. A pixel count crops each side.
+    #   appearances: {light: paper, dark: midnight}
+    #   recipes:
+    #     paper:
+    #       prompt: "A print in three flat inks."
+    #       palette: {sky: "#FFDA62", cover: "#694484", ink: "#2B1030"}
+    #       strength: 0.8
+    #     midnight:
+    #       palette: {sky: "#321538", cover: "#CD88E6"}
     postprocess:
       trim_letterbox: true                     # [optional] default true; strip baked-in letterbox bars
     profiles:                                  # [optional] named alternates; each inherits the block above
