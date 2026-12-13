@@ -107,16 +107,18 @@ async function run() {
             const viewport = page.viewportSize();
             for (const width of [1640, 1920]) {
               await page.setViewportSize({...viewport, width});
-              const layout = await page.evaluate(() => {
+              const dimensions = await page.evaluate(() => {
                 const header = document.querySelector('.binding');
                 const edge = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
                 return {
+                  overflow: document.documentElement.scrollWidth - window.innerWidth,
                   gap: edge - document.querySelector('.rail').getBoundingClientRect().right,
                   article: document.querySelector('.post-main').getBoundingClientRect().width
                 };
               });
-              assert.ok(Math.abs(layout.gap) < 1, key+' outline aligns with header at '+width);
-              assert.ok(layout.article >= 850, key+' article uses wide screen at '+width);
+              assert.ok(dimensions.overflow <= 0, key+" page fits at "+width);
+              assert.ok(Math.abs(dimensions.gap) < 1, key+' outline aligns with header at '+width);
+              assert.ok(dimensions.article >= 850, key+' article uses wide screen at '+width);
             }
             await page.setViewportSize(viewport);
             const checkOutline = async index => {
