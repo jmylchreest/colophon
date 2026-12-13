@@ -103,6 +103,24 @@ async function run() {
         const html = await response.text();
         hashes[key] = crypto.createHash('sha256').update(html).digest('hex');
         if (theme === 'docs') {
+          if (layout === 'showcase') {
+            const checkOutline = async index => {
+              await page.waitForFunction(i => {
+                const rail = document.querySelector('.rail');
+                const link = [...rail.querySelectorAll('.toc a')].at(i);
+                const active = rail.querySelectorAll('[aria-current="location"]');
+                if (active.length !== 1 || active[0] !== link) return false;
+                const item = link.getBoundingClientRect();
+                const bounds = rail.getBoundingClientRect();
+                return item.height > 0 && item.top >= bounds.top - 1 && item.bottom <= bounds.bottom + 1;
+              }, index, {timeout:5000});
+            };
+            await checkOutline(0);
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await checkOutline(-1);
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await checkOutline(0);
+          }
           // The fixture has three example editions but no published site history.
           assert.equal(await page.locator('.binding .versions').count(), 0, key);
         }

@@ -5,6 +5,61 @@ if (guideOutline) {
   const fit = () => { guideOutline.open = !narrow.matches; };
   fit();
   narrow.addEventListener('change', fit);
+
+  const rail = guideOutline.closest('.rail');
+  const sections = [...guideOutline.querySelectorAll('.toc a[href^="#"]')]
+    .map(link => ({ link, heading: document.getElementById(link.getAttribute('href').slice(1)) }))
+    .filter(({ heading }) => heading);
+  let current;
+  let pending = false;
+  let refresh = false;
+
+  function updateOutline() {
+    pending = false;
+    if (!sections.length) return;
+
+    // Match the heading offset used by fragment links. The final section
+    // may be too short for its heading to reach that line.
+    const offset = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop) + 1;
+    const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    let start = atEnd ? sections.length : 0;
+    let end = sections.length;
+    while (start < end) {
+      const mid = Math.floor((start + end) / 2);
+      if (sections[mid].heading.getBoundingClientRect().top <= offset) start = mid + 1;
+      else end = mid;
+    }
+    const next = sections[Math.max(0, start - 1)].link;
+    if (next === current && !refresh) return;
+    refresh = false;
+    if (next !== current) {
+      current?.removeAttribute('aria-current');
+      current = next;
+      current.setAttribute('aria-current', 'location');
+    }
+
+    // Scroll only the outline. Leave keyboard navigation and mobile layout alone.
+    if (narrow.matches || !guideOutline.open || rail.contains(document.activeElement)) return;
+    const bounds = rail.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.top < bounds.top) rail.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) rail.scrollTop += item.bottom - bounds.bottom;
+  }
+
+  function scheduleOutline(event) {
+    // Let readers browse the outline independently within a section.
+    if (event?.type !== 'scroll') refresh = true;
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(updateOutline);
+  }
+
+  window.addEventListener('scroll', scheduleOutline, { passive: true });
+  window.addEventListener('resize', scheduleOutline);
+  window.addEventListener('pageshow', scheduleOutline);
+  guideOutline.addEventListener('toggle', scheduleOutline);
+  if (window.ResizeObserver) new ResizeObserver(scheduleOutline).observe(document.querySelector('main'));
+  scheduleOutline();
 }
 
 // Without popover support the navigation stays in the document.
