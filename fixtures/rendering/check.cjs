@@ -120,6 +120,7 @@ async function run() {
             await checkOutline(-1);
             await page.evaluate(() => window.scrollTo(0, 0));
             await checkOutline(0);
+            assert.equal(await page.locator('.rail').evaluate(rail => rail.scrollTop), 0, key);
           }
           // The fixture has three example editions but no published site history.
           assert.equal(await page.locator('.binding .versions').count(), 0, key);

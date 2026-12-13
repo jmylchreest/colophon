@@ -111,10 +111,29 @@ body .post-wrap.solo { grid-template-columns: 1fr; }
 body .post-wrap .post-main { grid-column: 1; grid-row: 1; margin-inline: auto; max-width: 46rem; width: 100%; }
 body .post-wrap .rail { display: block; grid-column: 2; top: 2rem; max-height: calc(100dvh - 4rem); overflow: auto; padding: .3rem; }
 .rail summary { padding-left: 0; font-size: 1.22rem; }
-.rail .toc a { min-height: 44px; align-content: center; font-size: .92rem; transition: none; }
+/* Keep the page scrollbar visible. Reveal secondary scrollbars without
+   changing the available line width when a reader enters a panel. */
+@media (forced-colors: none) {
+  :is(.chapters > nav, .post-wrap .rail, .prose pre, .prose .table-scroll, .math-display) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+@media (hover: hover) and (forced-colors: none) {
+  :is(.chapters > nav, .post-wrap .rail, .prose pre, .prose .table-scroll, .math-display):not(:hover, :focus-within) {
+    scrollbar-color: transparent transparent;
+  }
+}
+.rail .toc a {
+  min-height: 44px; align-content: center; font-size: .92rem; transition: none;
+  border-left-color: color-mix(in srgb, var(--border) 45%, transparent);
+  padding-right: .5rem;
+}
+.rail .toc a:hover { color: var(--link); border-color: currentColor; }
 .rail .toc a[aria-current="location"] {
-  background: var(--accent); color: var(--on-accent); border-color: transparent;
-  border-radius: .45rem; font-weight: 700; padding-right: .5rem;
+  color: var(--accent); font-weight: 700; border-color: currentColor;
+  box-shadow: inset 3px 0 currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .post-wrap .prose :is(h2, h3) { scroll-margin-top: 5rem; }
 .post-wrap .post-hero { padding: 0; font-size: .97rem; }

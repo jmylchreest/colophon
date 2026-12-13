@@ -42,6 +42,11 @@ if (guideOutline) {
     if (narrow.matches || !guideOutline.open || rail.contains(document.activeElement)) return;
     const bounds = rail.getBoundingClientRect();
     const item = current.getBoundingClientRect();
+    // Show the title with the first link if both fit in the panel.
+    if (current === sections[0].link && item.bottom - bounds.top + rail.scrollTop <= rail.clientHeight) {
+      rail.scrollTop = 0;
+      return;
+    }
     if (item.top < bounds.top) rail.scrollTop += item.top - bounds.top;
     else if (item.bottom > bounds.bottom) rail.scrollTop += item.bottom - bounds.bottom;
   }
