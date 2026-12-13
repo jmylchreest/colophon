@@ -248,3 +248,14 @@ body .post-wrap.manual-layout { max-width: none; }
 }
 .callout-assistant button:hover { border-color: currentColor; }
 .callout-assistant :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* Keep long inline configuration keys within the reading column. */
+.prose :not(pre) > code { overflow-wrap: anywhere; }
+
+/* Compare illustrations at the same scale, regardless of caption length. */
+.prose table:has(td > img) { table-layout: fixed; }
+.prose table:has(td > img) :is(th, td) {
+  padding-inline: clamp(3px, 1vw, 10px);
+  overflow-wrap: anywhere;
+}
+.prose td > img { display: block; margin: 0; }

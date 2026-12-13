@@ -1,2 +1,11 @@
 description: A playful, type-led theme for independent blogs and manuals.
 trim_vendor: true
+image:
+  variants:
+    default: light
+    roles: {sky: "var(--cover)"}
+    recipes:
+      light:
+        palette: {ink: "var(--text)", paper: "var(--bg)", accent: "var(--accent)"}
+      dark:
+        palette: {ink: "#4D445D", paper: "var(--text)", accent: "var(--link)"}

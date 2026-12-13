@@ -147,6 +147,8 @@ type page struct {
 	Lang         string // per-post language override (BCP-47); empty → the site language
 	GlossaryOff  bool   // post opted out of glossary decoration (frontmatter glossary: false)
 
+	HeroVariants, ImageVariants variantLinks
+
 	Hero     string // hero banner URL: page-relative when co-located, absolute when routed
 	HeroAbs  string // absolute hero URL, used as the og:image fallback when no image: is set
 	HeroAlt  string // accessible alt text for the hero; empty → decorative (alt="")
@@ -293,7 +295,10 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if opts.Showcase {
 		glossary = mergeGlossary(cfg.Glossary, showcase.Glossary())
 	}
-	gr := newGenResolver(cfg.Generation.Image, opts.ImageProfile, cfg.Root, resolveSystemDefault(cfg, eng.Meta()), opts.Regenerate, opts.Log)
+	imageSettings := cfg.Generation.Image
+	imageSettings.Variants = siteImageVariants(eng.Meta().Image.Variants, imageSettings.Variants, site.ImageVariants)
+	gr := newGenResolver(imageSettings, opts.ImageProfile, cfg.Root, resolveSystemDefault(cfg, eng.Meta()), opts.Regenerate, opts.Log)
+	gr.themeAsset = eng.Asset
 	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate || opts.RegenerateAudio, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
 	// Rate-limit backoff for provider calls: retry by default (a TPM blip self-heals), disabled
 	// by --no-backoff so a rate limit then fails fast and warns. Set before any profile resolves.
@@ -663,6 +668,13 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			"manual_versions":  manualVersions,
 			"search_base":      searchURL,
 			"search_manifest":  searchManifest,
+
+			"hero_variants":      p.HeroVariants.Relative,
+			"hero_variants_abs":  p.HeroVariants.Absolute,
+			"hero_picture":       p.HeroVariants.Picture,
+			"image_variants":     p.ImageVariants.Relative,
+			"image_variants_abs": p.ImageVariants.Absolute,
+			"image_picture":      p.ImageVariants.Picture,
 		}
 		if p.HasAudio {
 			// Localised player UI labels (figcaption + play/pause aria-labels), by page language.
@@ -985,8 +997,13 @@ assetsLoop:
 func referencedStems(gr *genResolver, ar *audioResolver) []string {
 	var out []string
 	if gr.active() {
-		for stem := range gr.jobs {
+		for stem, j := range gr.jobs {
 			out = append(out, stem)
+			for _, name := range append(j.publicFiles(), j.masks...) {
+				if name != "" && name != j.filename {
+					out = append(out, strings.TrimSuffix(name, path.Ext(name)))
+				}
+			}
 		}
 	}
 	if ar.active() {
@@ -1126,6 +1143,18 @@ func buildPages(docs []sourceDoc, includeDrafts bool, now time.Time, basePath, b
 		seen[a.outPath] = a
 		assets = append(assets, a)
 	}
+	// Validate variant requests across all batches before spending quota. The
+	// scheduling pass may stop at the first missing image in each document.
+	if gr.active() && schedule != nil && (imageGen || ar.generateAI) {
+		for _, it := range items {
+			for _, ref := range docRefs(it.c) {
+				gr.note(ref.Ref, it.c.Frontmatter.ImageProfile)
+			}
+			if gr.variantErr != nil {
+				return nil, nil, nil, gr.variantErr
+			}
+		}
+	}
 	groups := [][]included{items}
 	if schedule != nil && (imageGen || ar.generateAI) {
 		var err error
@@ -1226,6 +1255,7 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 			p.EmbargoUntil = fm.PublishAfter.Format("2006-01-02 15:04 MST")
 		}
 		if rel, abs, ok := gr.resolveURL(fm.Hero, fm.ImageProfile, basePath, baseURL, router); ok {
+			p.HeroVariants = gr.variantURLs(fm.Hero, fm.ImageProfile, basePath, baseURL, router)
 			p.Hero, p.HeroAbs = rel, abs // generated image, published site-root-relative
 		} else if localRef(fm.Hero) {
 			out := path.Clean(path.Join(it.slug, fm.Hero))
@@ -1237,6 +1267,7 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 			}
 		}
 		if rel, abs, ok := gr.resolveURL(fm.Image, fm.ImageProfile, basePath, baseURL, router); ok {
+			p.ImageVariants = gr.variantURLs(fm.Image, fm.ImageProfile, basePath, baseURL, router)
 			p.Image, p.ImageAbs = rel, abs
 		} else if localRef(fm.Image) {
 			out := path.Clean(path.Join(it.slug, fm.Image))
@@ -1601,7 +1632,7 @@ func (p *page) addThemeHints(dst map[string]any) {
 }
 
 func listingItem(p *page, basePath, baseURL string) map[string]any {
-	m := map[string]any{"path": p.URL, "href": basePath + p.URL, "permalink": absURL(baseURL, p.URL), "title": p.Title, "url": p.URL, "date": p.Date, "type": p.Type, "draft": p.Draft, "embargoed": p.Embargoed, "embargo_until": p.EmbargoUntil, "image": p.Image, "image_alt": p.ImageAlt, "image_style": imageStyle(p.ImageFit, p.ImagePos), "audio": p.Audio, "has_audio": p.HasAudio, "has_attachments": p.HasAttachments, "has_slides": p.HasSlides, "slides": p.Slides, "tags": tagLinks(p.Tags, basePath), "series": seriesListName(p)}
+	m := map[string]any{"path": p.URL, "href": basePath + p.URL, "permalink": absURL(baseURL, p.URL), "title": p.Title, "url": p.URL, "date": p.Date, "type": p.Type, "draft": p.Draft, "embargoed": p.Embargoed, "embargo_until": p.EmbargoUntil, "image": p.Image, "image_variants": p.ImageVariants.Relative, "image_variants_abs": p.ImageVariants.Absolute, "image_picture": p.ImageVariants.Picture, "image_alt": p.ImageAlt, "image_style": imageStyle(p.ImageFit, p.ImagePos), "audio": p.Audio, "has_audio": p.HasAudio, "has_attachments": p.HasAttachments, "has_slides": p.HasSlides, "slides": p.Slides, "tags": tagLinks(p.Tags, basePath), "series": seriesListName(p)}
 	p.addThemeHints(m)
 	if len(p.Translations) > 1 {
 		m["langs"] = transVars(p.Translations)

@@ -201,6 +201,8 @@ func (g SpeechGen) On() bool { return g.Enabled == nil || *g.Enabled }
 // required model name. COLOPHON_PARAMS contains the merged parameters as JSON.
 // The command must write one PNG or JPEG to stdout.
 type ImageGen struct {
+	Variants *ImageVariants `yaml:"variants,omitempty"` // optional local recolouring, also supplied by theme.yaml
+
 	Enabled      *bool             `yaml:"enabled,omitempty"`       // per-modality guard; nil/true → on
 	Provider     string            `yaml:"provider,omitempty"`      // google | minimax | openai | together | deepinfra | custom | command
 	Model        string            `yaml:"model,omitempty"`         // overrides the profile's default model
@@ -236,6 +238,60 @@ func (g ImageGen) ResolveProfile(name string) (ImageGen, error) {
 		return ImageGen{}, fmt.Errorf("unknown image profile %q (have: %s)", name, profileNames(g.Profiles))
 	}
 	return mergeImageGen(g, p), nil
+}
+
+// ImageVariants declares the reference inks and named local recolourings.
+// A site or profile replaces the entire theme block so roles cannot leak between palettes.
+type ImageVariants struct {
+	Enabled     *bool                  `yaml:"enabled,omitempty"` // opt in to variants on plain gen: references
+	EdgeTrim    string                 `yaml:"edge_trim,omitempty" json:"edge_trim,omitempty"`
+	Tuning      string                 `yaml:"tuning,omitempty"`
+	Roles       map[string]string      `yaml:"roles,omitempty"` // shared palette bindings, overridden per recipe
+	Default     string                 `yaml:"default"`
+	Recipes     map[string]ImageRecipe `yaml:"recipes"`
+	Appearances map[string]string      `yaml:"appearances,omitempty"`
+}
+
+// MergeImageVariants layers controls independently from the recipe set.
+// A replacement palette definition must not inherit unrelated theme inks.
+// The returned settings never mutate the shared theme or another site.
+func MergeImageVariants(base, override *ImageVariants) *ImageVariants {
+	if override == nil {
+		return base
+	}
+	if base == nil {
+		return override
+	}
+	v := *base
+	if override.Recipes != nil || override.Roles != nil || override.Default != "" || override.Appearances != nil {
+		v.Default, v.Recipes, v.Roles, v.Appearances = override.Default, override.Recipes, override.Roles, override.Appearances
+	}
+	if override.Enabled != nil {
+		v.Enabled = override.Enabled
+	}
+	if override.Tuning != "" {
+		v.Tuning = override.Tuning
+	}
+	if override.EdgeTrim != "" {
+		v.EdgeTrim = override.EdgeTrim
+	}
+	return &v
+}
+
+type ImageRecipe struct {
+	EdgeTrim          string            `yaml:"edge_trim,omitempty" json:"edge_trim,omitempty"`
+	Tuning            string            `yaml:"tuning,omitempty" json:"tuning,omitempty"`
+	ShadowOff         bool              `yaml:"shadow_off,omitempty" json:"shadow_off,omitempty"`
+	BackgroundRole    string            `yaml:"background_role,omitempty" json:"background_role,omitempty"`
+	BackgroundCleanup *float64          `yaml:"background_cleanup,omitempty" json:"background_cleanup,omitempty"`
+	Shadow            *float64          `yaml:"shadow,omitempty" json:"shadow,omitempty"`
+	Interior          *float64          `yaml:"interior,omitempty" json:"interior,omitempty"`
+	Contrast          *float64          `yaml:"contrast,omitempty" json:"contrast,omitempty"`
+	Scheme            string            `yaml:"scheme,omitempty" json:"scheme,omitempty"`
+	Appearance        string            `yaml:"appearance,omitempty" json:"appearance,omitempty"`
+	Palette           map[string]string `yaml:"palette" json:"palette"`
+	Prompt            string            `yaml:"prompt,omitempty" json:"prompt,omitempty"`
+	Strength          *float64          `yaml:"strength,omitempty" json:"strength,omitempty"`
 }
 
 // ImagePostprocess configures deterministic fixes applied to a freshly generated image
@@ -370,6 +426,7 @@ func mergeImageGen(base, ov ImageGen) ImageGen {
 	out.APIPath = pick(ov.APIPath, base.APIPath)
 	out.APIKey = pick(ov.APIKey, base.APIKey)
 	out.SystemPrompt = pick(ov.SystemPrompt, base.SystemPrompt)
+	out.Variants = MergeImageVariants(base.Variants, ov.Variants)
 	out.Reuse = pick(ov.Reuse, base.Reuse)
 	out.Defaults = mergeStrMap(base.Defaults, ov.Defaults)
 	if ov.Concurrency > 0 {

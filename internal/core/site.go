@@ -11,11 +11,12 @@ type GroupDisplay struct {
 // Site is a published blog target: a theme, a set of personas allowed to publish
 // to it, and the publishers its output deploys to.
 type Site struct {
-	Groups  map[string]GroupDisplay `yaml:"groups,omitempty"`
-	ID      string                  `yaml:"id"`
-	Title   string                  `yaml:"title"`
-	BaseURL string                  `yaml:"base_url"`
-	Theme   string                  `yaml:"theme"`
+	ImageVariants *ImageVariants          `yaml:"image_variants,omitempty"`
+	Groups        map[string]GroupDisplay `yaml:"groups,omitempty"`
+	ID            string                  `yaml:"id"`
+	Title         string                  `yaml:"title"`
+	BaseURL       string                  `yaml:"base_url"`
+	Theme         string                  `yaml:"theme"`
 	// Description is the site's one-line summary for search and social: the home/listing pages'
 	// meta description, Open Graph/Twitter description, and WebSite/Blog JSON-LD. Empty omits those.
 	Description string `yaml:"description,omitempty"`

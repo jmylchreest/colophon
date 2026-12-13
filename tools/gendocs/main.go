@@ -256,6 +256,9 @@ func run(bin, site string) error {
 	if err := os.CopyFS(filepath.Join(contentDir, "guides", images), os.DirFS(filepath.Join(docsDir, images))); err != nil {
 		return err
 	}
+	if err := os.CopyFS(filepath.Join(contentDir, "guides", "assets", "kettle"), os.DirFS(filepath.Join(docsDir, "assets", "kettle"))); err != nil {
+		return err
+	}
 	// The writing tutorial deliberately uses the shorter path in the reader's project.
 	hero, err := os.ReadFile(filepath.Join(docsDir, images, "hero.webp"))
 	if err != nil {
