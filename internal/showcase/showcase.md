@@ -309,6 +309,24 @@ The third form rendered — the actual `gen:` image colophon produced from that 
 
 ![An open dictionary beside a vintage microphone and a small printing press](assets/sample-image.jpg)
 
+### Image variants
+
+Switch between light and dark to see the enamel change while the curl
+of steam stays put. With a configured image provider, use
+`gen:An enamel kettle with curling steam?variants=all` to make both
+editions from one drawing. The example below uses saved prints.
+
+<picture data-image-variants><source data-appearance="dark" media="(prefers-color-scheme: dark)" srcset="assets/kettle-Dark.webp"><img src="assets/kettle-Light.webp" alt="A steaming enamel kettle with a loop handle"></picture>
+
+<details>
+<summary>Compare the two editions</summary>
+
+| Light | Dark |
+| --- | --- |
+| ![Violet kettle on yellow](assets/kettle-Light.webp) | ![Purple kettle on dark paper](assets/kettle-Dark.webp) |
+
+</details>
+
 ## Video
 
 No new syntax — a markdown image embed pointing at a video file renders a player.

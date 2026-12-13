@@ -241,7 +241,7 @@ func (g ImageGen) ResolveProfile(name string) (ImageGen, error) {
 }
 
 // ImageVariants declares the reference inks and named local recolourings.
-// A site or profile replaces the entire theme block so roles cannot leak between palettes.
+// Controls can be inherited independently of the palette definition.
 type ImageVariants struct {
 	Enabled     *bool                  `yaml:"enabled,omitempty"` // opt in to variants on plain gen: references
 	EdgeTrim    string                 `yaml:"edge_trim,omitempty" json:"edge_trim,omitempty"`

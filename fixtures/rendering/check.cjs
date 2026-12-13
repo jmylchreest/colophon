@@ -142,6 +142,24 @@ async function run() {
         if (layout === 'standing') {
           assert.equal(await page.locator('nav.standing-links').count(),0);
         }
+        if (layout === 'showcase' && ['press','little-internet','minimal','press-gazette','press-broadsheet'].includes(theme)) {
+          const kettle = page.locator('picture[data-image-variants] img');
+          await kettle.evaluate(img => img.decode());
+          assert.match(await kettle.evaluate(img => img.currentSrc), /kettle-Light\.webp$/, key);
+          if (theme === 'minimal') {
+            await page.emulateMedia({colorScheme:'dark'});
+          } else {
+            await page.locator('input[name="appearance"][value="dark"]').evaluate(input => input.click());
+          }
+          await page.waitForFunction(() => document.querySelector('picture[data-image-variants] img').currentSrc.endsWith('kettle-Dark.webp'));
+          await kettle.evaluate(img => img.decode());
+          if (theme === 'minimal') {
+            await page.emulateMedia({colorScheme:'light'});
+          } else {
+            await page.locator('input[name="appearance"][value="system"]').evaluate(input => input.click());
+          }
+          await page.waitForFunction(() => document.querySelector('picture[data-image-variants] img').currentSrc.endsWith('kettle-Light.webp'));
+        }
         if (layout === 'showcase') {
           for (const selector of ['.e-content pre','.e-content table','.e-content img']) {
             assert.ok(await page.locator(selector).count(),key+' '+selector);

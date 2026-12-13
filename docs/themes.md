@@ -67,6 +67,10 @@ All built-in themes supply light and dark recipes. Try the
 with `?variants=all`. Press, Broadsheet, Gazette and Little Internet follow
 the appearance menu. Minimal uses the browser's colour preference.
 
+A local theme with `base: little-internet` inherits the recipes. Import
+`little-internet.css` from your `style.css` to keep the colour bindings.
+Override `--cover` for the background or `--print-dark-ink` for dark outlines.
+
 Declare the meaning of each ink once in `theme.yaml`. Colophon reads the
 colours from your theme's `style.css` at build time. Choose roles that can
 change independently. For example, a sky and a sheet of paper need separate

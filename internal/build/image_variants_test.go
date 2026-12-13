@@ -558,3 +558,25 @@ func TestBundledImageRecipes(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectThemeInheritsImageRecipes(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "themes", "project")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(dir, "theme.yaml"), "base: little-internet\nimage:\n  variants:\n    tuning: manual\n")
+	mustWrite(t, filepath.Join(dir, "style.css"), `@import url("little-internet.css"); :root { --print-dark-ink: #473653; }`)
+	eng, err := render.New(root, "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := eng.Meta()
+	v, err := resolvePaletteTokens(meta.Image.Variants, eng.Asset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v == nil || v.Tuning != "manual" || v.Recipes["dark"].Palette["ink"] != "#473653" || v.Recipes["light"].Palette["sky"] != "#FFDB69" || variantsRequested(v, nil) || meta.Description != "" || meta.Image.GenAI.SystemPrompt != "" {
+		t.Fatalf("unexpected inherited defaults: %+v", v)
+	}
+}
