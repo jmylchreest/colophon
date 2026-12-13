@@ -11,7 +11,8 @@
 
 :root {
   --paper: #f6eccf;
-  --gutter: clamp(1.25rem, 3.6vw, 4rem);
+  /* Align the header with chapter text (panel, nav and link padding). */
+  --gutter: calc(1rem + .25rem + .85rem);
 }
 @supports (color: light-dark(black, white)) {
   :root { --paper: light-dark(#f6eccf, #271d38); }
@@ -33,7 +34,7 @@ body:has(> .chapters) {
   padding: 1.05rem var(--gutter);
   background: var(--cover);
 }
-.binding::after { content: ""; position: absolute; bottom: 0; inset-inline: var(--gutter); border-bottom: 1px solid; }
+.binding::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; border-bottom: 1px solid; }
 .binding .brand { font-size: clamp(1.5rem,2.4vw,2rem); text-decoration: none; color: var(--text); }
 .binding .brand span { color: var(--accent); font: 750 1.1rem var(--display); letter-spacing: 0; margin-inline-start: .4rem; }
 .binding nav { display: flex; gap: 1.4rem; margin-inline-start: auto; }
@@ -150,6 +151,7 @@ body .post-wrap .rail { display: block; grid-column: 2; top: 2rem; max-height: c
   .binding nav { gap: .75rem; }
 }
 @media (max-width: 52rem) {
+  :root { --gutter: clamp(1.25rem, 3.6vw, 2.1rem); }
   body:has(> .chapters) { display: block; }
   .binding { gap: .3rem .8rem; padding-block: .6rem; }
   .binding .brand { font-size: 1.25rem; gap: .25rem; }

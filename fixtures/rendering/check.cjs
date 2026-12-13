@@ -109,14 +109,18 @@ async function run() {
               await page.setViewportSize({...viewport, width});
               const dimensions = await page.evaluate(() => {
                 const header = document.querySelector('.binding');
+                const chapter = document.querySelector('.chapters > nav > a');
+                const label = chapter.getBoundingClientRect().left + parseFloat(getComputedStyle(chapter).paddingLeft);
                 const edge = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
                 return {
+                  leftGap: label - header.querySelector('.brand').getBoundingClientRect().left,
                   overflow: document.documentElement.scrollWidth - window.innerWidth,
                   gap: edge - document.querySelector('.rail').getBoundingClientRect().right,
                   article: document.querySelector('.post-main').getBoundingClientRect().width
                 };
               });
-              assert.ok(dimensions.overflow <= 0, key+" page fits at "+width);
+              assert.ok(dimensions.overflow <= 0, key+' page fits at '+width);
+              assert.ok(Math.abs(dimensions.leftGap) < 1, key+' chapters align with logo at '+width);
               assert.ok(Math.abs(dimensions.gap) < 1, key+' outline aligns with header at '+width);
               assert.ok(dimensions.article >= 850, key+' article uses wide screen at '+width);
             }
