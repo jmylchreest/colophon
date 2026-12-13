@@ -136,3 +136,24 @@ Use `base_path` for internal links so they work from deeply nested URLs.
 Colophon excludes this file from the sitemap, feeds and search index.
 Configure your host to serve it with HTTP status 404. After deploying,
 check a missing URL with `curl -I https://example.org/missing-page/`.
+
+## Check a build before publishing
+
+Run `colophon build --env production` and then `colophon doctor --seo` in your project. Use your own environment name. The audit reads the last build in `public/` without contacting search engines.
+
+The command fails if the sitemap is empty or invalid, a listed page is missing, lacks a title, has a conflicting or missing canonical link, or declares `noindex`. It also checks the sitemap reference in `robots.txt`. Duplicate titles, missing descriptions or social images, unusual H1 counts and a missing `404.html` produce warnings. Pages outside the sitemap are outside the audit.
+
+## Notify search engines with IndexNow
+
+To opt in, generate a fresh **public** verification key with `openssl rand -hex 16`. Add it to the production entry under `environments` in `colophon.yaml`.
+
+```yaml
+  - name: production
+    publish: [web]
+    base_url: https://example.org
+    indexnow_key: "replace-with-your-generated-key"
+```
+
+Use your own publisher ID and address. The key becomes a text file on your website. Never use a password or provider token. A full remote publish with drafts excluded deploys the file alongside your pages. After deployment, Colophon sends the sitemap URLs to [IndexNow](https://www.indexnow.org/documentation). Local builds, gated publishes and mentions-only updates send nothing.
+
+Cache `.colophon/indexnow/` between deployments. With this history, subsequent publishes send only new, changed or removed URLs. Without it, the next publish sends the complete list. A rejected notification logs a warning and leaves the previous history in place for a retry. Acceptance does not guarantee indexing.

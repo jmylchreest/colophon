@@ -206,6 +206,20 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	if c.mentionsOnly {
 		extraKeep = isMentionsPath
 	}
+	var plan *indexPlan
+	if !c.mentionsOnly && !env.IncludeDrafts && env.IndexNowKey != "" && siteURL != "" {
+		router := core.NewRouter(routes, env.Publish)
+		for _, t := range targets {
+			if t.driver == "local" || (router.Active() && (!router.Keep(t.id, "index.html") || !router.Keep(t.id, env.IndexNowKey+".txt"))) {
+				continue
+			}
+			plan, err = prepareIndex(outDir, siteURL, env.IndexNowKey, filepath.Join(root, ".colophon", "indexnow", name+".json"))
+			if err != nil {
+				return fmt.Errorf("prepare IndexNow: %w", err)
+			}
+			break
+		}
+	}
 	start := len(*summary)
 	if err := deployAll(ctx, env, name, targets, routes, outDir, siteURL, log, summary, tel, extraKeep, built.AttachmentHeaders); err != nil {
 		return err
@@ -215,6 +229,14 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	if !c.mentionsOnly {
 		for _, row := range (*summary)[start:] {
 			if row.status == "deployed" {
+				if plan != nil {
+					count, e := plan.notify(ctx, "https://api.indexnow.org/indexnow")
+					if e != nil {
+						log.Step("INDEXNOW", name, "warning", e.Error())
+					} else {
+						log.Step("INDEXNOW", name, "submitted", count)
+					}
+				}
 				if err := recordPublishedRoutes(statePath, built.EligibleRoutes); err != nil {
 					log.Step("PUBLISH", name, "history_warning", err.Error())
 				}
@@ -234,6 +256,10 @@ func recordPublishedRoutes(filename string, routes []string) error {
 	for _, route := range routes {
 		known[route] = true
 	}
+	return writePublishJSON(filename, known)
+}
+
+func writePublishJSON(filename string, known any) error {
 	dir := filepath.Dir(filename)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err

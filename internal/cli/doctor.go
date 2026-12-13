@@ -18,6 +18,7 @@ import (
 // DoctorCmd validates the project: config structure (via config.Load), then drivers, themes,
 // publisher readiness, credentials, env refs and content. Errors exit non-zero; warnings don't.
 type DoctorCmd struct {
+	SEO   bool `name:"seo" help:"Audit public/ after building the site"`
 	Prune bool `help:"Delete orphaned generated assets (AI images/audio no content references)"`
 }
 
@@ -54,6 +55,9 @@ func (c *DoctorCmd) Run() error {
 	checkAssets(cfg, r)
 	checkAliases(cfg, r)
 	checkGeneratedOrphans(cfg, c.Prune, r)
+	if c.SEO {
+		checkSEO(filepath.Join(root, "public"), r)
+	}
 
 	fmt.Println(root)
 	fmt.Printf("  sites %d · publishers %d · environments %d (%s) · personas %d · authors %d\n",
