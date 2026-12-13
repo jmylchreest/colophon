@@ -792,10 +792,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		siteNav: siteNav, authors: authors, customPages: customPages, collections: collections,
 	}
 
+	homeTitle := firstNonEmpty(site.HomeSEO.Title, site.Title)
 	index, err := chrome.render(eng, site.Title, list, map[string]any{
+		"meta_title":      homeTitle,
 		"feeds":           feedLinks(formats, basePath),
 		"has_collections": len(indexes) > 0,
-		"seo_head":        chrome.seoHead("", site.Title, true),
+		"seo_head":        chrome.seoHead("", homeTitle, true),
 	})
 	if err != nil {
 		return Result{}, err
@@ -805,6 +807,20 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 	if err := write("index.html", index); err != nil {
 		return Result{}, err
+	}
+
+	// A root error document lets static hosts serve missing paths without
+	// falling back to the homepage. Keep it out of feeds, search and sitemaps.
+	if eng.HasTemplate("404.html") {
+		body, err := eng.Render("404.html", map[string]any{
+			"lang": siteLang, "site_title": site.Title, "base_path": basePath, "base_url": site.BaseURL,
+		})
+		if err != nil {
+			return Result{}, fmt.Errorf("render 404.html: %w", err)
+		}
+		if err := write("404.html", []byte(body)); err != nil {
+			return Result{}, err
+		}
 	}
 
 	if len(indexes) > 0 {

@@ -1,6 +1,7 @@
 package build
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -123,5 +124,50 @@ func TestListingSEOHead(t *testing.T) {
 	}
 	if !strings.Contains(tag, `<meta name="twitter:card" content="summary">`) {
 		t.Errorf("no image → summary card\n%s", tag)
+	}
+}
+
+func TestHomeSEOAndErrorTemplate(t *testing.T) {
+	root := t.TempDir()
+	manualFixture(t, filepath.Join(root, "colophon.yaml"), `sites:
+  - id: main
+    title: Notebook
+    base_url: https://example.org/project/
+    theme: notebook
+    home_seo:
+      title: "Notes & guides"
+      type: WebSite
+`)
+	manualFixture(t, filepath.Join(root, "themes/notebook/theme.yaml"), "base: press\n")
+	manualFixture(t, filepath.Join(root, "themes/notebook/404.html"), "Missing · {{ site_title }} · {{ base_path }}")
+	manualFixture(t, filepath.Join(root, "content/posts/one.md"), "---\ntitle: One\ndate: 2025-01-01\ntags: [writing]\nseo: {omit_dates: true}\n---\nHello")
+	manualFixture(t, filepath.Join(root, "content/private.md"), "---\ntitle: Private\nseo: {noindex: true}\n---\nPrivate")
+	manualFixture(t, filepath.Join(root, "content/copy.md"), "---\ntitle: Copy\nseo: {canonical: https://example.net/original/}\n---\nCopy")
+	out := buildTo(t, root, Options{})
+	home := read(t, filepath.Join(out, "index.html"))
+	for _, want := range []string{`<title>Notes &amp; guides</title>`, `"@type":"WebSite"`, `property="og:title" content="Notes &amp; guides"`, `property="og:site_name" content="Notebook"`, `name="twitter:title" content="Notes &amp; guides"`} {
+		if !strings.Contains(home, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	tag := read(t, filepath.Join(out, "tags/writing/index.html"))
+	if strings.Contains(tag, "Notes &amp; guides") || !strings.Contains(tag, `"@type":"CollectionPage"`) {
+		t.Error("homepage metadata leaked into tag listing")
+	}
+	if got := read(t, filepath.Join(out, "404.html")); got != "Missing · Notebook · /project/" {
+		t.Errorf("404 page: %q", got)
+	}
+	sm := read(t, filepath.Join(out, "sitemap.xml"))
+	if !strings.Contains(sm, "/posts/one/") {
+		t.Error("missing canonical post")
+	}
+	for _, excluded := range []string{"404.html", "/private/", "/copy/", "<lastmod>"} {
+		if strings.Contains(sm, excluded) {
+			t.Errorf("unexpected %s in sitemap", excluded)
+		}
+	}
+	post := read(t, filepath.Join(out, "posts/one/index.html"))
+	if strings.Contains(post, "datePublished") || strings.Contains(post, "article:published_time") {
+		t.Error("sorting date leaked into search metadata")
 	}
 }

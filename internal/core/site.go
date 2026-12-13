@@ -8,9 +8,16 @@ type GroupDisplay struct {
 	Listed *bool  `yaml:"listed,omitempty"`
 }
 
+// HomeSEO separates the homepage search title and schema type from the site name.
+type HomeSEO struct {
+	Title string `yaml:"title,omitempty"`
+	Type  string `yaml:"type,omitempty"`
+}
+
 // Site is a published blog target: a theme, a set of personas allowed to publish
 // to it, and the publishers its output deploys to.
 type Site struct {
+	HomeSEO       HomeSEO                 `yaml:"home_seo,omitempty"`
 	ImageVariants *ImageVariants          `yaml:"image_variants,omitempty"`
 	Groups        map[string]GroupDisplay `yaml:"groups,omitempty"`
 	ID            string                  `yaml:"id"`

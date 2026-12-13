@@ -2,7 +2,7 @@
   <section class="welcome">
     <div>
       <h1>What are you<br>making?</h1>
-      <p>Go from a blank folder to a published blog.</p>
+      <p>Build a blog or a software manual from Markdown with Colophon.</p>
       {% for guide in groups.doc.items %}
         {% if guide.theme.hints.home_action %}
           <a class="begin" href="{{ guide.href }}">{{ guide.theme.hints.home_action }} <span aria-hidden="true">→</span></a>
