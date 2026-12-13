@@ -104,6 +104,21 @@ async function run() {
         hashes[key] = crypto.createHash('sha256').update(html).digest('hex');
         if (theme === 'docs') {
           if (layout === 'showcase') {
+            const viewport = page.viewportSize();
+            for (const width of [1640, 1920]) {
+              await page.setViewportSize({...viewport, width});
+              const layout = await page.evaluate(() => {
+                const header = document.querySelector('.binding');
+                const edge = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
+                return {
+                  gap: edge - document.querySelector('.rail').getBoundingClientRect().right,
+                  article: document.querySelector('.post-main').getBoundingClientRect().width
+                };
+              });
+              assert.ok(Math.abs(layout.gap) < 1, key+' outline aligns with header at '+width);
+              assert.ok(layout.article >= 850, key+' article uses wide screen at '+width);
+            }
+            await page.setViewportSize(viewport);
             const checkOutline = async index => {
               await page.waitForFunction(i => {
                 const rail = document.querySelector('.rail');

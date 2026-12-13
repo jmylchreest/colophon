@@ -106,9 +106,9 @@ html.js .binding .search { flex: 1; min-width: 0; max-width: 28rem; }
 .quick { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.6rem; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 1rem; }
 .quick a { color: var(--link); font-weight: 700; }
 body:has(> .chapters) .foot { grid-column: 2; }
-body .post-wrap { width: 100%; padding: 3rem var(--gutter); display: grid; grid-template-columns: minmax(0,1fr) minmax(11rem,17vw); gap: var(--gutter); align-items: start; }
+body .post-wrap { width: 100%; max-width: none; padding: 3rem var(--gutter); display: grid; grid-template-columns: minmax(0,1fr) clamp(11rem,17vw,20rem); gap: var(--gutter); align-items: start; }
 body .post-wrap.solo { grid-template-columns: 1fr; }
-body .post-wrap .post-main { grid-column: 1; grid-row: 1; margin-inline: auto; max-width: 46rem; width: 100%; }
+body .post-wrap .post-main { grid-column: 1; grid-row: 1; margin-inline: auto; max-width: 54rem; width: 100%; }
 body .post-wrap .rail { display: block; grid-column: 2; top: 2rem; max-height: calc(100dvh - 4rem); overflow: auto; padding: .3rem; }
 .rail summary { padding-left: 0; font-size: 1.22rem; }
 /* Keep the page scrollbar visible. Reveal secondary scrollbars without
@@ -140,14 +140,13 @@ body .post-wrap .rail { display: block; grid-column: 2; top: 2rem; max-height: c
 .post-hero > a { color: var(--link); }
 .post-wrap .post-hero h1 { margin-block: 1.4rem; }
 .post-wrap .prose { padding-top: 1rem; }
-body .post-wrap.manual-layout { max-width: none; }
 .post-wrap.manual-layout .post-hero { border-bottom: 0; }
 .chapters .edition-chapters ul { list-style: none; padding: 0; margin: 0; }
 .chapters .edition-chapters ul ul { margin-left: .8rem; }
 .edition-chapters li > span { display: block; padding: .6rem 0 0 1.65rem; font: 650 .9rem var(--sans); color: var(--muted); text-transform: capitalize; }
 @media (max-width: 70rem) {
   body .post-wrap { display: flex; flex-direction: column; padding-top: 1rem; gap: 1rem; }
-  body .post-wrap .rail { position: static; width: 100%; max-width: 46rem; max-height: none; margin: auto; }
+  body .post-wrap .rail { position: static; width: 100%; max-width: 54rem; max-height: none; margin: auto; }
   .binding nav { gap: .75rem; }
 }
 @media (max-width: 52rem) {
