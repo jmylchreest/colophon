@@ -18,7 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
+
 	"strings"
 
 	"github.com/jmylchreest/colophon/internal/clog"
@@ -32,7 +32,7 @@ func init() {
 	publish.Register("cloudflare-r2", New)
 	// R2 uses S3 data-plane keys (AWS_* are accepted as fallbacks) and CLOUDFLARE_API_TOKEN
 	// for the control-plane discovery / r2.dev enable.
-	publish.RegisterEnv("cloudflare-r2", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "CLOUDFLARE_API_TOKEN")
+	publish.RegisterEnv("cloudflare-r2", "CLOUDFLARE_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "CLOUDFLARE_API_TOKEN", "R2_API_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
 }
 
 // New builds an R2 publisher. Required: bucket, and either account_id (→ the R2 endpoint)
@@ -49,6 +49,9 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 	endpoint := get("endpoint")
 	if endpoint == "" {
 		account := get("account_id")
+		if _, ok := cfg.Settings["account_id"]; !ok {
+			account = publish.FirstEnv("CLOUDFLARE_ACCOUNT_ID")
+		}
 		if account == "" {
 			return nil, fmt.Errorf("r2 publisher %q: set 'account_id' or 'endpoint'", cfg.ID)
 		}
@@ -62,11 +65,14 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 	if v, ok := cfg.Settings["delete_orphaned"].(bool); ok {
 		deleteOrphaned = v
 	}
-	s3 := s3common.New(endpoint, bucket, region,
-		publish.FirstEnv("R2_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
-		publish.FirstEnv("R2_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"))
+	id, secret, names, err := publish.ObjectKeys(cfg, "R2")
+	if err != nil {
+		return nil, err
+	}
+	s3 := s3common.New(endpoint, bucket, region, id, secret)
 	s3.Name = cfg.ID
 	p := &Publisher{
+		keyNames:       names,
 		id:             cfg.ID,
 		s3:             s3,
 		location:       get("location"),
@@ -74,24 +80,46 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 		publicURL:      strings.TrimRight(get("public_url"), "/"),
 		deleteOrphaned: deleteOrphaned,
 	}
-	// A control-plane token (shared with the Pages publisher) enables public-URL discovery
-	// for providers that support it; the endpoint→provider glob table (provider.go) decides
-	// which lookups actually apply, so a generic S3/MinIO endpoint just ignores it.
-	if token := strings.TrimSpace(os.Getenv("CLOUDFLARE_API_TOKEN")); token != "" {
-		p.cf = newCFAPI(token, cloudflareAPIBase)
+	if raw, ok := cfg.Settings["provision"]; ok {
+		policy, ok := raw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("publisher %q: provision must be a mapping", cfg.ID)
+		}
+		switch policy["public_access"] {
+		case nil, "preserve", "private":
+		case "managed":
+			if !isR2Endpoint(endpoint) || p.publicURL != "" {
+				return nil, fmt.Errorf("publisher %q: managed access requires R2 without public_url", cfg.ID)
+			}
+			p.managed = true
+		default:
+			return nil, fmt.Errorf("publisher %q: unsupported provision.public_access", cfg.ID)
+		}
+	}
+	if isR2Endpoint(endpoint) && p.publicURL == "" {
+		token, source, err := publish.Credential(cfg, "api_token", "R2_API_TOKEN", "CLOUDFLARE_API_TOKEN")
+		if err != nil {
+			return nil, err
+		}
+		if token != "" {
+			p.tokenSource = source
+			p.cf = newCFAPI(token, cloudflareAPIBase)
+		}
 	}
 	return p, nil
 }
 
 type Publisher struct {
-	id             string
-	s3             *s3common.Client // the shared S3 wire client
-	cf             *cfAPI           // Cloudflare control plane (nil without a token)
-	location       string
-	description    string
-	publicURL      string
-	deleteOrphaned bool
-	log            *clog.Logger
+	managed               bool
+	keyNames, tokenSource string
+	id                    string
+	s3                    *s3common.Client // the shared S3 wire client
+	cf                    *cfAPI           // Cloudflare control plane (nil without a token)
+	location              string
+	description           string
+	publicURL             string
+	deleteOrphaned        bool
+	log                   *clog.Logger
 }
 
 func (p *Publisher) SetLogger(l *clog.Logger) {
@@ -102,7 +130,10 @@ func (p *Publisher) SetLogger(l *clog.Logger) {
 func (p *Publisher) ID() string     { return p.id }
 func (p *Publisher) Driver() string { return "cloudflare-r2" }
 
-func (p *Publisher) ensureCreds() error {
+// ObjectCredentialNames lets doctor detect shared accounts without reading key values.
+func (p *Publisher) ObjectCredentialNames() string { return p.keyNames }
+
+func (p *Publisher) CheckCredentials() error {
 	if p.s3.AccessKey == "" || p.s3.SecretKey == "" {
 		return fmt.Errorf("r2 publisher %q: set R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY", p.id)
 	}
@@ -112,7 +143,7 @@ func (p *Publisher) ensureCreds() error {
 // Deployed lists the bucket into a key → ETag (MD5) manifest. The shared planner diffs the
 // tree against it, so only new/changed objects upload and orphaned ones are deleted.
 func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return nil, false, err
 	}
 	state, err := p.s3.List(ctx)
@@ -138,7 +169,7 @@ func (p *Publisher) Protected(name string) bool {
 }
 
 func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (core.Result, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return core.Result{}, err
 	}
 	res, err := p.s3.CommitAttachments(ctx, tree, plan, p.deleteOrphaned)
@@ -166,7 +197,7 @@ const manifestKey = ".well-known/colophon.json"
 // back to the canonical site, sitemap and feeds — turning an anonymous bucket into a
 // self-describing one. The object is public when the bucket is.
 func (p *Publisher) WriteManifest(ctx context.Context, m core.SiteManifest) error {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return err
 	}
 	if m.Generator == "" {
@@ -185,34 +216,57 @@ func (p *Publisher) WriteManifest(ctx context.Context, m core.SiteManifest) erro
 	return p.s3.Put(ctx, manifestKey, b)
 }
 
-// Provision makes the bucket ready for web delivery (`publish --create`): it creates the
-// bucket if missing, then ensures public access is enabled. Both steps are idempotent, so
-// re-running it fixes a bucket created earlier (e.g. before the API token had R2 access).
-// A `location` hint is sent on creation (R2 jurisdiction wnam/enam/weur/eeur/apac/oc, or an
-// S3 LocationConstraint); otherwise the store auto-locates. Returns whether it created the
-// bucket this run.
+func (p *Publisher) InspectDestination(ctx context.Context) (core.Destination, error) {
+	if err := p.CheckCredentials(); err != nil {
+		return core.Destination{}, err
+	}
+	exists, err := p.s3.Head(ctx)
+	if err == nil && !exists && p.managed && p.cf == nil {
+		return core.Destination{}, fmt.Errorf("managed access requires R2_API_TOKEN or CLOUDFLARE_API_TOKEN")
+	}
+	setup := "create bucket and request GET/HEAD CORS from any origin"
+	guidance := "Configure public delivery and DNS with your host or CDN, then set public_url."
+	if isR2Endpoint(p.s3.Endpoint) {
+		guidance = "Connect custom domains through R2. Colophon discovers enabled domains."
+		if p.publicURL == "" {
+			if p.managed && p.cf != nil {
+				setup += ", enable r2.dev if no domain is enabled"
+			} else if p.cf == nil {
+				guidance = "Set R2_API_TOKEN for discovery or public_url for an existing public endpoint."
+			}
+		}
+	}
+	keys := p.keyNames + " for objects"
+	if isR2Endpoint(p.s3.Endpoint) && p.publicURL == "" && p.tokenSource != "" {
+		keys += "; " + p.tokenSource + " for domain discovery"
+	}
+	return core.Destination{Credentials: keys, Name: p.s3.Bucket, Exists: exists, Setup: setup, Guidance: guidance}, err
+}
+
+// Provision configures new buckets only. An existing bucket may have a
+// deliberately restrictive public access or CORS policy.
 func (p *Publisher) Provision(ctx context.Context) (bool, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return false, err
 	}
 	exists, err := p.s3.Head(ctx)
 	if err != nil {
 		return false, err
 	}
-	created := false
-	if !exists {
-		if err := p.s3.Create(ctx, p.location); err != nil {
-			return false, err
-		}
-		created = true
+	if exists {
+		return false, nil
 	}
-	// Ensure the bucket is publicly reachable (R2 enables r2.dev only when nothing already
-	// exposes it — see r2EnablePublicAccess). Runs for an existing bucket too, and a failure
-	// doesn't undo the create — warn and continue. Non-R2 endpoints have no such control plane.
-	if isR2Endpoint(p.s3.Endpoint) {
+	if p.managed && p.cf == nil {
+		return false, fmt.Errorf("managed access requires R2_API_TOKEN or CLOUDFLARE_API_TOKEN")
+	}
+	if err := p.s3.Create(ctx, p.location); err != nil {
+		return false, err
+	}
+	// Only a newly created bucket with explicit opt-in may be exposed.
+	if p.managed {
 		if err := r2EnablePublicAccess(ctx, p); err != nil {
 			p.log.Step("PUBLISH", p.id, "warning",
-				"could not enable public access (CLOUDFLARE_API_TOKEN needs R2 Admin Read & Write): "+err.Error())
+				"could not enable public access (R2 API token needs R2 Admin Read & Write): "+err.Error())
 		}
 	}
 	// Allow cross-origin GET so routed assets/search are fetchable from the site origin (<img> is
@@ -220,5 +274,5 @@ func (p *Publisher) Provision(ctx context.Context) (bool, error) {
 	if err := p.s3.PutCORS(ctx, []string{"*"}); err != nil {
 		p.log.Step("PUBLISH", p.id, "warning", "could not set CORS policy (cross-origin fetch of routed search/assets may fail): "+err.Error())
 	}
-	return created, nil
+	return true, nil
 }

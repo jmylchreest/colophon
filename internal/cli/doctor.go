@@ -18,8 +18,13 @@ import (
 // DoctorCmd validates the project: config structure (via config.Load), then drivers, themes,
 // publisher readiness, credentials, env refs and content. Errors exit non-zero; warnings don't.
 type DoctorCmd struct {
-	SEO   bool `name:"seo" help:"Audit public/ after building the site"`
-	Prune bool `help:"Delete orphaned generated assets (AI images/audio no content references)"`
+	Fix              bool   `aliases:"modernise,modernize" help:"Move legacy publisher settings and overrides under variables in colophon.yaml"`
+	DryRun           bool   `help:"Preview --fix without writing colophon.yaml"`
+	Env              string `help:"Limit publisher checks to this environment"`
+	CheckCredentials bool   `help:"Inspect remote destination access for --env without writing"`
+	CheckDNS         bool   `help:"Also check DNS for --env and its public URLs (implies --check-credentials)"`
+	SEO              bool   `name:"seo" help:"Audit public/ after building the site"`
+	Prune            bool   `help:"Delete orphaned generated assets (AI images/audio no content references)"`
 }
 
 // report accumulates findings. Errors are problems that will break a build/publish; warnings are
@@ -44,11 +49,46 @@ func (c *DoctorCmd) Run() error {
 		return fmt.Errorf("config invalid")
 	}
 
+	if c.DryRun && !c.Fix {
+		return fmt.Errorf("--dry-run requires --fix")
+	}
+	if c.Fix {
+		if c.Env != "" || c.Prune || c.CheckCredentials || c.CheckDNS || c.SEO {
+			return fmt.Errorf("--fix applies to the whole config and accepts only --dry-run")
+		}
+		changes, err := config.Modernise(root, !c.DryRun)
+		if err != nil {
+			return err
+		}
+		for _, change := range changes {
+			fmt.Println(change)
+		}
+		if len(changes) == 0 {
+			fmt.Println("Publisher settings are up to date.")
+		} else if c.DryRun {
+			fmt.Println("Preview only. Run colophon doctor --fix to apply.")
+		} else {
+			fmt.Println("Updated colophon.yaml.")
+		}
+		return nil
+	}
+	if c.CheckCredentials || c.CheckDNS {
+		if c.Env == "" || c.Prune || c.SEO {
+			return fmt.Errorf("remote checks require --env and cannot be combined with --prune or --seo")
+		}
+		return inspectEnvironment(cfg, c.Env, false, true, c.CheckDNS)
+	}
 	r := &report{}
-	checkPublishers(root, cfg, r)
+	if len(cfg.LegacyPublisherSettings) > 0 {
+		sort.Strings(cfg.LegacyPublisherSettings)
+		r.warn("legacy publisher settings (%s), preview migration with colophon doctor --fix --dry-run", strings.Join(cfg.LegacyPublisherSettings, ", "))
+	}
+	if c.Env != "" && cfg.Environment(c.Env) == nil {
+		return unknownEnvErr(cfg, c.Env)
+	}
+	checkPublishers(root, cfg, c.Env, r)
 	checkSources(root, cfg, r)
 	checkThemes(root, cfg, r)
-	checkCredentials(cfg, r)
 	checkEnvRefs(cfg, r)
 	checkSyndication(cfg, r)
 	checkContent(cfg, r)
@@ -81,15 +121,61 @@ func (c *DoctorCmd) Run() error {
 // checkPublishers verifies each publisher's driver is registered (error) and that it can be
 // constructed from its config (warning — an incomplete field is often an unset {env:} that only
 // matters at publish time, so it shouldn't fail a local checkup).
-func checkPublishers(root string, cfg *config.Config, r *report) {
+func checkPublishers(root string, cfg *config.Config, only string, r *report) {
 	known := toSet(publish.Drivers())
-	for _, p := range cfg.Publishers {
-		if !known[p.Driver] {
-			r.err("publisher %q: unknown driver %q (have: %s)", p.ID, p.Driver, strings.Join(publish.Drivers(), ", "))
+	checked := map[string]string{}
+	used := map[string]bool{}
+	check := func(pc config.PublisherConfig) string {
+		if !known[pc.Driver] {
+			r.err("publisher %q: unknown driver %q (have: %s)", pc.ID, pc.Driver, strings.Join(publish.Drivers(), ", "))
+			return ""
+		}
+		p, err := publish.Open(root, pc)
+		if err == nil {
+			if v, ok := p.(interface{ CheckCredentials() error }); ok {
+				err = v.CheckCredentials()
+			}
+		}
+		if err != nil {
+			r.warn("publisher %q not deploy-ready: %v", pc.ID, err)
+			return ""
+		}
+		if provider, ok := p.(interface{ ObjectCredentialNames() string }); ok {
+			return provider.ObjectCredentialNames()
+		}
+		return ""
+	}
+	for _, env := range cfg.Environments {
+		if only != "" && only != env.Name {
 			continue
 		}
-		if _, err := publish.Open(root, p); err != nil {
-			r.warn("publisher %q not deploy-ready: %v", p.ID, err)
+		owners := map[string]string{}
+		for _, id := range env.Publish {
+			pc := cfg.Publisher(id)
+			if pc == nil {
+				continue
+			}
+			used[id] = true
+			keys, done := checked[id]
+			if !done || len(env.Overrides[id]) > 0 {
+				keys = check(pc.Merged(env.Overrides[id]))
+				if len(env.Overrides[id]) == 0 {
+					checked[id] = keys
+				}
+			}
+			if keys != "" {
+				if owner := owners[keys]; owner != "" && owner != id {
+					r.warn("environment %q: publishers %q and %q share %s, set variables.access_key_id and variables.secret_access_key to use separate accounts", env.Name, owner, id, keys)
+				}
+				owners[keys] = id
+			}
+		}
+	}
+	if only == "" {
+		for _, pc := range cfg.Publishers {
+			if !used[pc.ID] {
+				check(pc)
+			}
 		}
 	}
 }
@@ -174,36 +260,6 @@ func matchesAny(want string, langs []string) bool {
 		}
 	}
 	return false
-}
-
-// checkCredentials warns when a publisher's deploy-secret env vars aren't set. Only publishers an
-// environment actually deploys to are checked, and it never reads or validates the values — just
-// reports which are absent, since they only matter at publish time.
-func checkCredentials(cfg *config.Config, r *report) {
-	used := map[string]bool{}
-	for _, e := range cfg.Environments {
-		for _, id := range e.Publish {
-			if p := cfg.Publisher(id); p != nil {
-				used[p.Driver] = true
-			}
-		}
-	}
-	drivers := make([]string, 0, len(used))
-	for d := range used {
-		drivers = append(drivers, d)
-	}
-	sort.Strings(drivers)
-	for _, d := range drivers {
-		var missing []string
-		for _, v := range publish.DriverEnvVars([]string{d}) {
-			if _, set := os.LookupEnv(v); !set {
-				missing = append(missing, v)
-			}
-		}
-		if len(missing) > 0 {
-			r.warn("driver %q: deploy credentials not set: %s (needed only when you publish)", d, strings.Join(missing, ", "))
-		}
-	}
 }
 
 // checkEnvRefs warns about {env:VAR} references the config makes that aren't set. Being unset is

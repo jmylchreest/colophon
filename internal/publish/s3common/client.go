@@ -88,8 +88,7 @@ func ValidateBucketName(name string) error {
 	return nil
 }
 
-// Head reports whether the bucket exists: 200 or 403 (exists but listing denied) → true,
-// 404 → false.
+// Head only treats 404 as missing. A permissions failure is inconclusive.
 func (c *Client) Head(ctx context.Context) (bool, error) {
 	resp, err := c.do(ctx, http.MethodHead, "/"+c.Bucket, nil)
 	if err != nil {
@@ -99,7 +98,7 @@ func (c *Client) Head(ctx context.Context) (bool, error) {
 	switch resp.StatusCode {
 	case http.StatusNotFound:
 		return false, nil
-	case http.StatusOK, http.StatusForbidden:
+	case http.StatusOK:
 		return true, nil
 	default:
 		return false, fmt.Errorf("s3 head bucket %s: %s", c.Bucket, resp.Status)
@@ -107,7 +106,7 @@ func (c *Client) Head(ctx context.Context) (bool, error) {
 }
 
 // Create creates the bucket via PUT /{bucket}. location is the optional LocationConstraint
-// (R2 ignores it; others use it for region selection). A 409 (already owned) is not an error.
+// (R2 ignores it; others use it for region selection). A conflict must stop any subsequent bucket configuration.
 func (c *Client) Create(ctx context.Context, location string) error {
 	resp, err := c.do(ctx, http.MethodPut, "/"+c.Bucket, createBucketBody(location))
 	if err != nil {
@@ -115,12 +114,10 @@ func (c *Client) Create(ctx context.Context, location string) error {
 	}
 	status := resp.StatusCode
 	drain(resp)
-	switch {
-	case status/100 == 2, status == http.StatusConflict:
-		return nil
-	default:
+	if status/100 != 2 {
 		return fmt.Errorf("s3 create bucket %s: %s", c.Bucket, http.StatusText(status))
 	}
+	return nil
 }
 
 // listResult is the subset of an S3 ListObjectsV2 response colophon needs.

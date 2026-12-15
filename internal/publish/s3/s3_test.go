@@ -214,3 +214,17 @@ func TestRunUploadsSkipsAndDeletes(t *testing.T) {
 		t.Errorf("after removal: deleted=%d, want 2", res.Deleted)
 	}
 }
+
+func TestProvisionLeavesExistingBucketAlone(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("unexpected write %s", r.Method)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	p := &Publisher{s3: &s3common.Client{Bucket: "bucket", Endpoint: srv.URL, Region: "auto", AccessKey: "AKID", SecretKey: "secret", HTTPClient: srv.Client()}}
+	if created, err := p.Provision(t.Context()); err != nil || created {
+		t.Fatalf("created %v, error %v", created, err)
+	}
+}

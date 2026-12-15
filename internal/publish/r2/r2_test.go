@@ -224,3 +224,104 @@ func TestDeployedRequiresCreds(t *testing.T) {
 		t.Error("Deployed without credentials should error")
 	}
 }
+
+func TestProvisionLeavesExistingBucketAlone(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("unexpected write %s", r.Method)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	p := &Publisher{s3: &s3common.Client{Bucket: "bucket", Endpoint: srv.URL, Region: "auto", AccessKey: "AKID", SecretKey: "secret", HTTPClient: srv.Client()}}
+	if created, err := p.Provision(t.Context()); err != nil || created {
+		t.Fatalf("created %v, error %v", created, err)
+	}
+}
+
+func TestDiscoveryTokenSelection(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "shared")
+	for dedicated, want := range map[string]string{"specific": "specific", "": "shared"} {
+		t.Setenv("R2_API_TOKEN", dedicated)
+		p, err := New("", config.PublisherConfig{Settings: map[string]any{"bucket": "bucket", "account_id": "acct"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.(*Publisher).cf.token != want {
+			t.Fatal("incorrect discovery credential source")
+		}
+	}
+}
+func TestDiscoveryFailureDoesNotExposeBucket(t *testing.T) {
+	enabled := false
+	p := r2Publisher(enableTracker(t, "invalid", "{}", &enabled), "")
+	if err := r2EnablePublicAccess(t.Context(), p); err == nil || enabled {
+		t.Fatal("failed discovery should stop public access setup")
+	}
+}
+func TestStorageKeyPair(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "aws")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "aws-secret")
+	t.Setenv("R2_ACCESS_KEY_ID", "dedicated")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "")
+	if _, secret, _ := publish.StorageKeys("R2"); secret != "" {
+		t.Fatal("mixed provider credentials")
+	}
+	t.Setenv("R2_ACCESS_KEY_ID", "")
+	if key, secret, _ := publish.StorageKeys("R2"); key != "aws" || secret != "aws-secret" {
+		t.Fatal("missing fallback")
+	}
+}
+
+func TestExplicitCredentials(t *testing.T) {
+	t.Setenv("R2_API_TOKEN", "default")
+	t.Setenv("MY_TOKEN", "explicit")
+	t.Setenv("MY_ID", "access")
+	t.Setenv("MY_SECRET", "secret")
+	cfg := config.PublisherConfig{ID: "r", Driver: "cloudflare-r2", Settings: map[string]any{"bucket": "bucket", "account_id": "acct", "api_token": "{env:MY_TOKEN}", "access_key_id": "{env:MY_ID}", "secret_access_key": "{env:MY_SECRET}"}}
+	v, err := New("", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := v.(*Publisher)
+	if p.cf.token != "explicit" || p.s3.AccessKey != "access" || p.s3.SecretKey != "secret" {
+		t.Fatal("ignored explicit references")
+	}
+	t.Setenv("MY_TOKEN", "")
+	if _, err := New("", cfg); err == nil {
+		t.Fatal("fell back on empty reference")
+	}
+	cfg.Settings["api_token"] = "literal"
+	if _, err := New("", cfg); err == nil {
+		t.Fatal("accepted inline token")
+	}
+	delete(cfg.Settings, "api_token")
+	delete(cfg.Settings, "secret_access_key")
+	if _, err := New("", cfg); err == nil {
+		t.Fatal("incomplete pair")
+	}
+}
+
+func TestManagedAccessRequiresOptIn(t *testing.T) {
+	t.Setenv("R2_API_TOKEN", "mock")
+	for _, mode := range []string{"", "managed", "private", "bad"} {
+		cfg := config.PublisherConfig{ID: "r", Driver: "cloudflare-r2", Settings: map[string]any{"bucket": "bucket", "account_id": "acct"}}
+		if mode != "" {
+			cfg.Settings["provision"] = map[string]any{"public_access": mode}
+		}
+		v, err := New("", cfg)
+		if mode == "bad" {
+			if err == nil {
+				t.Error("accepted invalid policy")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := v.(*Publisher)
+		if p.managed != (mode == "managed") {
+			t.Error("wrong exposure policy")
+		}
+	}
+}

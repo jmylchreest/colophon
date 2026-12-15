@@ -44,6 +44,8 @@ Use a dedicated bucket. By default Colophon removes orphaned files when it synch
 
 ## Publish and check
 
+[Inspect your destinations](../publishing.md#check-a-destination-before-deploying) with `colophon provision --env production`. Add `--apply` only to create missing resources. Run `colophon doctor --env production --check-dns` to check read access and hostname resolution.
+
 Keep credentials in your shell or CI secrets. Run `colophon build --env production` to check the build. When ready to deploy, run `colophon publish --env production --allow-publish`. Add `--create` only when you want Colophon to provision supported destinations.
 
 With an active route, Colophon uploads the files first, checks their public URLs, then publishes the pages. If no public URL resolves, the route stays inactive and the files stay with the pages. See [routing details](../publishing.md#routing-assets-to-an-object-store).

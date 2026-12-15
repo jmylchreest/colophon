@@ -81,6 +81,21 @@ type Publisher interface {
 	Invalidate(ctx context.Context, paths []string) error
 }
 
+// Destination describes a provider resource after a read-only inspection.
+type Destination struct {
+	Credentials string // credential names and roles only, never values
+	Name        string
+	Exists      bool
+	Setup       string // effects of creating a missing resource
+	Guidance    string // operator-managed steps
+}
+
+// DestinationInspector only checks access and existence. It must never
+// create, publish, change public access or update DNS.
+type DestinationInspector interface {
+	InspectDestination(context.Context) (Destination, error)
+}
+
 // Provisioner is an optional Publisher capability: create the destination (e.g. a
 // Pages project) if it does not already exist. `publish --create` invokes it before
 // deploying. Implementations are idempotent and report whether they created anything.

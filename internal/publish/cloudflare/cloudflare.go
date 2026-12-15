@@ -1,8 +1,7 @@
 // Package cloudflare implements the "cloudflare-pages" publisher: it deploys the
 // built tree to a Cloudflare Pages project via the direct-upload API (no wrangler).
 //
-// The API token is read only from the CLOUDFLARE_API_TOKEN environment variable, never
-// from config, so deploy secrets stay out of the project and the agent layer.
+// The API token comes from a publisher-specific environment reference or CLOUDFLARE_API_TOKEN.
 package cloudflare
 
 import (
@@ -44,6 +43,7 @@ type Publisher struct {
 	id                        string
 	project                   string
 	accountID                 string
+	tokenSource               string
 	branch                    string
 	commitHash, commitMessage string
 	prune                     pruneSpec // how many old deployments to keep for this branch after a deploy
@@ -77,14 +77,19 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 		}
 		p.prune = spec
 	}
-	if p.accountID, _ = cfg.Settings["account_id"].(string); p.accountID == "" {
+	p.accountID, _ = cfg.Settings["account_id"].(string)
+	if _, ok := cfg.Settings["account_id"]; !ok {
 		p.accountID = os.Getenv("CLOUDFLARE_ACCOUNT_ID")
 	}
 	if p.accountID == "" {
 		return nil, fmt.Errorf("cloudflare-pages %q: missing account_id (set it in config or CLOUDFLARE_ACCOUNT_ID)", cfg.ID)
 	}
 
-	token := os.Getenv("CLOUDFLARE_API_TOKEN")
+	token, source, err := publish.Credential(cfg, "api_token", "CLOUDFLARE_API_TOKEN")
+	if err != nil {
+		return nil, err
+	}
+	p.tokenSource = source
 	if token == "" {
 		return nil, fmt.Errorf("cloudflare-pages %q: CLOUDFLARE_API_TOKEN is not set", cfg.ID)
 	}
@@ -210,6 +215,11 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 
 // Invalidate is a no-op: each Pages deployment is immutable and served fresh.
 func (p *Publisher) Invalidate(ctx context.Context, paths []string) error { return nil }
+
+func (p *Publisher) InspectDestination(ctx context.Context) (core.Destination, error) {
+	exists, err := p.api.projectExists(ctx, p.accountID, p.project)
+	return core.Destination{Credentials: p.tokenSource + " with Pages Edit", Name: p.project, Exists: exists, Setup: "create Pages project (branch " + p.branch + ")", Guidance: "Attach custom domains in Pages before configuring DNS. Check domain activation and TLS."}, err
+}
 
 // Provision creates the Pages project (Direct Upload) if it does not exist yet.
 func (p *Publisher) Provision(ctx context.Context) (bool, error) {

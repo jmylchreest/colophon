@@ -17,7 +17,8 @@ In `colophon.yaml`, use these publisher and environment settings.
 publishers:
   - id: web
     driver: local
-    path: ./dist
+    variables:
+      path: ./dist
     delete_orphaned: false
 
 environments:

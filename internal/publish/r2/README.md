@@ -18,7 +18,7 @@ Like the Pages publisher, secrets never live in config — they come from the en
 | ---------------- | ------------------------------------------------------------- |
 | Access key id    | `R2_ACCESS_KEY_ID` env var (falls back to `AWS_ACCESS_KEY_ID`) |
 | Secret key       | `R2_SECRET_ACCESS_KEY` env var (falls back to `AWS_SECRET_ACCESS_KEY`) |
-| API token (opt.) | `CLOUDFLARE_API_TOKEN` env var — enables public-URL discovery and `--create`'s expose step (R2 only) |
+| API token (opt.) | `R2_API_TOKEN` or `CLOUDFLARE_API_TOKEN` for discovery or opt-in managed access |
 
 For R2, create the keys at **dash.cloudflare.com → R2 → Manage R2 API Tokens →
 Create API Token**.
@@ -39,18 +39,14 @@ Create API Token**.
 - For Amazon S3, the equivalent IAM actions are `s3:PutObject` + `s3:GetObject`
   (+ `s3:CreateBucket` and `s3:ListBucket` for `--create`).
 
-> **One token for both.** `CLOUDFLARE_API_TOKEN` is shared with the Pages publisher and is
-> used here for public-URL discovery and `--create`'s public-access step. If you publish to
-> Pages *and* R2 in the same run, that token needs **both** Account · Cloudflare Pages · Edit
-> **and** Account · Workers R2 Storage · Edit. A Pages-only token will fail the R2 calls with
-> an authentication error (the bucket is still created, but public access isn't enabled).
+Use `R2_API_TOKEN` for R2 domain management or leave it unset to share `CLOUDFLARE_API_TOKEN`. Pages defaults to the latter and needs Pages Edit to deploy. Existing buckets are never exposed or reconfigured by provisioning.
 
 ## Securing the bucket for web delivery
 
 R2's public access is **read-only by design**: a public bucket (via the managed `r2.dev`
 domain or a custom domain) serves `GET <key>` only — **no public listing and no public
 writes**. So the minimal, correct posture for web assets is simply "public read via a
-domain", which is what `--create` sets up. To keep it tight:
+domain". To keep it tight:
 
 - **Least-privilege keys** — scope the `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` to
   **Object Read & Write on this one bucket**. Writes never depend on public access.
@@ -88,8 +84,7 @@ Two different hosts are in play:
 In **R2 → your bucket → Settings → Public access**, either:
 
 - **`r2.dev` URL** — a managed `https://pub-<hash>.r2.dev` address. Quick, but rate-limited
-  and dev-grade. `--create` **enables this automatically**, so a freshly created bucket is
-  immediately reachable.
+  and dev-grade. Set `provision: {public_access: managed}` to request it for new buckets.
 - **Custom domain** (recommended) — connect e.g. `assets.blog.i0.pm`. If that hostname is in
   a zone on your Cloudflare account, R2 **creates the DNS (CNAME) record and TLS for you** —
   no manual DNS entry.
@@ -100,21 +95,19 @@ at `assets.blog.i0.pm`.
 ### Automatic public-URL discovery
 
 You usually don't need to set `public_url` at all. When it is empty **and** the endpoint is
-a real R2 host **and** `CLOUDFLARE_API_TOKEN` is set, the publisher asks Cloudflare for the
+a real R2 host **and** a discovery token is set, the publisher asks Cloudflare for the
 bucket's public URL, in order:
 
 1. a **connected custom domain** (the shortest, if several are enabled), else
 2. the **managed `r2.dev` URL** (if enabled), else
 3. empty — routing stays inert and assets remain co-located.
 
-So the turnkey flow is: `publish --create` (creates the bucket and enables `r2.dev`) → images
+With explicit managed access enabled, `publish --create` creates the bucket and requests `r2.dev`. Images
 serve from the discovered `r2.dev` URL. Later connect `assets.blog.i0.pm` in the dashboard,
 and the next publish discovers and prefers it — no config change. Set `public_url` explicitly
 only to override discovery (and it is **required** for generic S3/MinIO, which has none).
 
-Discovery uses the same `CLOUDFLARE_API_TOKEN` as the Pages publisher; it needs **R2 read**
-(Object Read & Write is fine). `--create`'s enable-public-access step needs **Admin Read &
-Write**.
+Discovery needs permission to read R2 domains. Enabling managed access on a new bucket requires R2 management permissions.
 
 ### `region` vs `location`
 
@@ -151,7 +144,7 @@ S3 wire protocol, without R2's control-plane bits.
 
 Every setting supports `{env:VAR}` / `{env:VAR:-default}`
 [config interpolation](../../../docs/publishing.md#configuration-and-interpolation) (as the
-`bucket` / `account_id` / `public_url` above show); only the SigV4 keys and `CLOUDFLARE_API_TOKEN`
+`bucket` / `account_id` / `public_url` above show); only the SigV4 keys and API tokens
 come from the environment directly, never config.
 
 ## Routing assets here

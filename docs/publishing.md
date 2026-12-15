@@ -22,7 +22,8 @@ To publish from your computer, choose a **publisher** for the destination and an
 publishers:
   - id: local
     driver: local
-    path: ./dist
+    variables:
+      path: ./dist
 
 environments:
   - name: production
@@ -51,7 +52,7 @@ colophon publish --env production --allow-publish
 
 ### Configuration and interpolation
 
-Colophon reads environment variables before parsing the YAML. Any string setting can use either of these forms.
+Put driver settings under `variables`. Keep `id`, `driver`, `description`, `public_url`, `delete_orphaned` and `provision` on the publisher. Ordinary settings support either form below. Credential references are resolved separately when the driver opens.
 
 | Form | Resolves to |
 |------|-------------|
@@ -64,22 +65,66 @@ A variable in the shell takes precedence over `.env`, which takes precedence ove
 publishers:
   - id: r2
     driver: cloudflare-r2
-    bucket: "{env:R2_BUCKET:-my-assets}"          # default when unset
-    account_id: "{env:CLOUDFLARE_ACCOUNT_ID}"     # required; empty if unset
+    variables:
+      bucket: "{env:R2_BUCKET:-my-assets}"          # default when unset
+      account_id: "{env:CLOUDFLARE_ACCOUNT_ID}"
     public_url: "{env:R2_PUBLIC_URL:-}"           # optional; empty default
 ```
 
 The [command publisher](#run-any-cli-the-command-publisher) also fills in values such as `{dir}` and `{public_url}` at publish time. You can use both kinds of substitution in one command.
 
 
+### Migrating publisher settings
+
+Legacy flat fields still work. Within each publisher or override, a nested key wins even when empty. Colophon applies environment overrides one key at a time, so a legacy preview branch still overrides the base branch without replacing the other variables.
+
+```sh
+colophon doctor --fix --dry-run
+colophon doctor --fix
+```
+
+The first command previews the file changes. The second updates publisher settings and environment overrides in `colophon.yaml`. Both `--modernise` and `--modernize` are aliases for `--fix`. The migration works on the original placeholders, checks the resulting YAML and replaces the file atomically. It refuses layouts it cannot safely convert, including shared YAML anchors and merge keys. Review the diff before committing. Older versions of Colophon need flat fields, so upgrade your CI runner before migrating.
+
 ### Secrets and permissions
 
-Set the credentials for the publisher in the environment where you run Colophon.
+Set credentials in the process environment or a private `.env` file. Omit the credential fields to use the driver defaults below. To use separate accounts, name the environment variables per publisher.
+
+```yaml
+publishers:
+  - id: web
+    driver: cloudflare-pages
+    variables:
+      project: my-site
+      account_id: "{env:WEB_ACCOUNT}"
+      api_token: "{env:WEB_TOKEN}"
+  - id: media
+    driver: cloudflare-r2
+    variables:
+      bucket: my-assets
+      account_id: "{env:MEDIA_ACCOUNT}"
+      api_token: "{env:MEDIA_TOKEN}"
+      access_key_id: "{env:MEDIA_KEY}"
+      secret_access_key: "{env:MEDIA_SECRET}"
+
+environments:
+  - name: preview
+    publish: [web, media]
+    primary: web
+    overrides:
+      web:
+        variables:
+          branch: preview
+```
+
+Only an exact quoted `"{env:NAME}"` is valid for `api_token`, `access_key_id` and `secret_access_key`. A missing or empty explicit reference fails when needed. Colophon never retries rejected credentials against another account. Supply both object key references together, including in overrides. HTTPS Git publishers also accept `variables.api_token`. External commands inherit their own credentials from the environment. Keep secrets out of command arguments.
+
+For the website URL Colophon prefers the environment’s `base_url`, then the selected `primary` publisher, then the site default. Without `primary`, it looks for a website publisher in deployment order and excludes asset route targets. Remote doctor reports conflicting website URLs. Use `primary` or `base_url` to resolve them.
 
 | Publisher | Secret env vars | Token permission |
 |-----------|-----------------|------------------|
 | `cloudflare-pages` | `CLOUDFLARE_API_TOKEN` | Account → Cloudflare Pages → **Edit** |
 | `cloudflare-r2` | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (or `AWS_*`) | R2 → **Object Read & Write** (+ bucket-create for `--create`) |
+| R2 domain discovery | `R2_API_TOKEN`, falling back to `CLOUDFLARE_API_TOKEN` | R2 domain read access for discovery, R2 management access to enable managed public access |
 | `s3` | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Object read & write (+ bucket-create for `--create`) |
 | `tigris` | `TIGRIS_ACCESS_KEY_ID` / `TIGRIS_SECRET_ACCESS_KEY` (or `AWS_*`) | Tigris access key (`tid_`/`tsec_`) with Editor access |
 | `git` / `github-pages` | `GITHUB_TOKEN` / `GH_TOKEN` / `GIT_TOKEN` (HTTPS remotes only) | Repo contents → **write** (e.g. a GitHub fine-grained PAT or `GITHUB_TOKEN` in Actions). SSH remotes use the agent without a token. |
@@ -94,13 +139,24 @@ settings and interpolation:
 [git / github-pages](../internal/publish/git/README.md),
 [command](../internal/publish/command/README.md).
 
+Pages and storage are independent. With Pages alone, set the Pages token. With Pages and Amazon S3, add the AWS key pair and set the storage publisher’s `public_url` to the bucket or CDN address readers use. Neither arrangement needs R2. For Pages with R2, add the R2 object key pair. You can use a separate `R2_API_TOKEN` for domain discovery or grant the Pages token the necessary R2 access. A dedicated token takes precedence even if it fails. Use complete key pairs. A partial R2 or Tigris pair prevents fallback to AWS.
+
+### Check a destination before deploying
+
+```sh
+colophon provision --env production --plan
+colophon doctor --env production --check-credentials --check-dns
+```
+
+The default provision action is a read-only plan. It uses the selected environment’s publishers and overrides. Pages checks for the project and object stores issue a signed bucket HEAD request. A missing destination is a proposed creation in the plan and an error in remote doctor. Access denied stops creation. A successful check establishes read access only. Verify deployment, bucket creation and CORS permissions separately. Providers without a remote check are marked for manual setup. Neither command runs the site build, an external publisher command or an upload.
+
+Plain `doctor` runs local checks. Add `--env production` to narrow publisher checks. The remote flags select a separate read-only check. `--check-dns` includes credential checks and resolves the configured site, active route and discovered public hosts. It cannot verify the DNS target, domain ownership, HTTPS or browser CORS. Attach a custom domain in Pages or the R2 bucket settings first, then follow the provider’s DNS instructions at your authoritative DNS host. For S3, use the CDN or hosting provider’s instructions. Colophon never changes DNS records.
+
 ### Provisioning with `--create`
 
-`colophon publish --env <name> --create` provisions destinations before deploying:
-`cloudflare-pages` creates the Pages project; `cloudflare-r2` / `s3` / `tigris` create the
-bucket. Existing buckets are reused. The CORS request also applies to existing buckets.
+Run `colophon provision --env production --apply` to create missing destinations without publishing. It checks all supported destinations before writing, then checks each missing destination again before creating it. A failure can leave earlier creations in place. Inspect the next plan before retrying. Existing projects, buckets, public access and CORS settings are left alone. For a combined setup and deployment, `colophon publish --env production --allow-publish --create` still deploys to existing destinations.
 
-For object stores, `--create` also requests a CORS policy allowing cross-origin GET and HEAD from any origin. The browser needs this for a [search index on another domain](#routing-the-search-index). If the store rejects `PutBucketCors`, publishing continues with a warning. Set the policy manually before testing search.
+On **new buckets only**, both setup paths request CORS for GET and HEAD from any origin. R2 managed public access now requires explicit opt-in. Set `provision: {public_access: managed}` on the R2 publisher only if you want a new bucket served through `r2.dev`. This requires an R2 management token. Omit the setting or use `preserve` or `private` to leave public access alone. Existing domains remain discoverable regardless of this setting. Check warnings and configure any missing settings manually. Cross-origin [search](#routing-the-search-index) requires browser access.
 
 ### Generic S3 / MinIO / Backblaze / Wasabi
 
@@ -111,9 +167,10 @@ store with an `endpoint` and `region`:
 publishers:
   - id: s3
     driver: s3
-    bucket: my-assets
-    endpoint: "https://s3.us-east-1.amazonaws.com"   # or http://localhost:9000 (MinIO)
-    region: us-east-1
+    variables:
+      bucket: my-assets
+      endpoint: "https://s3.us-east-1.amazonaws.com"   # or http://localhost:9000 (MinIO)
+      region: us-east-1
     public_url: "https://my-assets.s3.us-east-1.amazonaws.com"
 ```
 
@@ -128,7 +185,8 @@ Set `public_url` to the address readers use for this bucket. A route without a r
 publishers:
   - id: assets
     driver: tigris
-    bucket: my-blog-assets
+    variables:
+      bucket: my-blog-assets
     public_url: "https://my-blog-assets.t3.storage.dev"   # the bucket's public/CDN domain
 ```
 
@@ -176,7 +234,8 @@ Anything else (a self-hosted host, a custom domain via a `CNAME`) resolves no UR
 publishers:
   - id: pages
     driver: github-pages              # branch defaults to gh-pages
-    repo: "git@github.com:me/blog.git"   # SSH: pushes via your ssh-agent
+    variables:
+      repo: "git@github.com:me/blog.git"   # SSH: pushes via your ssh-agent
 
 environments:
   - name: production
@@ -193,8 +252,9 @@ For a deploy from GitHub Actions, select **GitHub Actions** as the Pages source.
 ```yaml
   - id: pages
     driver: git
-    repo: "git@gitlab.com:me/site.git"
-    branch: pages                      # match your .gitlab-ci.yml `pages` job source
+    variables:
+      repo: "git@gitlab.com:me/site.git"
+      branch: pages                      # match your .gitlab-ci.yml `pages` job source
 ```
 
 GitLab serves Pages from a CI job, so the branch is whatever your `pages:` job builds from.
@@ -204,8 +264,9 @@ GitLab serves Pages from a CI job, so the branch is whatever your `pages:` job b
 ```yaml
   - id: pages
     driver: git
-    repo: "git@codeberg.org:me/pages.git"
-    branch: pages                      # Codeberg serves the `pages` branch
+    variables:
+      repo: "git@codeberg.org:me/pages.git"
+      branch: pages                      # Codeberg serves the `pages` branch
 ```
 
 ### Any git remote
@@ -216,8 +277,9 @@ repo (handy for tests). Set `public_url` since the host is unknown:
 ```yaml
   - id: mirror
     driver: git
-    repo: "git@git.example.com:web/site.git"
-    branch: deploy
+    variables:
+      repo: "git@git.example.com:web/site.git"
+      branch: deploy
     public_url: "https://www.example.com"
 ```
 
@@ -237,13 +299,15 @@ flows through), `COLOPHON_*` context injected, and `CI=true`. A non-zero exit fa
 publishers:
   - id: surge
     driver: command
-    command: ["surge", "{dir}", "myblog.surge.sh"]   # argument list
+    variables:
+      command: ["surge", "{dir}", "myblog.surge.sh"]   # argument list
     public_url: "https://myblog.surge.sh"            # SURGE_TOKEN comes from the env
 
   - id: rsync
     driver: command
-    host: "deploy@example.com:/var/www/blog"          # any custom setting → {host}
-    command: ["rsync", "-az", "--delete", "{dir}/", "{host}"]
+    variables:
+      host: "deploy@example.com:/var/www/blog"          # any custom setting → {host}
+      command: ["rsync", "-az", "--delete", "{dir}/", "{host}"]
     public_url: "https://www.example.com"
 ```
 
@@ -271,7 +335,8 @@ Use `overrides` with a publisher ID to change one setting for a particular envir
 publishers:
   - id: local
     driver: local
-    path: ./dist            # default output dir
+    variables:
+      path: ./dist            # default output dir
 
 environments:
   - name: dist
@@ -281,7 +346,8 @@ environments:
     theme: minimal
     overrides:
       local:
-        path: ./dist-text   # same publisher, a different dir for this env
+        variables:
+          path: ./dist-text   # same publisher, a different dir for this env
 ```
 
 Overrides also carry per-environment publisher tweaks like a Cloudflare Pages `branch`.
@@ -391,7 +457,7 @@ the same engine from the CLI (always fuzzy), in text or `--json`.
 
 For large sites, the index can be **routed to an object store** to keep it off a Pages-style file
 budget. See [Routing the search index](#routing-the-search-index) below (it also covers the CORS
-that a cross-origin index needs, set automatically by `--create`).
+that a cross-origin index needs, requested by `--create` on new buckets).
 
 ### Search across two Colophon sites
 
@@ -429,8 +495,9 @@ sites:
 publishers:
   - id: r2
     driver: cloudflare-r2
-    bucket: "{env:R2_BUCKET:-my-assets}"
-    account_id: "{env:CLOUDFLARE_ACCOUNT_ID}"
+    variables:
+      bucket: "{env:R2_BUCKET:-my-assets}"
+      account_id: "{env:CLOUDFLARE_ACCOUNT_ID}"
     public_url: "{env:R2_PUBLIC_URL:-}"  # optional; auto-discovered for R2 (see below)
 
 environments:
@@ -445,10 +512,7 @@ How it works:
 2. **Publish** partitions the tree: the route's publisher (`r2`) receives only the matched
    files; every other publisher (`cf`) receives the unrouted remainder.
 
-Colophon uses the route’s `base_url` first, then the target publisher’s `public_url`. When publishing to R2 with a `CLOUDFLARE_API_TOKEN`, it can also discover the shortest connected custom domain or
-the `r2.dev` managed URL. Running `publish --create` provisions the bucket, enables `r2.dev`,
-and images serve from it with no URL in config; connect a custom domain later and the next
-publish prefers it automatically.
+Colophon uses the route’s `base_url` first, then the target publisher’s `public_url`. For R2, omit both to discover the shortest enabled custom domain, then the enabled managed `r2.dev` address. Connect a custom domain later and the next publish will prefer it. Use an override to pin a particular domain or external CDN.
 
 A rule is **inactive until a URL resolves _and_ its publisher is deploying** in the
 environment. With nothing resolvable, routing is a no-op: images stay co-located and the

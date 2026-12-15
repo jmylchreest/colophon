@@ -53,7 +53,7 @@ func TestHead(t *testing.T) {
 		err    bool
 	}{
 		{"present", http.StatusOK, true, false},
-		{"forbidden-counts-as-present", http.StatusForbidden, true, false},
+		{"forbidden-is-unknown", http.StatusForbidden, false, true},
 		{"missing", http.StatusNotFound, false, false},
 		{"server-error", http.StatusInternalServerError, false, true},
 	}
@@ -86,11 +86,11 @@ func TestCreate(t *testing.T) {
 			t.Errorf("create body missing location hint: %q", body)
 		}
 	})
-	t.Run("409 already owned is not an error", func(t *testing.T) {
+	t.Run("409 stops configuration", func(t *testing.T) {
 		t.Parallel()
 		c := newClient(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusConflict) })
-		if err := c.Create(context.Background(), ""); err != nil {
-			t.Errorf("Create on 409 = %v, want nil", err)
+		if err := c.Create(context.Background(), ""); err == nil {
+			t.Errorf("Create on 409 = %v, want error", err)
 		}
 	})
 }

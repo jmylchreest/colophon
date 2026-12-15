@@ -1,6 +1,6 @@
 // Package config loads colophon.yaml (sites + publishers) and the personas/*.yaml
-// files, applying {env:VAR} interpolation and basic validation. Deploy secrets are
-// resolved from the environment at load time and never round-tripped to an agent.
+// files, applying {env:VAR} interpolation and basic validation. Publisher credentials remain
+// environment references until a publisher opens.
 package config
 
 import (
@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,6 +65,7 @@ func (p PublisherConfig) Merged(overrides map[string]any) PublisherConfig {
 // chooses which publishers to deploy to, whether drafts are included, optional site
 // overrides, and per-publisher setting overrides.
 type Environment struct {
+	Primary     string   `yaml:"primary,omitempty"`
 	IndexNowKey string   `yaml:"indexnow_key,omitempty"`
 	Name        string   `yaml:"name"`
 	Publish     []string `yaml:"publish"`
@@ -139,7 +141,8 @@ type Config struct {
 	// EnvRefs are the {env:VAR} variable names the config references (set or not), for
 	// `colophon env`. Deploy-secret env vars (read by publishers, not in the config) are
 	// added on top of these by the command.
-	EnvRefs []string `yaml:"-"`
+	EnvRefs                 []string `yaml:"-"`
+	LegacyPublisherSettings []string `yaml:"-"`
 }
 
 // Environment returns the named environment, or nil if not configured.
@@ -185,8 +188,12 @@ func Load(root string) (*Config, error) {
 	// secrets) are never overridden — they win over both files.
 	loadDotEnv(root)
 
+	expanded, err := publisherEnv(raw)
+	if err != nil {
+		return nil, err
+	}
 	k := koanf.New(".")
-	if err := k.Load(rawbytes.Provider(interpolateEnv(raw)), yaml.Parser()); err != nil {
+	if err := k.Load(rawbytes.Provider(expanded), yaml.Parser()); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	var cfg Config
@@ -195,6 +202,9 @@ func Load(root string) (*Config, error) {
 	}
 	cfg.Root = root
 	cfg.EnvRefs = envRefs(raw)
+	if err := cfg.normalisePublishers(); err != nil {
+		return nil, err
+	}
 
 	personas, err := loadPersonas(filepath.Join(root, "personas"))
 	if err != nil {
@@ -423,6 +433,18 @@ func (c *Config) Validate() error {
 			return &core.ValidationError{Field: "environments", Msg: "duplicate environment: " + e.Name}
 		}
 		envNames[e.Name] = true
+		if e.Primary != "" {
+			if !slices.Contains(e.Publish, e.Primary) {
+				return fmt.Errorf("environment %q: primary must be a deployed publisher", e.Name)
+			}
+			if len(c.Sites) > 0 {
+				for _, r := range c.Sites[0].Routing {
+					if r.Publisher == e.Primary {
+						return fmt.Errorf("environment %q: primary cannot be an asset route target", e.Name)
+					}
+				}
+			}
+		}
 		for _, ref := range e.Publish {
 			if !pubIDs[ref] {
 				return &core.ValidationError{Field: "environments." + e.Name + ".publish", Msg: "unknown publisher: " + ref}

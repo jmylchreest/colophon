@@ -159,7 +159,9 @@ func r2EnablePublicAccess(ctx context.Context, p *Publisher) error {
 	if p.publicURL != "" {
 		return nil
 	}
-	if u, _ := r2PublicURL(ctx, p); u != "" {
+	if u, err := r2PublicURL(ctx, p); err != nil {
+		return err
+	} else if u != "" {
 		return nil // a domain already exposes it — keep the public surface minimal
 	}
 	return p.cf.r2EnableManagedDomain(ctx, r2Account(p.s3.Endpoint), p.s3.Bucket)
