@@ -399,6 +399,14 @@ type variantMetadata struct {
 	SHA256   string            `json:"sha256,omitempty"`
 }
 
+func (meta variantMetadata) fileSuffix(key []byte) string {
+	label := "variant-" + meta.Variant
+	if meta.MaskRole != "" {
+		label = "mask-" + meta.MaskRole
+	}
+	return "-" + label + "-" + imageDigest(key)[:20] + ".png"
+}
+
 // Sidecars are the commit point. A partial write or a changed file is a
 // cache miss, never a reason to trust a mask from another master.
 func (j *genJob) variantAsset(meta variantMetadata, create func(*variantMetadata) ([]byte, error)) (string, []byte, error) {
@@ -406,11 +414,7 @@ func (j *genJob) variantAsset(meta variantMetadata, create func(*variantMetadata
 	if err != nil {
 		return "", nil, err
 	}
-	label := "variant-" + meta.Variant
-	if meta.MaskRole != "" {
-		label = "mask-" + meta.MaskRole
-	}
-	name := j.stem + "-" + label + "-" + imageDigest(key)[:20] + ".png"
+	name := j.stem + meta.fileSuffix(key)
 	dst := filepath.Join(j.ri.cacheDir, name)
 	var saved variantMetadata
 	if b, err := os.ReadFile(dst + ".json"); err == nil && json.Unmarshal(b, &saved) == nil {

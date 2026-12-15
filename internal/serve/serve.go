@@ -84,10 +84,11 @@ type buildState struct {
 
 // Server hosts the preview of every environment for the first configured site.
 type Server struct {
-	root     string
-	registry string // private per-user directory for live preview registrations
-	addr     string // set at ListenAndServe; used to derive each env's local base_url
-	log      *clog.Logger
+	KeepGeneratedImages bool // Disable automatic image cleanup before ListenAndServe.
+	root                string
+	registry            string // private per-user directory for live preview registrations
+	addr                string // set at ListenAndServe; used to derive each env's local base_url
+	log                 *clog.Logger
 
 	mu       sync.RWMutex // guards cfg, site, targets across config reloads
 	cfg      *config.Config
@@ -388,6 +389,8 @@ func (s *Server) build(t target, bs *buildState) error {
 	// This keeps feeds, sitemap, robots.txt, autodiscovery and on-page links all
 	// resolvable within the preview, instead of pointing at the configured base_url.
 	opts := t.opts
+	opts.PruneLog = s.log
+	opts.PruneImages = t.drafts && !s.KeepGeneratedImages
 	opts.BaseURL = "http://localhost" + port(s.addr) + strings.TrimSuffix(t.prefix, "/")
 	// build internals stay quiet here (no opts.Log) — serve emits one concise rebuilt line
 	// instead, so navigating doesn't replay the whole SOURCE/BUILD breakdown per request.

@@ -12,13 +12,14 @@ import (
 // BuildCmd renders content/ into the canonical static tree under public/. With --env
 // it applies that environment's overrides (include_drafts, title, base_url).
 type BuildCmd struct {
-	Env             string `help:"Build a named environment (applies its overrides)"`
-	Verbose         bool   `short:"v" help:"Log each step (sources, files, feeds)"`
-	GenerateAI      bool   `name:"generate-ai" help:"Generate uncached AI media (gen: images and TTS audio) via the configured providers"`
-	Regenerate      bool   `name:"regenerate" help:"Force a fresh render of generated media even if cached (re-voice audio / re-roll images); implies work only with --generate-ai"`
-	RegenerateAudio bool   `name:"regenerate-audio" help:"Refresh cached speech without forcing an image refresh; needs --generate-ai"`
-	NoBackoff       bool   `name:"no-backoff" help:"Don't retry rate-limited generation; fail fast and warn instead of backing off"`
-	Pprof           string `help:"Capture CPU+heap profiles to a dir (or 1 for cwd)" hidden:""`
+	KeepGeneratedImages bool   `name:"keep-generated-images" help:"Keep obsolete generated images, masks and variants after draft-inclusive preview builds"`
+	Env                 string `help:"Build a named environment (applies its overrides)"`
+	Verbose             bool   `short:"v" help:"Log each step (sources, files, feeds)"`
+	GenerateAI          bool   `name:"generate-ai" help:"Generate uncached AI media (gen: images and TTS audio) via the configured providers"`
+	Regenerate          bool   `name:"regenerate" help:"Force a fresh render of generated media even if cached (re-voice audio / re-roll images); implies work only with --generate-ai"`
+	RegenerateAudio     bool   `name:"regenerate-audio" help:"Refresh cached speech without forcing an image refresh; needs --generate-ai"`
+	NoBackoff           bool   `name:"no-backoff" help:"Don't retry rate-limited generation; fail fast and warn instead of backing off"`
+	Pprof               string `help:"Capture CPU+heap profiles to a dir (or 1 for cwd)" hidden:""`
 }
 
 func (c *BuildCmd) Run() error {
@@ -51,6 +52,8 @@ func (c *BuildCmd) Run() error {
 		opts.Slides = env.Slides
 	}
 
+	opts.PruneLog = log
+	opts.PruneImages = opts.IncludeDrafts && !c.KeepGeneratedImages
 	res, err := build.Run(cfg, opts)
 	if err != nil {
 		return err

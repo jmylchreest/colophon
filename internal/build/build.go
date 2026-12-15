@@ -54,6 +54,8 @@ type Result struct {
 
 // Options control a single build. They come from an Environment (or defaults).
 type Options struct {
+	PruneLog        *clog.Logger
+	PruneImages     bool            // Remove obsolete generated images after a complete preview.
 	PublishedRoutes map[string]bool // last successful full publish of this environment
 	// OutDir is where the canonical tree is written. Required.
 	OutDir string
@@ -203,6 +205,7 @@ type page struct {
 // Run builds the first configured site into opts.OutDir, applying any environment
 // overrides carried by opts.
 func Run(cfg *config.Config, opts Options) (Result, error) {
+	started := time.Now()
 	if len(cfg.Sites) == 0 {
 		return Result{}, fmt.Errorf("no sites configured")
 	}
@@ -1005,7 +1008,13 @@ assetsLoop:
 			delete(headers, k)
 		}
 	}
-	return Result{AttachmentHeaders: headers, EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: referencedStems(gr, ar)}, nil
+	generated := referencedStems(gr, ar)
+	if opts.PruneImages && gr.active() {
+		if err := prunePreviewImages(cfg, opts, gr, generated, assets, docs, started); err != nil {
+			opts.PruneLog.Step("IMAGE", "", "prune_warning", err.Error())
+		}
+	}
+	return Result{AttachmentHeaders: headers, EligibleRoutes: eligible, Pages: len(pages) + manualCount, OutDir: outDir, NextEmbargo: nextEmbargo, Generated: generated}, nil
 }
 
 // referencedStems is the set of generated-cache stems this build pointed at — AI image

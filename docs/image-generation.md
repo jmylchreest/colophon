@@ -845,6 +845,21 @@ equivalent (images are explicit `gen:` references), so `image.enabled` is purely
 
 ## Cleaning up the cache
 
+By default, `colophon serve` and `colophon build --env preview` clean up
+generated images after a successful build that includes drafts. This removes
+obsolete originals, masks, variants and their JSON sidecars from the project
+image cache. The build keeps the union of the files used by every post,
+including drafts and all recipes for a shared original. Audio is left alone.
+
+Use `--keep-generated-images` on either command to keep previous attempts
+while experimenting. Recreating a deleted original can cost another provider
+request. Use this option for a cache shared with another project.
+
+Cleanup skips incomplete previews, sites with different environment themes
+or image profiles, and caches outside the project. It only removes images
+with matching Colophon metadata. Production builds that exclude drafts
+leave the cache alone.
+
 `colophon doctor` reports cached generated assets that no content references any more (after
 an edited prompt, a changed style/model/voice, or a deleted post). `colophon doctor --prune`
 deletes them (and their sidecars).
