@@ -799,8 +799,10 @@ source_credit:
   url: https://github.com/jmylchreest/colophon/blob/main/docs/image-generation.md
 ```
 
-Place `{% include "layouts/source-credit.html" %}` where the credit belongs in the page
-template. The docs theme places it below the article. To change
-the wording or markup, add `layouts/source-credit.html` to your theme and use
-`source_credit.label` and `source_credit.url`. To omit the credit, leave out the include
-or provide an empty partial. Style the inherited markup with `.doc-source`.
+The bundled themes and the documentation site leave source credits hidden by default.
+To show a credit, place `{% include "layouts/source-credit.html" %}` in your page template
+where you want it to appear. The partial renders nothing when the label is absent.
+
+Style the credit with `.doc-source`. To change the wording or markup, add
+`layouts/source-credit.html` to your theme and use `source_credit.label` and
+`source_credit.url`.
