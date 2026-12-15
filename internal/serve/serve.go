@@ -1,6 +1,6 @@
 // Package serve runs a local preview server. It builds each environment of the first
 // site into its own tree and hosts them all under /<site>/<env>/, with an index at the
-// root. Page requests rebuild their environment first, a file watcher pushes a live-
+// root. Page requests refresh stale environments, a file watcher pushes a live-
 // reload over SSE, and editing colophon.yaml reloads the config (rebuilding the target
 // set and removing the serve trees of any environment that was deleted).
 package serve
@@ -32,9 +32,12 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 )
 
-// rebuildTTL bounds how stale a served tree can be: an HTML request reuses the last build
-// unless a watched file changed since (see markAllDirty) or the tree is older than this.
-const rebuildTTL = 2 * time.Second
+// A healthy watcher invalidates edits promptly. Keep a safety refresh for changes
+// outside watched trees, but don't rebuild the site on every leisurely navigation.
+const (
+	rebuildTTL = 2 * time.Second
+	watchedTTL = time.Minute
+)
 
 // reloadPath is the SSE endpoint; reloadScript (injected into pages) listens on it.
 const reloadPath = "/_colophon/reload"
@@ -70,18 +73,22 @@ type target struct {
 // independently (a slow env doesn't block another), the time of the last build for the TTL
 // check, and a dirty flag the watcher sets so the next request rebuilds promptly.
 type buildState struct {
-	mu        sync.Mutex // serialises this target's rebuilds; guards lastBuilt
-	headers   map[string]build.AttachmentHeaders
-	lastBuilt time.Time   // when build() last completed for this target
-	dirty     atomic.Bool // a watched file changed since lastBuilt → rebuild on next request
+	mu          sync.Mutex   // serialises this target's rebuilds; guards lastBuilt
+	view        sync.RWMutex // protects the published tree and its headers, never held during compilation
+	ready       bool
+	headers     map[string]build.AttachmentHeaders
+	nextEmbargo *time.Time
+	lastBuilt   time.Time   // when build() last completed for this target
+	dirty       atomic.Bool // a watched file changed since lastBuilt → rebuild on next request
 }
 
 // Server hosts the preview of every environment for the first configured site.
 type Server struct {
-	root     string
-	registry string // private per-user directory for live preview registrations
-	addr     string // set at ListenAndServe; used to derive each env's local base_url
-	log      *clog.Logger
+	KeepGeneratedImages bool // Disable automatic image cleanup before ListenAndServe.
+	root                string
+	registry            string // private per-user directory for live preview registrations
+	addr                string // set at ListenAndServe; used to derive each env's local base_url
+	log                 *clog.Logger
 
 	mu       sync.RWMutex // guards cfg, site, targets across config reloads
 	cfg      *config.Config
@@ -89,6 +96,7 @@ type Server struct {
 	showcase bool // inject the built-in /showcase/ page into every target
 	targets  []target
 
+	watching atomic.Bool
 	buildsMu sync.Mutex             // guards the builds map
 	builds   map[string]*buildState // per-target build state, keyed by target name
 
@@ -381,16 +389,71 @@ func (s *Server) build(t target, bs *buildState) error {
 	// This keeps feeds, sitemap, robots.txt, autodiscovery and on-page links all
 	// resolvable within the preview, instead of pointing at the configured base_url.
 	opts := t.opts
+	opts.PruneLog = s.log
+	opts.PruneImages = t.drafts && !s.KeepGeneratedImages
 	opts.BaseURL = "http://localhost" + port(s.addr) + strings.TrimSuffix(t.prefix, "/")
 	// build internals stay quiet here (no opts.Log) — serve emits one concise rebuilt line
 	// instead, so navigating doesn't replay the whole SOURCE/BUILD breakdown per request.
-	result, err := build.Run(cfg, opts)
+	// Build off to the side so a slow render cannot truncate a file a
+	// browser is reading. Keep staging outside serve/ (ReconcileDirs).
+	bs.dirty.Store(false)
+	result, err := bs.render(cfg, opts)
 	if err != nil {
+		bs.dirty.Store(true)
 		return err
 	}
-	bs.headers = result.AttachmentHeaders
+	bs.lastBuilt = time.Now()
+	bs.nextEmbargo = result.NextEmbargo
 	s.log.Detail("SERVE", "", "env", t.name, "rebuilt", true)
 	return nil
+}
+
+func (bs *buildState) render(cfg *config.Config, opts build.Options) (build.Result, error) {
+	if opts.OutDir == "" {
+		return build.Result{}, fmt.Errorf("empty preview output directory")
+	}
+	dest := opts.OutDir
+	parent := filepath.Dir(dest)
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return build.Result{}, err
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(parent), ".preview-")
+	if err != nil {
+		return build.Result{}, err
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(stage)
+		}
+	}()
+	opts.OutDir = filepath.Join(stage, "next")
+	result, err := build.Run(cfg, opts)
+	if err != nil {
+		return build.Result{}, err
+	}
+
+	bs.view.Lock()
+	defer bs.view.Unlock()
+	previous := filepath.Join(stage, "previous")
+	err = os.Rename(dest, previous)
+	moved := err == nil
+	if !moved && !os.IsNotExist(err) {
+		return build.Result{}, err
+	}
+	if err := os.Rename(opts.OutDir, dest); err != nil {
+		if moved {
+			if restore := os.Rename(previous, dest); restore != nil {
+				cleanup = false
+				return build.Result{}, fmt.Errorf("publish preview: %w (previous output saved in %s: %v)", err, previous, restore)
+			}
+		}
+		return build.Result{}, err
+	}
+	bs.headers = result.AttachmentHeaders
+	bs.ready = true
+	result.OutDir = dest
+	return result, nil
 }
 
 // forceBuild rebuilds t unconditionally (startup and config reload) and records the time.
@@ -398,12 +461,7 @@ func (s *Server) forceBuild(t target) error {
 	bs := s.buildStateFor(t.name)
 	bs.mu.Lock()
 	defer bs.mu.Unlock()
-	if err := s.build(t, bs); err != nil {
-		return err
-	}
-	bs.lastBuilt = time.Now()
-	bs.dirty.Store(false)
-	return nil
+	return s.build(t, bs)
 }
 
 // ensureBuilt rebuilds t only when needed: a watched file changed since the last build, the
@@ -411,17 +469,28 @@ func (s *Server) forceBuild(t target) error {
 // on disk — so browsing N pages no longer recompiles the whole site N times.
 func (s *Server) ensureBuilt(t target) error {
 	bs := s.buildStateFor(t.name)
-	bs.mu.Lock()
+	// An overlapping request can read the last complete tree. Only the
+	// first request after an edit waits for the rebuild it initiated.
+	if !bs.mu.TryLock() {
+		bs.view.RLock()
+		ready := bs.ready
+		bs.view.RUnlock()
+		if ready {
+			return nil
+		}
+		bs.mu.Lock()
+	}
 	defer bs.mu.Unlock()
-	if !bs.lastBuilt.IsZero() && !bs.dirty.Load() && time.Since(bs.lastBuilt) < rebuildTTL {
+	ttl := rebuildTTL
+	if s.watching.Load() {
+		ttl = watchedTTL
+	}
+	now := time.Now()
+	if !bs.dirty.Load() && now.Sub(bs.lastBuilt) < ttl &&
+		(bs.nextEmbargo == nil || now.Before(*bs.nextEmbargo)) {
 		return nil
 	}
-	if err := s.build(t, bs); err != nil {
-		return err
-	}
-	bs.lastBuilt = time.Now()
-	bs.dirty.Store(false)
-	return nil
+	return s.build(t, bs)
 }
 
 // markAllDirty flags every known target so its next request rebuilds (a watched file changed).
@@ -459,11 +528,11 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		rel := strings.TrimPrefix(r.URL.Path, t.prefix)
-		bs.mu.Lock()
+		bs.view.RLock()
 		h, override := bs.headers[rel]
-		bs.mu.Unlock()
 		if override {
 			f, err := os.Open(filepath.Join(t.opts.OutDir, filepath.FromSlash(rel)))
+			bs.view.RUnlock()
 			if err != nil {
 				http.NotFound(w, r)
 				return
@@ -483,24 +552,40 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			http.ServeContent(w, r, info.Name(), info.ModTime(), f)
 			return
 		}
+		bs.view.RUnlock()
 		if page {
-			s.servePage(w, r, t)
+			s.servePage(w, r, t, bs)
 			return
 		}
-		http.StripPrefix(base, http.FileServer(http.Dir(t.opts.OutDir))).ServeHTTP(w, r)
+		http.StripPrefix(base, http.FileServer(previewDir{http.Dir(t.opts.OutDir), bs})).ServeHTTP(w, r)
 		return
 	}
 	http.NotFound(w, r)
 }
 
+// Protect file opens during the two renames, without holding a lock
+// while streaming a large download to a slow browser.
+type previewDir struct {
+	http.Dir
+	state *buildState
+}
+
+func (d previewDir) Open(name string) (http.File, error) {
+	d.state.view.RLock()
+	defer d.state.view.RUnlock()
+	return d.Dir.Open(name)
+}
+
 // servePage serves an HTML document with the live-reload script injected.
-func (s *Server) servePage(w http.ResponseWriter, r *http.Request, t target) {
+func (s *Server) servePage(w http.ResponseWriter, r *http.Request, t target, bs *buildState) {
 	rel := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, t.prefix), "/")
 	fp := filepath.Join(t.opts.OutDir, filepath.FromSlash(rel))
 	if rel == "" || strings.HasSuffix(r.URL.Path, "/") {
 		fp = filepath.Join(fp, "index.html")
 	}
+	bs.view.RLock()
 	b, err := os.ReadFile(fp)
+	bs.view.RUnlock()
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -573,8 +658,17 @@ func (s *Server) watch(ctx context.Context) {
 		return
 	}
 	defer func() { _ = w.Close() }()
+	defer s.watching.Store(false)
+	reliable := true
+	watchDir := func(dir string) {
+		if err := addTree(w, dir); err != nil {
+			reliable = false
+			s.watching.Store(false)
+			s.log.Step("SERVE", "", "warning", "incomplete watch: "+err.Error())
+		}
+	}
 	for _, d := range []string{"content", "themes"} {
-		addTree(w, filepath.Join(s.root, d))
+		watchDir(filepath.Join(s.root, d))
 	}
 	watchManual := func() {
 		s.mu.RLock()
@@ -583,14 +677,17 @@ func (s *Server) watch(ctx context.Context) {
 		for _, site := range cfg.Sites {
 			if site.Documentation != nil {
 				if dir, err := cfg.DocumentationRoot(site); err == nil {
-					addTree(w, dir)
+					watchDir(dir)
 				}
 			}
 		}
 	}
 	watchManual()
 	configPath := filepath.Join(s.root, config.ConfigFile)
-	_ = w.Add(configPath)
+	if err := w.Add(configPath); err != nil {
+		reliable = false
+	}
+	s.watching.Store(reliable)
 
 	debounce := time.NewTimer(time.Hour)
 	debounce.Stop()
@@ -606,10 +703,12 @@ func (s *Server) watch(ctx context.Context) {
 			switch {
 			case filepath.Clean(ev.Name) == configPath:
 				configDirty = true
-				_ = w.Add(configPath) // re-add: editors often rename-replace on save
+				if err := w.Add(configPath); err != nil {
+					s.watching.Store(false)
+				}
 			case ev.Op&fsnotify.Create != 0:
 				if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() {
-					addTree(w, ev.Name)
+					watchDir(ev.Name)
 				}
 			}
 			debounce.Reset(150 * time.Millisecond)
@@ -622,10 +721,13 @@ func (s *Server) watch(ctx context.Context) {
 				s.markAllDirty() // the next page request rebuilds; until then serve the cache
 				s.broadcast()
 			}
-		case _, ok := <-w.Errors:
+		case err, ok := <-w.Errors:
 			if !ok {
 				return
 			}
+			s.watching.Store(false)
+			s.markAllDirty()
+			s.log.Step("SERVE", "", "warning", "watch error: "+err.Error())
 		}
 	}
 }
@@ -696,17 +798,27 @@ func (s *Server) broadcast() {
 // addTree watches dir and its subdirectories (fsnotify is non-recursive, so each dir is added
 // individually). Hidden directories (.git, .obsidian, …) are pruned: they hold no rendered
 // content and can be huge, so watching them would burn the inotify watch budget for nothing.
-func addTree(w *fsnotify.Watcher, dir string) {
+func addTree(w *fsnotify.Watcher, dir string) error {
+	var firstErr error
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			return nil
+		}
+		if !d.IsDir() {
 			return nil
 		}
 		if name := d.Name(); name != "." && strings.HasPrefix(name, ".") && p != dir {
 			return filepath.SkipDir
 		}
-		_ = w.Add(p)
+		if err := w.Add(p); err != nil && firstErr == nil {
+			firstErr = err
+		}
 		return nil
 	})
+	return firstErr
 }
 
 func injectReload(b []byte) []byte {

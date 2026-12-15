@@ -179,3 +179,87 @@ func TestAttachmentResponseOverrides(t *testing.T) {
 		t.Fatalf("stale disposition %q", got)
 	}
 }
+
+func TestPreviewCacheInvalidation(t *testing.T) {
+	root := t.TempDir()
+	post := filepath.Join(root, "note.md")
+	if err := os.WriteFile(post, []byte("---\ntitle: Note\ndate: 2025-01-01\n---\nHello."), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Root: root, Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}}, Sites: []core.Site{{ID: "demo", Title: "Demo", BaseURL: "https://example.test/"}}}
+	srv, err := New(cfg, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := srv.targets[0]
+	if err := srv.forceBuild(target); err != nil {
+		t.Fatal(err)
+	}
+	bs := srv.buildStateFor(target.name)
+	// Simulate a long render without relying on filesystem timing. Neither
+	// a page nor a static file should queue behind the renderer.
+	t.Run("concurrent readers", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(target.opts.OutDir, "test.css"), []byte("body{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		bs.mu.Lock()
+		defer bs.mu.Unlock()
+		for path, want := range map[string]string{"note/": "Hello.", "test.css": "body{}"} {
+			ch := make(chan *httptest.ResponseRecorder, 1)
+			go func() {
+				w := httptest.NewRecorder()
+				srv.route(w, httptest.NewRequest(http.MethodGet, target.prefix+path, nil))
+				ch <- w
+			}()
+			select {
+			case w := <-ch:
+				if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
+					t.Fatalf("%s returned %d without %q", path, w.Code, want)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s waited for active rebuild", path)
+			}
+		}
+	})
+	past := time.Now().Add(-time.Second)
+	future := time.Now().Add(time.Hour)
+	for _, tc := range []struct {
+		name            string
+		watching, dirty bool
+		age             time.Duration
+		embargo         *time.Time
+		rebuild         bool
+	}{
+		{"idle navigation", true, false, 3 * time.Second, &future, false},
+		{"watcher unavailable", false, false, 3 * time.Second, nil, true},
+		{"edit", true, true, 0, nil, true},
+		{"embargo expired", true, false, 0, &past, true},
+		{"safety refresh", true, false, watchedTTL, nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.watching.Store(tc.watching)
+			bs.dirty.Store(tc.dirty)
+			before := time.Now().Add(-tc.age)
+			bs.lastBuilt, bs.nextEmbargo = before, tc.embargo
+			if err := srv.ensureBuilt(target); err != nil {
+				t.Fatal(err)
+			}
+			if got := !bs.lastBuilt.Equal(before); got != tc.rebuild {
+				t.Fatalf("rebuilt = %t, want %t", got, tc.rebuild)
+			}
+		})
+	}
+	// A failed rebuild must leave this target dirty so a retry won't serve stale output.
+	srv.markAllDirty()
+	bad := target
+	bad.opts.OutDir = ""
+	if err := srv.ensureBuilt(bad); err == nil || !bs.dirty.Load() {
+		t.Fatal("failed build did not stay dirty")
+	}
+	if b, err := os.ReadFile(filepath.Join(target.opts.OutDir, "note", "index.html")); err != nil || !strings.Contains(string(b), "Hello.") {
+		t.Fatal("failed build damaged the published tree")
+	}
+	if err := srv.ensureBuilt(target); err != nil || bs.dirty.Load() {
+		t.Fatalf("retry failed: %v", err)
+	}
+}
