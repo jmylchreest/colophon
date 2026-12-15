@@ -14,6 +14,10 @@ Start with `colophon --version` and select the matching release of this manual. 
 
 [Generate speech and images locally](build/local-media/) with Piper or a command that reads from standard input.
 
+## Match an illustration to a theme
+
+[Follow one enamel kettle through three palettes](/guides/image-generation/#one-enamel-kettle-three-palettes). Choose variants for one image or a whole site and look up the tuning and edge settings.
+
 ## Prepare a publication
 
 [Check syndication targets](publishing/syndication/) before sending translated posts to another service. The dry run shows which post would go to which destination. Its results depend on your Colophon version.
