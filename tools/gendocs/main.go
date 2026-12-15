@@ -19,6 +19,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"flag"
 	"fmt"
 	"html"
@@ -131,7 +132,7 @@ type page struct {
 	desc        string
 	body        string
 	command     string // CLI help invocation for generated command pages
-	src         string // repo-relative source, for the header comment ("" = synthetic)
+	src         string // docs path or a description of the release history
 	releaseDate string
 	position    int
 	navPage     bool // type: page (nav menu) instead of type: doc (listed)
@@ -345,10 +346,12 @@ func render(p page, date string) string {
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.
 		fmt.Fprintf(&b, "date: %s\n", date)
 	}
-	if p.src != "" {
-		fmt.Fprintf(&b, "source_credit:\n  label: %s\n  url: %s\n", yamlString(p.src), yamlString(repoURL+"/blob/main/"+p.src))
-	} else if p.command != "" {
-		fmt.Fprintf(&b, "source_credit:\n  label: %s\n", yamlString(p.command))
+	// Release pages name a Git tag or history rather than a source file.
+	if label := cmp.Or(p.src, p.command); label != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n", yamlString(label))
+		if strings.HasPrefix(p.src, "docs/") {
+			fmt.Fprintf(&b, "  url: %s\n", yamlString(repoURL+"/blob/main/"+p.src))
+		}
 	}
 	b.WriteString("---\n")
 	src := "the colophon CLI"

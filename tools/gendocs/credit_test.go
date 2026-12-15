@@ -11,6 +11,8 @@ func TestGeneratedCredit(t *testing.T) {
 	for _, tc := range []struct{ source, command, link string }{
 		{"docs/content.md", "", repoURL + "/blob/main/docs/content.md"},
 		{"", "colophon build --help", ""},
+		{"Git release history", "", ""},
+		{"Git tag v0.0.48", "", ""},
 		{"", "", ""},
 	} {
 		doc := render(page{title: "Example", body: "Body", src: tc.source, command: tc.command}, "2026-01-01")
