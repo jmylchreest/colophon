@@ -35,6 +35,10 @@ func envRefs(raw []byte) []string {
 // scalar is read as an invalid escape and the parse fails. The quoting context is detected
 // per placeholder (see yamlEscape).
 func interpolateEnv(raw []byte) []byte {
+	return interpolateExcept(raw, nil)
+}
+
+func interpolateExcept(raw []byte, deferred map[string]bool) []byte {
 	locs := envPattern.FindAllSubmatchIndex(raw, -1)
 	if locs == nil {
 		return raw
@@ -43,6 +47,9 @@ func interpolateEnv(raw []byte) []byte {
 	prev := 0
 	for _, loc := range locs {
 		start, end := loc[0], loc[1]
+		if deferred[string(raw[start:end])] {
+			continue
+		}
 		name := raw[loc[2]:loc[3]]
 		var val []byte
 		if v, ok := os.LookupEnv(string(name)); ok {
