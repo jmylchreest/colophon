@@ -18,7 +18,8 @@ Follow [the storage setup](index.md#where-should-the-files-go) and add this entr
 ```yaml
 - id: media
   driver: tigris
-  bucket: field-notes-assets
+  variables:
+    bucket: field-notes-assets
   public_url: https://assets.example.org
   delete_orphaned: false
 ```

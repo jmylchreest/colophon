@@ -19,8 +19,9 @@ In `colophon.yaml`, use these publisher and environment settings.
 publishers:
   - id: web
     driver: git
-    repo: git@example.org:team/field-notes.git
-    branch: published
+    variables:
+      repo: git@example.org:team/field-notes.git
+      branch: published
     public_url: https://notes.example.org
 
 environments:

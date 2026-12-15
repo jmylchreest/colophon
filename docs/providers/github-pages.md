@@ -18,8 +18,9 @@ In `colophon.yaml`, use these publisher and environment settings.
 publishers:
   - id: web
     driver: github-pages
-    repo: https://github.com/owner/field-notes.git
-    branch: gh-pages
+    variables:
+      repo: https://github.com/owner/field-notes.git
+      branch: gh-pages
 
 environments:
   - name: production

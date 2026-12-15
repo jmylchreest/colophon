@@ -18,7 +18,8 @@ In `colophon.yaml`, use these publisher and environment settings.
 publishers:
   - id: web
     driver: command
-    command: ["rsync", "-az", "{dir}/", "deploy@example.org:/var/www/notes/"]
+    variables:
+      command: ["rsync", "-az", "{dir}/", "deploy@example.org:/var/www/notes/"]
     public_url: https://notes.example.org
 
 environments:
