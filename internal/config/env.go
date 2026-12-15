@@ -47,10 +47,12 @@ func interpolateExcept(raw []byte, deferred map[string]bool) []byte {
 	prev := 0
 	for _, loc := range locs {
 		start, end := loc[0], loc[1]
-		if deferred[string(raw[start:end])] {
+		// Protect every spelling of a credential, including references
+		// with defaults in other settings such as command arguments.
+		name := raw[loc[2]:loc[3]]
+		if deferred[string(name)] {
 			continue
 		}
-		name := raw[loc[2]:loc[3]]
 		var val []byte
 		if v, ok := os.LookupEnv(string(name)); ok {
 			val = []byte(v)

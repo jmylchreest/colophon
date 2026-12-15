@@ -56,6 +56,11 @@ func migrateLayer(m *yaml.Node, lines []string, changes *[]string) error {
 		if m.Anchor != "" || (vars != nil && vars.Anchor != "") {
 			return fmt.Errorf("line %d uses a shared YAML anchor, migrate this mapping manually", m.Line)
 		}
+		// A nested merge can already supply this key. Moving the legacy
+		// value into that map would reverse the precedence of the two.
+		if mappingValue(vars, "<<") != nil {
+			return fmt.Errorf("line %d inherits variables via a YAML merge, migrate this mapping manually", vars.Line)
+		}
 		if k.Value == "<<" || (!flow && ((vars != nil && (vars.Kind != yaml.MappingNode || vars.Style&yaml.FlowStyle != 0)) || strings.TrimSpace(lines[k.Line-1][:k.Column-1]) != "")) {
 			return fmt.Errorf("line %d has a mixed or merged mapping, move settings into variables manually", k.Line)
 		}

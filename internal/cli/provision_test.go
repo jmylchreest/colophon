@@ -148,3 +148,26 @@ func TestSharedStorageCredentialsWarning(t *testing.T) {
 		t.Fatal(r.warns)
 	}
 }
+
+func TestDoctorUnresolvedLocalRoute(t *testing.T) {
+	cfg := &config.Config{Sites: []core.Site{{Routing: []core.RouteRule{{Match: "assets/**", Publisher: "assets"}}}}, Publishers: []config.PublisherConfig{
+		{ID: "assets", Driver: "local", Settings: map[string]any{"path": "dist"}},
+		{ID: "web", Driver: "local", Settings: map[string]any{"path": "web"}},
+	}, Environments: []config.Environment{{Name: "demo", Publish: []string{"assets"}}}}
+	check := func() error { return inspectEnvironment(cfg, "demo", false, true, false) }
+	if err := check(); err == nil {
+		t.Error("no usable destination but doctor passed")
+	}
+	cfg.Environments[0].Publish = append(cfg.Environments[0].Publish, "web")
+	if err := check(); err == nil {
+		t.Error("inactive asset route missed")
+	}
+	cfg.Sites[0].Routing[0].BaseURL = "https://cdn.example.com"
+	if err := check(); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Environments[0].Publish = []string{"web"}
+	if err := check(); err != nil {
+		t.Fatal(err)
+	}
+}

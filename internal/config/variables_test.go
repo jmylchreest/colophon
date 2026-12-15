@@ -121,3 +121,54 @@ func TestModerniseDoesNotChangeSharedVariables(t *testing.T) {
 		t.Fatal("migration would add project to another publisher through YAML anchor")
 	}
 }
+
+func TestModernisePreservesInheritedVariable(t *testing.T) {
+	root := writeProject(t, `sites:
+  - id: test
+    theme: default
+    title: Test
+defaults: &defaults
+  account_id: nested
+publishers:
+  - id: web
+    driver: cloudflare-pages
+    account_id: flat
+    project: site
+    variables:
+      <<: *defaults
+`, "")
+	path := filepath.Join(root, ConfigFile)
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, apply := range []bool{false, true} {
+		if _, err := Modernise(root, apply); err == nil {
+			t.Error("must decline a nested YAML merge")
+		}
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatal("original config changed")
+	}
+}
+
+func TestDeferredCredentialByName(t *testing.T) {
+	t.Setenv("PRIVATE_TEST", "fake-credential-value")
+	t.Setenv("NON_SECRET", "example")
+	for _, suffix := range []string{"", ":-", ":-default"} {
+		raw := strings.Replace(varsYAML, "environments:", `  - id: custom
+    driver: command
+    variables:
+      command: ["example", "{env:PRIVATE_TEST`+suffix+`}", "{env:NON_SECRET:-}"]
+environments:`, 1)
+		c, err := Load(writeProject(t, raw, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		args := fmt.Sprint(c.Publishers[1].Settings["command"])
+		if strings.Contains(args, "fake-credential-value") || !strings.Contains(args, "{env:PRIVATE_TEST"+suffix+"}") || !strings.HasSuffix(args, " example]") {
+			t.Fatal("incorrect interpolation of credential or unrelated variable")
+		}
+	}
+}

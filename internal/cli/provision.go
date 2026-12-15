@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/jmylchreest/colophon/internal/config"
@@ -158,7 +159,7 @@ func (o inspection) run(ctx context.Context, targets []deployTarget) error {
 func (o *inspection) reportEndpoint(ctx context.Context, t deployTarget) error {
 	needsURL := false
 	for _, addr := range o.routes[t.id] {
-		if addr == "" {
+		if strings.TrimSpace(addr) == "" {
 			needsURL = true
 		}
 	}
@@ -168,6 +169,9 @@ func (o *inspection) reportEndpoint(ctx context.Context, t deployTarget) error {
 	}
 	c, ok := t.pub.(core.CanonicalURLer)
 	if !ok {
+		if needsURL && o.doctor {
+			return fmt.Errorf("%s: route inactive, configure route base_url for %s", t.id, t.driver)
+		}
 		return nil
 	}
 	probe, cancel := context.WithTimeout(ctx, 20*time.Second)

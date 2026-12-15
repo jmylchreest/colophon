@@ -52,10 +52,11 @@ func publisherEnv(raw []byte) ([]byte, error) {
 			}
 			marker, _ := v.(string)
 			ref := refs[marker]
-			if _, err := SecretName(ref); err != nil {
+			name, err := SecretName(ref)
+			if err != nil {
 				return fmt.Errorf("publisher %s: %w", key, err)
 			}
-			deferred[ref] = true
+			deferred[name] = true
 		}
 		return nil
 	}
