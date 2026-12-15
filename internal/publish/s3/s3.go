@@ -23,7 +23,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"strings"
 
 	"github.com/jmylchreest/colophon/internal/clog"
@@ -62,7 +61,7 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 
 	endpoint := get("endpoint")
 	region := get("region")
-	var accessKey, secretKey string
+	prefix := "AWS"
 	switch cfg.Driver {
 	case "tigris":
 		if endpoint == "" {
@@ -71,8 +70,7 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 		if region == "" {
 			region = "auto"
 		}
-		accessKey = publish.FirstEnv("TIGRIS_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID")
-		secretKey = publish.FirstEnv("TIGRIS_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY")
+		prefix = "TIGRIS"
 	default: // "s3"
 		if endpoint == "" {
 			return nil, fmt.Errorf("s3 publisher %q: 'endpoint' is required (e.g. https://s3.us-east-1.amazonaws.com)", cfg.ID)
@@ -80,10 +78,13 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 		if region == "" {
 			region = "us-east-1"
 		}
-		accessKey = os.Getenv("AWS_ACCESS_KEY_ID")
-		secretKey = os.Getenv("AWS_SECRET_ACCESS_KEY")
+
 	}
 
+	accessKey, secretKey, names, err := publish.ObjectKeys(cfg, prefix)
+	if err != nil {
+		return nil, err
+	}
 	deleteOrphaned := true
 	if v, ok := cfg.Settings["delete_orphaned"].(bool); ok {
 		deleteOrphaned = v
@@ -91,6 +92,7 @@ func New(root string, cfg config.PublisherConfig) (core.Publisher, error) {
 	s3 := s3common.New(endpoint, bucket, region, strings.TrimSpace(accessKey), strings.TrimSpace(secretKey))
 	s3.Name = cfg.ID
 	return &Publisher{
+		keyNames:       names,
 		id:             cfg.ID,
 		driver:         cfg.Driver,
 		s3:             s3,
@@ -110,6 +112,7 @@ func driverName(d string) string {
 }
 
 type Publisher struct {
+	keyNames       string
 	id             string
 	driver         string
 	s3             *s3common.Client
@@ -129,7 +132,10 @@ func (p *Publisher) ID() string { return p.id }
 
 func (p *Publisher) Driver() string { return driverName(p.driver) }
 
-func (p *Publisher) ensureCreds() error {
+// ObjectCredentialNames lets doctor detect shared accounts without reading key values.
+func (p *Publisher) ObjectCredentialNames() string { return p.keyNames }
+
+func (p *Publisher) CheckCredentials() error {
 	if p.s3.AccessKey == "" || p.s3.SecretKey == "" {
 		want := "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY"
 		if p.driver == "tigris" {
@@ -143,7 +149,7 @@ func (p *Publisher) ensureCreds() error {
 // Deployed lists the bucket into a key → ETag (MD5) manifest so the shared planner can diff the
 // tree against it: only new/changed objects upload, orphaned ones delete.
 func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return nil, false, err
 	}
 	state, err := p.s3.List(ctx)
@@ -161,7 +167,7 @@ func (p *Publisher) Protected(name string) bool {
 }
 
 func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (core.Result, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return core.Result{}, err
 	}
 	res, err := p.s3.CommitAttachments(ctx, tree, plan, p.deleteOrphaned)
@@ -219,7 +225,7 @@ const manifestKey = ".well-known/colophon.json"
 // WriteManifest records provenance at manifestKey so the bucket names its blog and links back
 // to the canonical site, sitemap and feeds. The object is public when the bucket is.
 func (p *Publisher) WriteManifest(ctx context.Context, m core.SiteManifest) error {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return err
 	}
 	if m.Generator == "" {
@@ -238,29 +244,38 @@ func (p *Publisher) WriteManifest(ctx context.Context, m core.SiteManifest) erro
 	return p.s3.Put(ctx, manifestKey, b)
 }
 
-// Provision creates the bucket if missing (`publish --create`); it's idempotent. It does not
-// make the bucket public — for Tigris that's a one-time dashboard setting (no data-plane API),
-// which keeps provisioning SDK-free; enable public access there, then set public_url.
+func (p *Publisher) InspectDestination(ctx context.Context) (core.Destination, error) {
+	if err := p.CheckCredentials(); err != nil {
+		return core.Destination{}, err
+	}
+	exists, err := p.s3.Head(ctx)
+	setup := "create bucket and request GET/HEAD CORS from any origin"
+	guidance := "Configure public delivery and DNS with your host or CDN, then set public_url."
+	keys := p.keyNames
+	return core.Destination{Credentials: keys, Name: p.s3.Bucket, Exists: exists, Setup: setup, Guidance: guidance}, err
+}
+
+// Provision configures new buckets only. An existing bucket may have a
+// deliberately restrictive public access or CORS policy.
 func (p *Publisher) Provision(ctx context.Context) (bool, error) {
-	if err := p.ensureCreds(); err != nil {
+	if err := p.CheckCredentials(); err != nil {
 		return false, err
 	}
 	exists, err := p.s3.Head(ctx)
 	if err != nil {
 		return false, err
 	}
-	created := false
-	if !exists {
-		if err := p.s3.Create(ctx, p.location); err != nil {
-			return false, err
-		}
-		created = true
+	if exists {
+		return false, nil
+	}
+	if err := p.s3.Create(ctx, p.location); err != nil {
+		return false, err
 	}
 	// Allow cross-origin GET so a routed search index / assets are fetchable from the site origin
-	// (<img> is CORS-exempt but fetch()/ES-module import are not). Runs for an existing bucket too;
+	// (<img> is CORS-exempt but fetch()/ES-module import are not).
 	// warn and continue on failure (a store may not support PutBucketCors).
 	if err := p.s3.PutCORS(ctx, []string{"*"}); err != nil && p.log != nil {
 		p.log.Step("PUBLISH", p.id, "warning", "could not set CORS policy (cross-origin fetch may fail): "+err.Error())
 	}
-	return created, nil
+	return true, nil
 }

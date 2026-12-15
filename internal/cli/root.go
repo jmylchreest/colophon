@@ -63,6 +63,7 @@ type CLI struct {
 	Deck          DeckCmd          `cmd:"" hidden:"" help:"(spike) Render a Markdown file to a self-contained, offline slide deck"`
 	NextBuildTime NextBuildTimeCmd `cmd:"" help:"Print the next pending publish_after timestamp (for CI scheduling)"`
 	Serve         ServeCmd         `cmd:"" help:"Serve every environment locally with live reload"`
+	Provision     ProvisionCmd     `cmd:"" help:"Inspect or create missing publisher destinations without deploying"`
 	Publish       PublishCmd       `cmd:"" help:"Build and deploy/mirror to publishers (gated)"`
 	Themes        ThemesCmd        `cmd:"" help:"List built-in themes or eject one to customise"`
 	Authors       AuthorsCmd       `cmd:"" aliases:"author" help:"List authors (the bylines) or show one"`

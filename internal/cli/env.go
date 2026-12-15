@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/publish"
 )
 
@@ -22,12 +23,24 @@ func (c *EnvCmd) Run() error {
 	for _, v := range cfg.EnvRefs {
 		set[v] = struct{}{}
 	}
-	drivers := make([]string, 0, len(cfg.Publishers))
-	for _, p := range cfg.Publishers {
-		drivers = append(drivers, p.Driver)
+	add := func(pc config.PublisherConfig) {
+		for _, v := range publish.PublisherEnv(pc) {
+			set[v] = struct{}{}
+		}
 	}
-	for _, v := range publish.DriverEnvVars(drivers) {
-		set[v] = struct{}{}
+	used := map[string]bool{}
+	for _, e := range cfg.Environments {
+		for _, id := range e.Publish {
+			if p := cfg.Publisher(id); p != nil {
+				used[id] = true
+				add(p.Merged(e.Overrides[id]))
+			}
+		}
+	}
+	for _, p := range cfg.Publishers {
+		if !used[p.ID] {
+			add(p)
+		}
 	}
 	out := make([]string, 0, len(set))
 	for v := range set {

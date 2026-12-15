@@ -64,7 +64,12 @@ func New(root string, cfg pubconfig.PublisherConfig) (core.Publisher, error) {
 	if email == "" {
 		email = "colophon@users.noreply.github.com"
 	}
+	token, _, err := publish.Credential(cfg, "api_token", "GITHUB_TOKEN", "GH_TOKEN", "GIT_TOKEN")
+	if err != nil {
+		return nil, err
+	}
 	return &publisher{
+		token:       token,
 		id:          cfg.ID,
 		driver:      cfg.Driver,
 		repo:        repo,
@@ -77,6 +82,7 @@ func New(root string, cfg pubconfig.PublisherConfig) (core.Publisher, error) {
 }
 
 type publisher struct {
+	token       string
 	id          string
 	driver      string // "git" or "github-pages" (the registered alias)
 	repo        string
@@ -151,7 +157,7 @@ func (p *publisher) Push(ctx context.Context, tree fs.FS) (core.Result, error) {
 		return core.Result{}, err
 	}
 
-	auth, err := authFor(p.repo)
+	auth, err := authFor(p.repo, p.token)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -230,10 +236,10 @@ func writeTree(tree fs.FS, dir string) (int, int64, error) {
 // authFor selects a go-git auth method from the remote URL: HTTPS uses a token from the
 // environment (GITHUB_TOKEN / GH_TOKEN / GIT_TOKEN) when present; an ssh remote uses the SSH
 // agent; a local path needs none.
-func authFor(repoURL string) (transport.AuthMethod, error) {
+func authFor(repoURL, tok string) (transport.AuthMethod, error) {
 	switch {
 	case strings.HasPrefix(repoURL, "http://"), strings.HasPrefix(repoURL, "https://"):
-		if tok := publish.FirstEnv("GITHUB_TOKEN", "GH_TOKEN", "GIT_TOKEN"); tok != "" {
+		if tok != "" {
 			return &githttp.BasicAuth{Username: "x-access-token", Password: tok}, nil
 		}
 		return nil, nil

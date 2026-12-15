@@ -144,7 +144,9 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	// Provisioning and URL discovery may hit the network and only matter for a real deploy,
 	// so both are skipped when gated.
 	if c.Create && !gated {
-		if err := provisionTargets(ctx, targets, name, log); err != nil {
+		opts := newInspection(cfg, env)
+		opts.apply = true
+		if err := opts.run(ctx, targets); err != nil {
 			return err
 		}
 	}
@@ -333,25 +335,6 @@ func openTargets(root string, cfg *config.Config, env *config.Environment, name 
 	return targets, nil
 }
 
-// provisionTargets creates any destination that supports it (e.g. a Pages project / R2
-// bucket) before deploying. It also lets a freshly created project report its canonical URL.
-func provisionTargets(ctx context.Context, targets []deployTarget, name string, log *clog.Logger) error {
-	for _, t := range targets {
-		prov, ok := t.pub.(core.Provisioner)
-		if !ok {
-			continue
-		}
-		created, err := prov.Provision(ctx)
-		if err != nil {
-			return fmt.Errorf("create %s: %w", t.id, err)
-		}
-		if created {
-			log.Step("PUBLISH", t.id, "env", name, "created", true)
-		}
-	}
-	return nil
-}
-
 // canonicalURLs memoises each target's CanonicalURL across one publish run: the env-level
 // base_url and every routing rule that points at the same publisher reuse the cached value
 // instead of re-hitting the backend (e.g. the Cloudflare API) once per lookup. A failed or
@@ -388,7 +371,12 @@ func resolveBaseURLs(ctx context.Context, cfg *config.Config, env *config.Enviro
 
 	baseURL := env.BaseURL
 	if baseURL == "" && !gated {
+		routesByTarget := newInspection(cfg, env).routes
 		for _, t := range targets {
+			// An asset-only destination cannot supply the website canonical URL.
+			if len(routesByTarget[t.id]) > 0 || (env.Primary != "" && env.Primary != t.id) {
+				continue
+			}
 			if u, ok := uc.get(t); ok {
 				baseURL = u
 				log.Step("PUBLISH", t.id, "env", name, "base_url", u, "via", t.driver)
