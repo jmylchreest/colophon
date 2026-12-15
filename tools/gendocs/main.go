@@ -19,6 +19,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"flag"
 	"fmt"
 	"html"
@@ -130,7 +131,8 @@ type page struct {
 	title       string
 	desc        string
 	body        string
-	src         string // repo-relative source, for the header comment ("" = synthetic)
+	command     string // CLI help invocation for generated command pages
+	src         string // docs path or a description of the release history
 	releaseDate string
 	position    int
 	navPage     bool // type: page (nav menu) instead of type: doc (listed)
@@ -343,6 +345,13 @@ func render(p page, date string) string {
 		fmt.Fprintf(&b, "tags: [%s]\n", yamlString(p.section))
 		// Synthetic: encodes index order (the list sorts date-desc), not a publication date.
 		fmt.Fprintf(&b, "date: %s\n", date)
+	}
+	// Release pages name a Git tag or history rather than a source file.
+	if label := cmp.Or(p.src, p.command); label != "" {
+		fmt.Fprintf(&b, "source_credit:\n  label: %s\n", yamlString(label))
+		if strings.HasPrefix(p.src, "docs/") {
+			fmt.Fprintf(&b, "  url: %s\n", yamlString(repoURL+"/blob/main/"+p.src))
+		}
 	}
 	b.WriteString("---\n")
 	src := "the colophon CLI"
@@ -793,6 +802,7 @@ func cliCommandPage(bin, top string, cmds []cliCmd) (page, error) {
 
 	return page{
 		out: "cli/" + top + ".md", metadata: commandNav(top),
+		command: "colophon " + top + " --help",
 		section: secCLI,
 		title:   "colophon " + top,
 		desc:    desc,
