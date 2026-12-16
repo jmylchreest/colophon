@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmylchreest/colophon/internal/publish/compat"
+
 	"lukechampine.com/blake3"
 
 	"github.com/jmylchreest/colophon/internal/clog"
@@ -351,4 +353,27 @@ func (p *Publisher) publications(history []deploymentInfo) []Publication {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedOn.After(out[j].CreatedOn) })
 	return out
+}
+
+// ReadManifest reads the immutable deployment for this branch, avoiding custom domains and their caches.
+func (p *Publisher) ReadManifest(ctx context.Context) ([]byte, error) {
+	exists, err := p.api.projectExists(ctx, p.accountID, p.project)
+	if err != nil || !exists {
+		return nil, err
+	}
+	history, err := p.api.listDeployments(ctx, p.accountID, p.project)
+	if err != nil {
+		return nil, err
+	}
+	var latest *deploymentInfo
+	for i := range history {
+		d := &history[i]
+		if d.Branch() == p.branch && d.LatestStage.Name == "deploy" && d.LatestStage.Status == "success" && (latest == nil || d.CreatedOn.After(latest.CreatedOn)) {
+			latest = d
+		}
+	}
+	if latest == nil {
+		return nil, nil
+	}
+	return compat.ReadURL(ctx, latest.URL)
 }

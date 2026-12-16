@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jmylchreest/colophon/internal/publish/compat"
+
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
@@ -132,3 +134,15 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 }
 
 func (p *Publisher) Invalidate(ctx context.Context, paths []string) error { return nil }
+
+func (p *Publisher) ReadManifest(context.Context) ([]byte, error) {
+	f, err := os.OpenInRoot(p.dest, compat.Path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return compat.Read(f)
+}

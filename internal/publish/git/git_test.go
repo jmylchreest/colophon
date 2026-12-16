@@ -11,6 +11,7 @@ import (
 
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
 func TestPushToLocalBareRepo(t *testing.T) {
@@ -129,5 +130,26 @@ func TestCanonicalURL(t *testing.T) {
 		if got != c.want {
 			t.Errorf("CanonicalURL(repo=%q public=%q) = %q, want %q", c.repo, c.public, got, c.want)
 		}
+	}
+}
+
+func TestReadManifest(t *testing.T) {
+	bare := t.TempDir()
+	if _, err := gogit.PlainInit(bare, true); err != nil {
+		t.Fatal(err)
+	}
+	p := &publisher{repo: bare, branch: "pages", author: "test", email: "test@example.com"}
+	if data, err := p.ReadManifest(t.Context()); err != nil || data != nil {
+		t.Fatal(string(data), err)
+	}
+	if _, err := p.Push(t.Context(), fstest.MapFS{compat.Path: {Data: []byte("hello")}}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := p.ReadManifest(t.Context()); err != nil || string(data) != "hello" {
+		t.Fatal(string(data), err)
+	}
+	p.branch = "missing"
+	if data, err := p.ReadManifest(t.Context()); err != nil || data != nil {
+		t.Fatal(string(data), err)
 	}
 }

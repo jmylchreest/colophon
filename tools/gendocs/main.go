@@ -210,7 +210,7 @@ func run(bin, site string) error {
 	if err != nil {
 		return err
 	}
-	pages = append(pages, refCfg)
+	pages = append(pages, refCfg, compatibilityPage())
 	history, err := releases(docsDir)
 	if err != nil {
 		return err

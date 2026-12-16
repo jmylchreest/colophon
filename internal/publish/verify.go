@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 	"github.com/jmylchreest/colophon/internal/retry"
 )
 
@@ -33,7 +34,7 @@ func VerifyAssets(ctx context.Context, tree fs.FS, assetURL func(string) string)
 	}
 	count := 0
 	err := fs.WalkDir(tree, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || name == compat.Path {
 			return err
 		}
 		raw := assetURL(name)

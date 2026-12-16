@@ -1,0 +1,6 @@
+# Append only when the deployed contract changes. See docs/publishing.md.
+formats:
+  - format: 1
+    minimum_writer: 1
+    introduced: v0.0.50
+    reason: Record publishing compatibility in the site manifest.

@@ -19,6 +19,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-git/go-git/v5/plumbing"
+
+	"github.com/jmylchreest/colophon/internal/publish/compat"
+
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing/object"
@@ -259,4 +263,49 @@ func authFor(repoURL, tok string) (transport.AuthMethod, error) {
 		}
 		return a, nil
 	}
+}
+
+// Read the branch directly. No checkout is needed to inspect one blob.
+func (p *publisher) ReadManifest(ctx context.Context) ([]byte, error) {
+	auth, err := authFor(p.repo, p.token)
+	if err != nil {
+		return nil, err
+	}
+	ref := plumbing.NewBranchReferenceName(p.branch)
+	// A shallow fetch can still contain every asset, so keep it off the heap.
+	dir, err := os.MkdirTemp("", "colophon-git-inspect-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	repo, err := gogit.PlainCloneContext(ctx, dir, true, &gogit.CloneOptions{
+		URL: p.repo, Auth: auth, ReferenceName: ref, SingleBranch: true, NoCheckout: true, Depth: 1, Tags: gogit.NoTags,
+	})
+	if errors.Is(err, transport.ErrEmptyRemoteRepository) || errors.Is(err, gogit.NoMatchingRefSpecError{}) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	head, err := repo.Head()
+	if err != nil {
+		return nil, err
+	}
+	commit, err := repo.CommitObject(head.Hash())
+	if err != nil {
+		return nil, err
+	}
+	file, err := commit.File(compat.Path)
+	if errors.Is(err, object.ErrFileNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	r, err := file.Reader()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	return compat.Read(r)
 }

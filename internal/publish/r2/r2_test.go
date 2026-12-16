@@ -2,6 +2,7 @@ package r2
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,33 +12,23 @@ import (
 	"testing/fstest"
 
 	"github.com/jmylchreest/colophon/internal/config"
-	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 	"github.com/jmylchreest/colophon/internal/publish/s3common"
 )
 
-func TestWriteManifest(t *testing.T) {
-	var body string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/.well-known/colophon.json") {
-			b, _ := io.ReadAll(r.Body)
-			body = string(b)
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(srv.Close)
-	p := &Publisher{
-		id: "r2", description: "blog.example.com assets", publicURL: "https://assets.example.com",
-		s3: &s3common.Client{Name: "r2", Bucket: "b", Endpoint: srv.URL, Region: "auto",
-			AccessKey: "AK", SecretKey: "SK", HTTPClient: srv.Client()},
-	}
-	err := p.WriteManifest(context.Background(), core.SiteManifest{
+func TestDescribeManifest(t *testing.T) {
+	p := &Publisher{description: "blog.example.com assets", publicURL: "https://assets.example.com", s3: &s3common.Client{Bucket: "b"}}
+	m := compat.SiteManifest{
 		Generator: "colophon", Site: "https://blog.example.com", Sitemap: "https://blog.example.com/sitemap.xml",
 		Feeds: map[string]string{"rss": "https://blog.example.com/rss.xml"},
-	})
+	}
+	p.DescribeManifest(&m)
+	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
+	body := string(data)
 	for _, want := range []string{
 		`"generator": "colophon"`,
 		`"site": "https://blog.example.com"`,

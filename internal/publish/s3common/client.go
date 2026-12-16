@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmylchreest/colophon/internal/publish/compat"
+
 	"github.com/jmylchreest/colophon/internal/core"
 )
 
@@ -334,4 +336,12 @@ func createBucketBody(location string) []byte {
 		return nil
 	}
 	return []byte("<CreateBucketConfiguration><LocationConstraint>" + location + "</LocationConstraint></CreateBucketConfiguration>")
+}
+
+func (c *Client) ReadManifest(ctx context.Context) ([]byte, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.objectPath(compat.Path), nil)
+	if err != nil {
+		return nil, err
+	}
+	return compat.Response(resp)
 }

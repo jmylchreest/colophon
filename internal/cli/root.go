@@ -78,7 +78,8 @@ type CLI struct {
 	Doctor        DoctorCmd        `cmd:"" help:"Validate the project config and report problems"`
 	Env           EnvCmd           `cmd:"" help:"List the environment variables this project uses"`
 
-	Version kong.VersionFlag `help:"Print version and exit"`
+	VersionInfo VersionCmd       `cmd:"" name:"version" help:"Show the software version and publishing compatibility"`
+	Version     kong.VersionFlag `help:"Print version and exit"`
 }
 
 // Execute parses arguments, runs the selected command, and returns an exit code.
