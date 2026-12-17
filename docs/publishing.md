@@ -52,7 +52,9 @@ when its minimum writer is 2. A format 1 writer stops before making changes.
 Upgrade Colophon if a publish stops. For an intentional rollback, first back
 up the destination and check which files and metadata the older writer might
 delete. Then run `colophon publish --env production --force-downgrade` for
-that environment. This overrides only the format check. Unreadable or malformed
+that environment. Incremental publishers keep the previous minimum until
+file transfer, orphan cleanup and any public asset checks succeed. A failed
+downgrade still requires an explicit override on retry. This overrides only the format check. Unreadable or malformed
 manifests still stop publication. Missing manifests and legacy Colophon
 provenance files are accepted. Upgrade CI runners too, since binaries released
 before this check cannot enforce it.
@@ -81,7 +83,8 @@ description or commit message.
 
 For a changed contract, append the next format to
 `internal/publish/compat/history.yaml` in the same change. Record the first
-stable release, the earliest safe writer and the reason. Leave prior entries
+stable release, the earliest safe writer and the reason. Each new format
+must target a later, unpublished release. Leave prior entries
 intact. Add regression tests and keep a minimal historical example only when
 needed to exercise a previous representation. Run the same check as CI with
 `go run ./tools/checkpublish -base origin/main -assessment unchanged`,

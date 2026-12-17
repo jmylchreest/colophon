@@ -56,6 +56,23 @@ environments:
 		t.Fatal(err)
 	}
 	write(dest, manifest(newer))
+	if err := os.Mkdir("last/index.html", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Run(); err == nil || !strings.Contains(err.Error(), "index.html") {
+		t.Fatalf("expected upload failure, got %v", err)
+	}
+	if data, err := os.ReadFile(dest); err != nil || string(data) != manifest(newer) {
+		t.Fatalf("failed downgrade changed guard: %s %v", data, err)
+	}
+	if err := os.Remove("last/index.html"); err != nil {
+		t.Fatal(err)
+	}
+	cmd.ForceDowngrade = false
+	if err := cmd.Run(); err == nil || !strings.Contains(err.Error(), "--force-downgrade") {
+		t.Fatalf("unguarded retry: %v", err)
+	}
+	cmd.ForceDowngrade = true
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}

@@ -74,7 +74,26 @@ func check(base, assessment string) error {
 			return err
 		}
 	}
-	return validate(old, compat.History(), assessment)
+	current := compat.History()
+	if err := validate(old, current, assessment); err != nil {
+		return err
+	}
+	tags, err := git("tag", "--list", "v*")
+	if err != nil {
+		return err
+	}
+	return checkReleases(current[len(old):], strings.Fields(tags))
+}
+
+func checkReleases(added []compat.Entry, tags []string) error {
+	for _, entry := range added {
+		for _, tag := range tags {
+			if tag == entry.Introduced || compat.NewerRelease(tag, entry.Introduced) {
+				return fmt.Errorf("format %d must target a release after %s", entry.Format, tag)
+			}
+		}
+	}
+	return nil
 }
 
 func sensitive(file string) bool {
@@ -82,7 +101,7 @@ func sensitive(file string) bool {
 		return false
 	}
 	return strings.HasPrefix(file, "internal/publish/") || strings.HasPrefix(file, "internal/cli/publish") ||
-		file == "internal/cli/compatibility.go" || file == "internal/cli/routing.go" || file == "internal/cli/webmention.go" ||
+		file == "tools/docversions/main.go" || file == "internal/cli/compatibility.go" || file == "internal/cli/routing.go" || file == "internal/cli/webmention.go" ||
 		file == "internal/core/route.go" || file == "internal/core/publisher.go" || file == "internal/core/attachment_headers.go" ||
 		strings.HasPrefix(file, "internal/build/attachment") || strings.HasPrefix(file, "internal/build/image_variant") ||
 		file == "internal/build/preview_images.go" || file == "internal/build/build.go" || file == "internal/build/imagegen.go"

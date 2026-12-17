@@ -267,3 +267,10 @@ func (p *Publisher) Provision(ctx context.Context) (bool, error) {
 	}
 	return true, nil
 }
+
+func (p *Publisher) WriteManifest(ctx context.Context, data []byte) error {
+	if err := p.CheckCredentials(); err != nil {
+		return err
+	}
+	return p.s3.Put(ctx, compat.Path, data)
+}

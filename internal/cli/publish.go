@@ -16,7 +16,6 @@ import (
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/profiling"
 	"github.com/jmylchreest/colophon/internal/publish"
-	"github.com/jmylchreest/colophon/internal/publish/compat"
 	"github.com/jmylchreest/colophon/internal/telemetry"
 	"github.com/jmylchreest/colophon/internal/websub"
 )
@@ -130,10 +129,10 @@ func hasRemote(cfg *config.Config, env *config.Environment) bool {
 
 // deployTarget is one opened publisher for an environment, with its config id and driver.
 type deployTarget struct {
-	id       string
-	driver   string
-	pub      core.Publisher
-	manifest *compat.SiteManifest
+	id         string
+	driver     string
+	pub        core.Publisher
+	deployment *publish.Deployment
 }
 
 // publishEnv builds one environment and deploys it. It orchestrates the focused steps —
@@ -466,16 +465,6 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 				log.Detail("PUBLISH", t.id, "env", name, "routed", router.Owns(t.id))
 			}
 		}
-		if t.manifest != nil {
-			data, err := t.manifest.Encode()
-			if err != nil {
-				return err
-			}
-			tree, err = compat.WithManifest(tree, data)
-			if err != nil {
-				return err
-			}
-		}
 		delivery := core.DeliveryTree{FS: tree, Scope: extraKeep, Headers: map[string]core.AttachmentHeaders{}, PublicPaths: map[string]string{}, PublicHosts: map[string]string{}}
 		for file, h := range headers {
 			if router.Active() && !router.Keep(t.id, file) || extraKeep != nil && !extraKeep(file) {
@@ -497,28 +486,24 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 		if len(delivery.Headers) > 0 && (t.driver == "local" || t.driver == "git" || t.driver == "github-pages") {
 			log.Step("PUBLISH", t.id, "headers", publish.HeaderSidecar, "action", "configure the static host to apply these response headers")
 		}
-		// A whole-tree destination (git branch, external deploy command) takes the entire tree
-		// at once — no incremental plan — so it is dispatched to Push instead of publish.Run.
-		var result core.Result
-		var err error
-		if gp, ok := t.pub.(core.TreePublisher); ok {
-			result, err = gp.Push(ctx, tree)
-		} else {
-			result, err = publish.Run(ctx, tree, t.pub)
+		var verify func() error
+		if router.Owns(t.id) && t.driver != "local" {
+			verify = func() error {
+				verified, err := publish.VerifyAssets(ctx, tree, router.AssetURL)
+				if err != nil {
+					return fmt.Errorf("publisher %s completed storage delivery but public verification failed: %w. Check the route URL, DNS, domain binding and public read permissions before retrying", t.id, err)
+				}
+				log.Step("PUBLISH", t.id, "env", name, "verified_public_assets", verified)
+				return nil
+			}
 		}
+		result, err := t.deployment.Deploy(ctx, delivery, verify)
 		if err != nil {
 			return fmt.Errorf("deploy %s: %w", t.id, err)
 		}
 		log.Step("PUBLISH", t.id, "env", name, "files", result.Total,
 			"uploaded", result.Uploaded, "deleted", result.Deleted, "bytes", result.Bytes,
 			"unchanged", result.Total-result.Uploaded)
-		if router.Owns(t.id) && t.driver != "local" {
-			verified, err := publish.VerifyAssets(ctx, tree, router.AssetURL)
-			if err != nil {
-				return fmt.Errorf("publisher %s completed storage delivery but public verification failed: %w. Check the route URL, DNS, domain binding and public read permissions before retrying", t.id, err)
-			}
-			log.Step("PUBLISH", t.id, "env", name, "verified_public_assets", verified)
-		}
 		if result.URL != "" {
 			log.Step("PUBLISH", t.id, "env", name, "url", result.URL)
 		}

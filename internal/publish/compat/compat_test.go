@@ -29,7 +29,7 @@ func TestHistoryValidation(t *testing.T) {
 	if _, err := Parse([]byte(first + next)); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"", first + first, first + next + next, first + "---\n{}", first + strings.Replace(next, "2", "3", 1), first + strings.Replace(next, "51", "49", 1), first + next + "  - {format: 3, minimum_writer: 1, introduced: v0.0.52, reason: Wrong}", strings.Replace(first, "writer", "writers", 1)} {
+	for _, bad := range []string{"", first + first, first + strings.Replace(next, "51", "50", 1), first + next + next, first + "---\n{}", first + strings.Replace(next, "2", "3", 1), first + strings.Replace(next, "51", "49", 1), first + next + "  - {format: 3, minimum_writer: 1, introduced: v0.0.52, reason: Wrong}", strings.Replace(first, "writer", "writers", 1)} {
 		if _, err := Parse([]byte(bad)); err == nil {
 			t.Errorf("accepted %q", bad)
 		}

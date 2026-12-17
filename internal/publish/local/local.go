@@ -95,7 +95,7 @@ func (p *Publisher) Hash(name string, b []byte) string { return publish.MD5Hex(b
 // several environments publishing to one directory don't prune each other's shards (the shards
 // are immutable and deduped; only each env's own manifest differs).
 func (p *Publisher) Protected(name string) bool {
-	return name == publish.HeaderSidecar || strings.HasPrefix(name, "_search/")
+	return name == compat.Path || name == publish.HeaderSidecar || strings.HasPrefix(name, "_search/")
 }
 
 // Put writes a file under dest, creating parent directories.
@@ -145,4 +145,8 @@ func (p *Publisher) ReadManifest(context.Context) ([]byte, error) {
 	}
 	defer func() { _ = f.Close() }()
 	return compat.Read(f)
+}
+
+func (p *Publisher) WriteManifest(_ context.Context, data []byte) error {
+	return publish.ReplaceMetadata(filepath.Join(p.dest, compat.Path), data)
 }

@@ -16,9 +16,12 @@ import (
 	"strings"
 
 	"github.com/jmylchreest/colophon/internal/build"
+	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
+	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
 	"github.com/jmylchreest/colophon/internal/publish/cloudflare"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 	_ "github.com/jmylchreest/colophon/internal/source/mddir"
 )
 
@@ -157,7 +160,18 @@ func deploy() error {
 	if _, err := os.Stat(output + "/versions.json"); err != nil {
 		return err
 	}
-	result, err := publish.Run(context.Background(), os.DirFS(output), p)
+	return publishManual(context.Background(), cfg, p)
+}
+
+func publishManual(ctx context.Context, cfg *config.Config, p core.Publisher) error {
+	deployment, err := publish.Preflight(ctx, p, compat.BuildVersion(), false, false, clog.New(clog.Options{}))
+	if err != nil {
+		return err
+	}
+	if len(cfg.Sites) > 0 {
+		deployment.Manifest.Site = cfg.Sites[0].BaseURL
+	}
+	result, err := deployment.Deploy(ctx, core.DeliveryTree{FS: os.DirFS(output)}, nil)
 	if err == nil {
 		fmt.Println(result.URL)
 	}

@@ -24,3 +24,15 @@ func TestAssessment(t *testing.T) {
 		}
 	}
 }
+
+func TestReleasedFormat(t *testing.T) {
+	added := []compat.Entry{{Introduced: "v0.0.50"}}
+	for _, tag := range []string{"v0.0.50", "v0.0.100"} {
+		if checkReleases(added, []string{tag}) == nil {
+			t.Fatal(tag)
+		}
+	}
+	if err := checkReleases(added, []string{"v0.0.49", "v0.0.50-dev.1"}); err != nil {
+		t.Fatal(err)
+	}
+}

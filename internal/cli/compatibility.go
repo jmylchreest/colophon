@@ -10,7 +10,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/build"
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
-	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/publish"
 	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
@@ -46,7 +46,8 @@ func (c *PublishCmd) preflight(ctx context.Context, root string, cfg *config.Con
 		if !env.Gated() || c.AllowPublish {
 			for i := range targets {
 				t := &targets[i]
-				if err := c.checkTarget(ctx, t, log); err != nil {
+				t.deployment, err = publish.Preflight(ctx, t.pub, resolveVersion(), c.ForceDowngrade, c.mentionsOnly, log)
+				if err != nil {
 					return nil, fmt.Errorf("environment %s publisher %s: %w", name, t.id, err)
 				}
 			}
@@ -56,63 +57,12 @@ func (c *PublishCmd) preflight(ctx context.Context, root string, cfg *config.Con
 	return groups, nil
 }
 
-func (c *PublishCmd) checkTarget(ctx context.Context, t *deployTarget, log *clog.Logger) error {
-	if c.mentionsOnly {
-		_, whole := t.pub.(core.TreePublisher)
-		if whole || t.driver == "cloudflare-pages" {
-			return fmt.Errorf("partial publish would replace the whole deployment, use a full publish")
-		}
-	}
-	var data []byte
-	var err error
-	if reader, ok := t.pub.(compat.Reader); ok {
-		data, err = reader.ReadManifest(ctx)
-	} else if t.driver == "command" {
-		base, e := t.pub.(core.CanonicalURLer).CanonicalURL(ctx)
-		if e != nil {
-			return e
-		}
-		if base == "" {
-			log.Step("PUBLISH", t.id, "warning", "command has no public_url, cannot check publishing compatibility")
-		} else {
-			data, err = compat.ReadURL(ctx, base)
-		}
-	} else {
-		return fmt.Errorf("publisher cannot check compatibility")
-	}
-	if err != nil {
-		return fmt.Errorf("read %s: %w", compat.Path, err)
-	}
-	remote, err := compat.Decode(data)
-	if err != nil {
-		return fmt.Errorf("invalid %s: %w", compat.Path, err)
-	}
-	current := compat.Current()
-	running := resolveVersion()
-	if !remote.Allows(current.Format) {
-		msg := fmt.Sprintf("published by Colophon %s (format %d), requires minimum_writer %d, running %s (format %d)", remote.Version, remote.Format, remote.MinimumWriter, running, current.Format)
-		if !c.ForceDowngrade {
-			return fmt.Errorf("%s. Upgrade Colophon or use --force-downgrade only if you accept possible data loss", msg)
-		}
-		log.Step("PUBLISH", t.id, "warning", "forcing incompatible downgrade: "+msg)
-	} else if remote.Format > current.Format || compat.NewerRelease(remote.Version, running) {
-		log.Step("PUBLISH", t.id, "warning", "site published by a newer compatible writer", "version", remote.Version, "format", remote.Format)
-	}
-	if !c.mentionsOnly {
-		t.manifest = remote.Next(running)
-		if d, ok := t.pub.(compat.Describer); ok {
-			d.DescribeManifest(t.manifest)
-		}
-	}
-	return nil
-}
-
 func setProvenance(targets []deployTarget, cfg *config.Config, siteURL string) {
 	if siteURL == "" || len(cfg.Sites) == 0 {
 		return
 	}
 	for _, t := range targets {
-		if m := t.manifest; m != nil {
+		if m := t.deployment.Manifest; m != nil {
 			m.Site = siteURL
 			m.Sitemap = strings.TrimRight(siteURL, "/") + "/sitemap.xml"
 			m.Feeds = build.FeedURLs(cfg.Sites[0], siteURL)

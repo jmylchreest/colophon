@@ -62,7 +62,7 @@ func Parse(data []byte) ([]Entry, error) {
 	var last [3]int
 	for i, e := range doc.Formats {
 		v, ok := releaseParts(e.Introduced)
-		if !ok || slices.Compare(v[:], last[:]) < 0 {
+		if !ok || i > 0 && slices.Compare(v[:], last[:]) <= 0 {
 			return nil, fmt.Errorf("invalid or out-of-order release %q", e.Introduced)
 		}
 		if e.Format != i+1 || e.MinimumWriter < minimum || e.MinimumWriter > e.Format || strings.TrimSpace(e.Reason) == "" {
