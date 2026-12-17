@@ -177,3 +177,19 @@ func TestPutCORS(t *testing.T) {
 		}
 	}
 }
+
+func TestReadPublishingManifest(t *testing.T) {
+	for _, code := range []int{200, 403, 404, 500} {
+		c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "GET" || r.URL.Path != "/b/.well-known/colophon.json" || r.Header.Get("Authorization") == "" {
+				t.Errorf("unexpected GET %v", r.URL)
+			}
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte("data"))
+		})
+		data, err := c.ReadManifest(t.Context())
+		if (err != nil) != (code == 403 || code == 500) || code == 404 && data != nil || code == 200 && string(data) != "data" {
+			t.Errorf("status %d: %s %v", code, data, err)
+		}
+	}
+}

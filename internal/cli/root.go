@@ -6,9 +6,10 @@ package cli
 import (
 	"fmt"
 	"os"
-	"runtime/debug"
 
 	"github.com/alecthomas/kong"
+
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
 // version is overridden at build time via -ldflags "-X ...cli.version=..." (the CI/justfile
@@ -24,34 +25,7 @@ func resolveVersion() string {
 	if version != "dev" && version != "" {
 		return version
 	}
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return version
-	}
-	if v := info.Main.Version; v != "" && v != "(devel)" {
-		return v // installed at a tagged version via the module proxy
-	}
-	var rev string
-	var dirty bool
-	for _, s := range info.Settings {
-		switch s.Key {
-		case "vcs.revision":
-			rev = s.Value
-		case "vcs.modified":
-			dirty = s.Value == "true"
-		}
-	}
-	if rev != "" {
-		if len(rev) > 12 {
-			rev = rev[:12]
-		}
-		v := "dev-" + rev
-		if dirty {
-			v += "-dirty"
-		}
-		return v
-	}
-	return version
+	return compat.BuildVersion()
 }
 
 // CLI is the root command tree.
@@ -78,7 +52,8 @@ type CLI struct {
 	Doctor        DoctorCmd        `cmd:"" help:"Validate the project config and report problems"`
 	Env           EnvCmd           `cmd:"" help:"List the environment variables this project uses"`
 
-	Version kong.VersionFlag `help:"Print version and exit"`
+	VersionInfo VersionCmd       `cmd:"" name:"version" help:"Show the software version and publishing compatibility"`
+	Version     kong.VersionFlag `help:"Print version and exit"`
 }
 
 // Execute parses arguments, runs the selected command, and returns an exit code.

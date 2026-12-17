@@ -15,7 +15,7 @@ package r2
 
 import (
 	"context"
-	"encoding/json"
+
 	"fmt"
 	"io/fs"
 
@@ -25,6 +25,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 	"github.com/jmylchreest/colophon/internal/publish/s3common"
 )
 
@@ -189,31 +190,15 @@ func (p *Publisher) CanonicalURL(ctx context.Context) (string, error) {
 	return p.resolvePublicURL(ctx)
 }
 
-// manifestKey is the object key for the provenance manifest. A private-use well-known URI
-// (RFC 8615): unregistered, but the namespace signals discoverable origin metadata.
-const manifestKey = ".well-known/colophon.json"
-
-// WriteManifest records provenance at manifestKey so the bucket names its blog and links
-// back to the canonical site, sitemap and feeds — turning an anonymous bucket into a
-// self-describing one. The object is public when the bucket is.
-func (p *Publisher) WriteManifest(ctx context.Context, m core.SiteManifest) error {
+func (p *Publisher) ReadManifest(ctx context.Context) ([]byte, error) {
 	if err := p.CheckCredentials(); err != nil {
-		return err
+		return nil, err
 	}
-	if m.Generator == "" {
-		m.Generator = "colophon"
-	}
-	doc := struct {
-		core.SiteManifest
-		Description string `json:"description,omitempty"`
-		Bucket      string `json:"bucket"`
-		PublicURL   string `json:"public_url,omitempty"`
-	}{m, p.description, p.s3.Bucket, p.publicURL}
-	b, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return err
-	}
-	return p.s3.Put(ctx, manifestKey, b)
+	return p.s3.ReadManifest(ctx)
+}
+
+func (p *Publisher) DescribeManifest(m *compat.SiteManifest) {
+	m.Description, m.Bucket, m.PublicURL = p.description, p.s3.Bucket, p.publicURL
 }
 
 func (p *Publisher) InspectDestination(ctx context.Context) (core.Destination, error) {
@@ -275,4 +260,11 @@ func (p *Publisher) Provision(ctx context.Context) (bool, error) {
 		p.log.Step("PUBLISH", p.id, "warning", "could not set CORS policy (cross-origin fetch of routed search/assets may fail): "+err.Error())
 	}
 	return true, nil
+}
+
+func (p *Publisher) WriteManifest(ctx context.Context, data []byte) error {
+	if err := p.CheckCredentials(); err != nil {
+		return err
+	}
+	return p.s3.Put(ctx, compat.Path, data)
 }

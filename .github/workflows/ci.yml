@@ -11,6 +11,7 @@ on:
       - "docs/**"
       - "**.md"
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -26,12 +27,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
+
+      - name: Check publishing compatibility
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          DESCRIPTION: ${{ github.event.pull_request.body }}
+        run: go run ./tools/checkpublish -base "$BASE" -assessment "$DESCRIPTION"
 
       - name: Verify dependencies
         run: go mod verify

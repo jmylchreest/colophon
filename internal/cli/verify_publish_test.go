@@ -10,6 +10,8 @@ import (
 
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/publish"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 	"github.com/jmylchreest/colophon/internal/publish/local"
 	"github.com/jmylchreest/colophon/internal/telemetry"
 )
@@ -26,12 +28,26 @@ func TestPublicAssetFailureStopsPageDeployment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	t.Chdir(root)
+	future := `{"generator":"colophon","version":"future","format":999,"minimum_writer":999}`
 	target := func(id, driver string) deployTarget {
 		pub, err := local.New(root, config.PublisherConfig{ID: id, Settings: map[string]any{"path": id}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return deployTarget{id: id, driver: driver, pub: pub}
+		if id == "assets" {
+			if err := os.MkdirAll("assets/.well-known", 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile("assets/"+compat.Path, []byte(future), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		deployment, err := publish.Preflight(t.Context(), pub, "test", true, false, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return deployTarget{id: id, driver: driver, pub: pub, deployment: deployment}
 	}
 	pages, assets := target("pages", "local"), target("assets", "cloudflare-r2")
 	env := &config.Environment{Publish: []string{"pages", "assets"}}
@@ -52,6 +68,9 @@ func TestPublicAssetFailureStopsPageDeployment(t *testing.T) {
 	// The second attempt has no new uploads, but readers still cannot reach the object.
 	for range 2 {
 		err := run(403)
+		if data, e := os.ReadFile("assets/" + compat.Path); e != nil || string(data) != future {
+			t.Fatal("failed asset verification lowered minimum", e)
+		}
 		if err == nil || !strings.Contains(err.Error(), "basil.webp returned HTTP 403") {
 			t.Fatalf("expected a public delivery error, got %v", err)
 		}
@@ -64,6 +83,9 @@ func TestPublicAssetFailureStopsPageDeployment(t *testing.T) {
 	}
 	if err := run(206); err != nil {
 		t.Fatal(err)
+	}
+	if data, e := os.ReadFile("assets/" + compat.Path); e != nil || string(data) == future {
+		t.Fatal("successful verification did not finalise downgrade", e)
 	}
 	if _, err := os.Stat(filepath.Join(root, "pages", "index.html")); err != nil {
 		t.Fatal(err)

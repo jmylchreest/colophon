@@ -26,10 +26,11 @@ type WebmentionCmd struct {
 // whole thing: it fetches into the cache, then deploys only the _mentions/ prefix. Run it on a
 // schedule (cron) so asset-mode responses stay fresh between content builds.
 type WebmentionPublishCmd struct {
-	Env          string `help:"Environment to refresh mentions on" default:"production"`
-	AllowPublish bool   `help:"Deploy environments that set allow_publish: false"`
-	Domain       string `help:"Domain to fetch mentions for (default: the site base_url host)"`
-	Verbose      bool   `short:"v" help:"Log each step"`
+	ForceDowngrade bool   `help:"Allow an incompatible publishing format downgrade, risking data loss"`
+	Env            string `help:"Environment to refresh mentions on" default:"production"`
+	AllowPublish   bool   `help:"Deploy environments that set allow_publish: false"`
+	Domain         string `help:"Domain to fetch mentions for (default: the site base_url host)"`
+	Verbose        bool   `short:"v" help:"Log each step"`
 }
 
 func (c *WebmentionPublishCmd) Run() error {
@@ -37,7 +38,7 @@ func (c *WebmentionPublishCmd) Run() error {
 	if err := fetch.Run(); err != nil {
 		return err
 	}
-	pub := &PublishCmd{Env: []string{c.Env}, AllowPublish: c.AllowPublish, Verbose: c.Verbose, mentionsOnly: true}
+	pub := &PublishCmd{Env: []string{c.Env}, AllowPublish: c.AllowPublish, Verbose: c.Verbose, mentionsOnly: true, ForceDowngrade: c.ForceDowngrade}
 	return pub.Run()
 }
 

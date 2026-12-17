@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
 var stableTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -94,6 +96,11 @@ func releases(dir string) ([]release, error) {
 				return nil, err
 			}
 		}
+		for _, e := range compat.History() {
+			if e.Introduced == tag {
+				notes += fmt.Sprintf("\n\n## Publishing compatibility\n\nFormat %d requires writer format %d or later (%s). %s", e.Format, e.MinimumWriter, e.MinimumRelease(), e.Reason)
+			}
+		}
 		result = append(result, release{tag, date, notes})
 	}
 	return result, nil
@@ -137,4 +144,14 @@ func releasePage(r release, position int, links map[string]string) page {
 		out: "releases/" + slug + ".md", title: "Colophon " + r.tag,
 		body: body, src: "Git tag " + r.tag, releaseDate: r.date, position: position,
 	}
+}
+
+func compatibilityPage() page {
+	var b strings.Builder
+	b.WriteString("Each release inherits the most recent publishing format. The minimum writer is the oldest format that can safely update that deployment. Run `colophon publish compatibility` to inspect your installed binary.\n\n")
+	b.WriteString("| Format | Introduced | Minimum writer | Earliest release | Change |\n|---|---|---|---|---|\n")
+	for _, e := range compat.History() {
+		fmt.Fprintf(&b, "| %d | %s | %d | %s | %s |\n", e.Format, e.Introduced, e.MinimumWriter, e.MinimumRelease(), strings.ReplaceAll(e.Reason, "|", "\\|"))
+	}
+	return page{out: "reference/publishing-compatibility.md", section: secReference, title: "Publishing compatibility", desc: "Check which Colophon releases can update an existing site.", src: "internal/publish/compat/history.yaml", body: b.String()}
 }

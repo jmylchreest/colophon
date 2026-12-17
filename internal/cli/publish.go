@@ -24,7 +24,9 @@ import (
 // own overrides and deployed to its publishers; a gated environment (allow_publish:
 // false) is skipped unless --allow-publish is passed.
 type PublishCmd struct {
-	Env             []string `help:"Environment to publish; repeat for several" required:""`
+	Action          string   `arg:"" optional:"" default:"deploy" enum:"deploy,compatibility" help:"Use compatibility to show the publishing format history"`
+	ForceDowngrade  bool     `help:"Allow an incompatible publishing format downgrade, risking data loss"`
+	Env             []string `help:"Environment to publish; repeat for several"`
 	AllowPublish    bool     `help:"Deploy environments that set allow_publish: false"`
 	Create          bool     `help:"Create the destination (e.g. a Pages project) if it doesn't exist"`
 	GenerateAI      bool     `name:"generate-ai" help:"Generate uncached AI media (gen: images and TTS audio) via the configured providers before deploying"`
@@ -40,6 +42,12 @@ type PublishCmd struct {
 }
 
 func (c *PublishCmd) Run() error {
+	if c.Action == "compatibility" {
+		return printCompatibility()
+	}
+	if len(c.Env) == 0 {
+		return fmt.Errorf("publish requires --env")
+	}
 	defer profiling.Capture(c.Pprof)()
 	root, err := findRoot()
 	if err != nil {
@@ -62,9 +70,13 @@ func (c *PublishCmd) Run() error {
 	}
 
 	ctx := context.Background()
+	groups, err := c.preflight(ctx, root, cfg, log)
+	if err != nil {
+		return err
+	}
 	var summary []summaryRow
-	for _, name := range c.Env {
-		if err := c.publishEnv(ctx, root, cfg, name, log, &summary); err != nil {
+	for i, name := range c.Env {
+		if err := c.publishEnv(ctx, root, cfg, name, groups[i], log, &summary); err != nil {
 			return err
 		}
 	}
@@ -117,15 +129,16 @@ func hasRemote(cfg *config.Config, env *config.Environment) bool {
 
 // deployTarget is one opened publisher for an environment, with its config id and driver.
 type deployTarget struct {
-	id     string
-	driver string
-	pub    core.Publisher
+	id         string
+	driver     string
+	pub        core.Publisher
+	deployment *publish.Deployment
 }
 
 // publishEnv builds one environment and deploys it. It orchestrates the focused steps —
-// openTargets, provisionTargets, resolveBaseURLs, build, deployAll, writeManifests — so each
+// provisionTargets, resolveBaseURLs, build, deployAll — so each
 // piece stays small and the precedence/gating rules read top-to-bottom.
-func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Config, name string, log *clog.Logger, summary *[]summaryRow) error {
+func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Config, name string, targets []deployTarget, log *clog.Logger, summary *[]summaryRow) error {
 	env := cfg.Environment(name)
 	if env == nil {
 		return unknownEnvErr(cfg, name)
@@ -135,10 +148,6 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 	tel := telemetryFor(cfg, name, root)
 	defer tel.Flush()
 
-	targets, err := openTargets(root, cfg, env, name, log)
-	if err != nil {
-		return err
-	}
 	gated := env.Gated() && !c.AllowPublish
 
 	// Provisioning and URL discovery may hit the network and only matter for a real deploy,
@@ -222,6 +231,7 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 			break
 		}
 	}
+	setProvenance(targets, cfg, siteURL)
 	start := len(*summary)
 	if err := deployAll(ctx, env, name, targets, routes, outDir, siteURL, log, summary, tel, extraKeep, built.AttachmentHeaders); err != nil {
 		return err
@@ -245,7 +255,6 @@ func (c *PublishCmd) publishEnv(ctx context.Context, root string, cfg *config.Co
 				break
 			}
 		}
-		writeManifests(ctx, cfg, targets, name, siteURL, log)
 		pingWebSubHubs(ctx, cfg, siteURL, log)
 	}
 	return nil
@@ -330,7 +339,7 @@ func openTargets(root string, cfg *config.Config, env *config.Environment, name 
 		if a, ok := pub.(clog.Aware); ok {
 			a.SetLogger(log)
 		}
-		targets = append(targets, deployTarget{pubID, pc.Driver, pub})
+		targets = append(targets, deployTarget{id: pubID, driver: pc.Driver, pub: pub})
 	}
 	return targets, nil
 }
@@ -477,28 +486,24 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 		if len(delivery.Headers) > 0 && (t.driver == "local" || t.driver == "git" || t.driver == "github-pages") {
 			log.Step("PUBLISH", t.id, "headers", publish.HeaderSidecar, "action", "configure the static host to apply these response headers")
 		}
-		// A whole-tree destination (git branch, external deploy command) takes the entire tree
-		// at once — no incremental plan — so it is dispatched to Push instead of publish.Run.
-		var result core.Result
-		var err error
-		if gp, ok := t.pub.(core.TreePublisher); ok {
-			result, err = gp.Push(ctx, tree)
-		} else {
-			result, err = publish.Run(ctx, tree, t.pub)
+		var verify func() error
+		if router.Owns(t.id) && t.driver != "local" {
+			verify = func() error {
+				verified, err := publish.VerifyAssets(ctx, tree, router.AssetURL)
+				if err != nil {
+					return fmt.Errorf("publisher %s completed storage delivery but public verification failed: %w. Check the route URL, DNS, domain binding and public read permissions before retrying", t.id, err)
+				}
+				log.Step("PUBLISH", t.id, "env", name, "verified_public_assets", verified)
+				return nil
+			}
 		}
+		result, err := t.deployment.Deploy(ctx, delivery, verify)
 		if err != nil {
 			return fmt.Errorf("deploy %s: %w", t.id, err)
 		}
 		log.Step("PUBLISH", t.id, "env", name, "files", result.Total,
 			"uploaded", result.Uploaded, "deleted", result.Deleted, "bytes", result.Bytes,
 			"unchanged", result.Total-result.Uploaded)
-		if router.Owns(t.id) && t.driver != "local" {
-			verified, err := publish.VerifyAssets(ctx, tree, router.AssetURL)
-			if err != nil {
-				return fmt.Errorf("publisher %s completed storage delivery but public verification failed: %w. Check the route URL, DNS, domain binding and public read permissions before retrying", t.id, err)
-			}
-			log.Step("PUBLISH", t.id, "env", name, "verified_public_assets", verified)
-		}
 		if result.URL != "" {
 			log.Step("PUBLISH", t.id, "env", name, "url", result.URL)
 		}
@@ -517,30 +522,4 @@ func deployAll(ctx context.Context, env *config.Environment, name string, target
 		}
 	}
 	return nil
-}
-
-// writeManifests records provenance on publishers that support it (e.g. an object store
-// writing .well-known/colophon.json), so a destination names its blog and links back to the
-// canonical site. Only with a public site URL, and best-effort (a failure only warns).
-func writeManifests(ctx context.Context, cfg *config.Config, targets []deployTarget, name, siteURL string, log *clog.Logger) {
-	if siteURL == "" || len(cfg.Sites) == 0 {
-		return
-	}
-	manifest := core.SiteManifest{
-		Generator: "colophon",
-		Site:      siteURL,
-		Sitemap:   strings.TrimRight(siteURL, "/") + "/sitemap.xml",
-		Feeds:     build.FeedURLs(cfg.Sites[0], siteURL),
-	}
-	for _, t := range targets {
-		mw, ok := t.pub.(core.ManifestWriter)
-		if !ok {
-			continue
-		}
-		if err := mw.WriteManifest(ctx, manifest); err != nil {
-			log.Step("PUBLISH", t.id, "env", name, "manifest_warning", err.Error())
-		} else {
-			log.Detail("PUBLISH", t.id, "env", name, "manifest", "written")
-		}
-	}
 }

@@ -3,8 +3,10 @@ package cloudflare
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -46,5 +48,30 @@ func TestPublishedHistory(t *testing.T) {
 	got := p.publications([]deploymentInfo{older, preview, failed, unknown, building, d})
 	if len(got) != 2 || got[0].URL != d.URL || got[0].CommitHash != "abcd" || got[0].CommitMessage != "docs" {
 		t.Fatal(got)
+	}
+}
+
+func TestReadBranchManifest(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/.well-known/colophon.json" || r.Header.Get("Authorization") != "" {
+			t.Error("unexpected request", r)
+		}
+		_, _ = w.Write([]byte("found"))
+	}))
+	defer srv.Close()
+	c := newAPIClient("test")
+	c.hc.Transport = publicationTransport(func(r *http.Request) (*http.Response, error) {
+		body := "{}"
+		if strings.HasSuffix(r.URL.Path, "/deployments") {
+			body = fmt.Sprintf(`{"success":true,"result":[
+ {"url":"invalid","created_on":"2026-01-02T00:00:00Z","deployment_trigger":{"metadata":{"branch":"other"}},"latest_stage":{"name":"deploy","status":"success"}},
+ {"url":"invalid","created_on":"2025-01-01T00:00:00Z","deployment_trigger":{"metadata":{"branch":"preview"}},"latest_stage":{"name":"deploy","status":"success"}},
+ {"url":%q,"created_on":"2026-01-01T00:00:00Z","deployment_trigger":{"metadata":{"branch":"preview"}},"latest_stage":{"name":"deploy","status":"success"}}]}`, srv.URL)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	p := Publisher{branch: "preview", project: "docs", api: c}
+	if b, err := p.ReadManifest(t.Context()); err != nil || string(b) != "found" {
+		t.Fatal(string(b), err)
 	}
 }

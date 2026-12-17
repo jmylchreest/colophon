@@ -85,14 +85,15 @@ func PrepareHeaderSidecar(dir string, tree fs.FS) (func() error, error) {
 	if bytes.Equal(data, previous) {
 		return unchanged, nil
 	}
-	return func() error { return replaceHeaderSidecar(path, data) }, nil
+	return func() error { return ReplaceMetadata(path, data) }, nil
 }
 
-func replaceHeaderSidecar(path string, data []byte) error {
+// ReplaceMetadata uses a sibling file so a failed write leaves the old record intact.
+func ReplaceMetadata(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".attachment-headers-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".colophon-metadata-*")
 	if err != nil {
 		return err
 	}

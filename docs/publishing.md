@@ -35,6 +35,61 @@ environments:
 colophon publish --env production --allow-publish
 ```
 
+## Check publishing compatibility
+
+Run `colophon version` to see the format this binary writes. Run
+`colophon publish compatibility` to see which release introduced each format
+and the oldest writer that can safely update it. The existing `--version`
+flag still prints just the software version.
+
+Before provisioning or uploading, Colophon checks each selected destination
+in every ungated environment. A full publish reserves
+`.well-known/colophon.json` on each destination, including routed asset hosts.
+The manifest records the software `version`, publishing `format` and
+`minimum_writer`. A writer with format 2 can update a format 3 deployment
+when its minimum writer is 2. A format 1 writer stops before making changes.
+
+Upgrade Colophon if a publish stops. For an intentional rollback, first back
+up the destination and check which files and metadata the older writer might
+delete. Then run `colophon publish --env production --force-downgrade` for
+that environment. Incremental publishers keep the previous minimum until
+file transfer, orphan cleanup and any public asset checks succeed. A failed
+downgrade still requires an explicit override on retry. This overrides only the format check. Unreadable or malformed
+manifests still stop publication. Missing manifests and legacy Colophon
+provenance files are accepted. Upgrade CI runners too, since binaries released
+before this check cannot enforce it.
+
+Local and Git publishers inspect the directory or branch directly. Object
+stores require read access to the manifest. Cloudflare Pages uses the latest
+successful deployment URL for the selected branch. A command publisher checks
+its configured `public_url` over HTTP. Without one it warns and delegates the
+check to the external command. Ensure the command uploads hidden directories
+and the host serves missing files with HTTP 404. Serialize deployments to the
+same destination because another process could publish after the check.
+
+A mentions-only refresh checks compatibility and preserves the original
+manifest. Use a full publish for destinations that replace the entire tree.
+
+### Maintaining the publishing matrix
+
+When changing destination state, review manifest fields, ownership and
+protected paths, pruning, generated assets, attachment headers, partial updates
+and provider-specific state. Include one declaration in your pull request
+description or commit message.
+
+- `Publish-Compatibility: unchanged` applies when the deployed contract stays the same.
+- `Publish-Compatibility: backward-compatible` requires a new format with the same minimum writer.
+- `Publish-Compatibility: breaking` requires a new format and a higher minimum writer.
+
+For a changed contract, append the next format to
+`internal/publish/compat/history.yaml` in the same change. Record the first
+stable release, the earliest safe writer and the reason. Each new format
+must target a later, unpublished release. Leave prior entries
+intact. Add regression tests and keep a minimal historical example only when
+needed to exercise a previous representation. Run the same check as CI with
+`go run ./tools/checkpublish -base origin/main -assessment unchanged`,
+substituting the appropriate assessment.
+
 ## Publishers
 
 [Choose a provider](providers/index.md) for setup steps, credentials and what Colophon handles automatically.

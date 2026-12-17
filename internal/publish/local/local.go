@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jmylchreest/colophon/internal/publish/compat"
+
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
@@ -93,7 +95,7 @@ func (p *Publisher) Hash(name string, b []byte) string { return publish.MD5Hex(b
 // several environments publishing to one directory don't prune each other's shards (the shards
 // are immutable and deduped; only each env's own manifest differs).
 func (p *Publisher) Protected(name string) bool {
-	return name == publish.HeaderSidecar || strings.HasPrefix(name, "_search/")
+	return name == compat.Path || name == publish.HeaderSidecar || strings.HasPrefix(name, "_search/")
 }
 
 // Put writes a file under dest, creating parent directories.
@@ -132,3 +134,19 @@ func (p *Publisher) Commit(ctx context.Context, tree fs.FS, plan *core.Plan) (co
 }
 
 func (p *Publisher) Invalidate(ctx context.Context, paths []string) error { return nil }
+
+func (p *Publisher) ReadManifest(context.Context) ([]byte, error) {
+	f, err := os.OpenInRoot(p.dest, compat.Path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return compat.Read(f)
+}
+
+func (p *Publisher) WriteManifest(_ context.Context, data []byte) error {
+	return publish.ReplaceMetadata(filepath.Join(p.dest, compat.Path), data)
+}

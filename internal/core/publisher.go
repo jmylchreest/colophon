@@ -132,20 +132,3 @@ type TreePublisher interface {
 type CanonicalURLer interface {
 	CanonicalURL(ctx context.Context) (string, error)
 }
-
-// SiteManifest is provenance about the published site that a publisher can record, so a
-// destination is self-identifying and links back to its origin. An object store writes it
-// to .well-known/colophon.json, turning an otherwise anonymous bucket into something that
-// names its blog and points at the canonical site, sitemap and feeds.
-type SiteManifest struct {
-	Generator string            `json:"generator"`
-	Site      string            `json:"site,omitempty"`
-	Sitemap   string            `json:"sitemap,omitempty"`
-	Feeds     map[string]string `json:"feeds,omitempty"`
-}
-
-// ManifestWriter is an optional Publisher capability: record a SiteManifest at the
-// destination. It is best-effort provenance, not part of the deploy's success criteria.
-type ManifestWriter interface {
-	WriteManifest(ctx context.Context, m SiteManifest) error
-}
