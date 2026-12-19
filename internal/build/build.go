@@ -341,6 +341,25 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			}
 		}
 	}
+	writeRaw := func(rel string, b []byte) error {
+		full := filepath.Join(outDir, rel)
+		if attachmentOutputs[full] {
+			return fmt.Errorf("output %q conflicts with an attachment", rel)
+		}
+		if outputRoot != nil {
+			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+				return err
+			}
+			if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
+				return err
+			}
+		} else if err := writeFile(full, b); err != nil {
+			return err
+		}
+		written[full] = struct{}{}
+		return nil
+	}
+
 	var routedLinks map[string]string
 	writeOutput := func(rel string, b []byte) error {
 		if (len(links) > 0 || len(routedLinks) > 0) && strings.HasSuffix(rel, ".html") {
@@ -361,34 +380,25 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 				}
 			}
 		}
-		full := filepath.Join(outDir, rel)
-		if attachmentOutputs[full] {
-			return fmt.Errorf("output %q conflicts with an attachment", rel)
-		}
-		if outputRoot != nil {
-			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
-				return err
-			}
-			if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
-				return err
-			}
-		} else if err := writeFile(full, b); err != nil {
-			return err
-		}
-		written[full] = struct{}{}
-		return nil
+		return writeRaw(rel, b)
 	}
-
-	write := writeOutput
-	if manuals != nil {
-		write = func(rel string, data []byte) error {
+	// Preserve copied files byte for byte, including downloadable HTML. Both
+	// paths must still respect the reserved documentation mount.
+	type writer = func(string, []byte) error
+	outsideManual := func(next writer) writer {
+		if manuals == nil {
+			return next
+		}
+		return func(rel string, data []byte) error {
 			name := filepath.ToSlash(filepath.Clean(rel))
 			if name == "docs" || strings.HasPrefix(name, "docs/") {
 				return fmt.Errorf("output %q conflicts with the documentation mount", rel)
 			}
-			return writeOutput(rel, data)
+			return next(rel, data)
 		}
 	}
+	write := outsideManual(writeOutput)
+	copyAsset := outsideManual(writeRaw)
 	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: write})
 	if err != nil {
 		return Result{}, err
@@ -910,7 +920,7 @@ assetsLoop:
 		if err != nil {
 			return Result{}, err
 		}
-		if err := write(name, b); err != nil {
+		if err := copyAsset(name, b); err != nil {
 			return Result{}, err
 		}
 	}
@@ -960,7 +970,7 @@ assetsLoop:
 			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
 		}
 		if source != nil {
-			if err := write(a.outPath, source.data); err != nil {
+			if err := copyAsset(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
 			attachmentOutputs[full] = true
@@ -979,7 +989,7 @@ assetsLoop:
 		if err != nil {
 			return Result{}, err
 		}
-		if err := write(a.outPath, b); err != nil {
+		if err := copyAsset(a.outPath, b); err != nil {
 			return Result{}, err
 		}
 		if isAttachment {
