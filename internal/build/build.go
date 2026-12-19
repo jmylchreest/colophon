@@ -341,9 +341,18 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			}
 		}
 	}
+	var routedLinks map[string]string
 	writeOutput := func(rel string, b []byte) error {
-		if len(links) > 0 && strings.HasSuffix(rel, ".html") {
-			b = links.Rewrite(b)
+		if (len(links) > 0 || len(routedLinks) > 0) && strings.HasSuffix(rel, ".html") {
+			pageURL := &url.URL{Path: basePath + filepath.ToSlash(rel)}
+			b = linked.RewriteAnchors(b, func(href string) string {
+				if len(routedLinks) > 0 {
+					if dest := routedAssetLink(pageURL, href, routedLinks); dest != "" {
+						return dest
+					}
+				}
+				return links.Resolve(href)
+			})
 		}
 		if trimVendor && strings.HasSuffix(rel, ".html") {
 			for prefix, used := range bundles {
@@ -565,6 +574,16 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		seenAssets[a.outPath] = true
 	}
 	assets = append(assets, resolveAuthorAvatars(cfg, uniqueSources(docs), router, basePath, seenAssets, opts.Log)...)
+	// A theme can link to an image included by a different post. Only rewrite
+	// known asset outputs, never arbitrary links that happen to match a glob.
+	if router.Active() {
+		routedLinks = make(map[string]string)
+		for _, a := range assets {
+			if dest := router.AssetURL(a.outPath); dest != "" {
+				routedLinks[basePath+a.outPath] = dest
+			}
+		}
+	}
 
 	authorGroups := collectAuthors(cfg, listPosts, list, basePath)
 	authors := authorStrip(authorGroups)
@@ -1451,6 +1470,26 @@ func docRefs(doc core.Content) []docRef {
 		refs = append(refs, docRef{Kind: "attachment", Ref: a.Path})
 	}
 	return refs
+}
+
+// routedAssetLink resolves local anchors against the rendered page, including
+// its deployment prefix. Preserve the link's query and fragment on the CDN.
+func routedAssetLink(pageURL *url.URL, href string, assets map[string]string) string {
+	ref, err := url.Parse(href)
+	if err != nil || ref.IsAbs() || ref.Host != "" || ref.Path == "" || strings.HasPrefix(href, "//") {
+		return ""
+	}
+	dest := assets[pageURL.ResolveReference(ref).Path]
+	if dest == "" {
+		return ""
+	}
+	u, err := url.Parse(dest)
+	if err != nil {
+		return ""
+	}
+	u.RawQuery, u.ForceQuery = ref.RawQuery, ref.ForceQuery
+	u.Fragment, u.RawFragment = ref.Fragment, ref.RawFragment
+	return u.String()
 }
 
 var imageRewriteRE = regexp.MustCompile(`(!\[[^\]]*\]\()\s*(?:<([^>]+)>|([^)\s]+))`)
