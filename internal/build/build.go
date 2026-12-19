@@ -341,17 +341,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			}
 		}
 	}
-	writeOutput := func(rel string, b []byte) error {
-		if len(links) > 0 && strings.HasSuffix(rel, ".html") {
-			b = links.Rewrite(b)
-		}
-		if trimVendor && strings.HasSuffix(rel, ".html") {
-			for prefix, used := range bundles {
-				if !used && bytes.Contains(b, []byte(prefix)) {
-					bundles[prefix] = true
-				}
-			}
-		}
+	writeRaw := func(rel string, b []byte) error {
 		full := filepath.Join(outDir, rel)
 		if attachmentOutputs[full] {
 			return fmt.Errorf("output %q conflicts with an attachment", rel)
@@ -370,16 +360,45 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		return nil
 	}
 
-	write := writeOutput
-	if manuals != nil {
-		write = func(rel string, data []byte) error {
+	var routedLinks map[string]string
+	writeOutput := func(rel string, b []byte) error {
+		if (len(links) > 0 || len(routedLinks) > 0) && strings.HasSuffix(rel, ".html") {
+			pageURL := &url.URL{Path: basePath + filepath.ToSlash(rel)}
+			b = linked.RewriteAnchors(b, func(href string) string {
+				if len(routedLinks) > 0 {
+					if dest := routedAssetLink(pageURL, href, routedLinks); dest != "" {
+						return dest
+					}
+				}
+				return links.Resolve(href)
+			})
+		}
+		if trimVendor && strings.HasSuffix(rel, ".html") {
+			for prefix, used := range bundles {
+				if !used && bytes.Contains(b, []byte(prefix)) {
+					bundles[prefix] = true
+				}
+			}
+		}
+		return writeRaw(rel, b)
+	}
+	// Preserve copied files byte for byte, including downloadable HTML. Both
+	// paths must still respect the reserved documentation mount.
+	type writer = func(string, []byte) error
+	outsideManual := func(next writer) writer {
+		if manuals == nil {
+			return next
+		}
+		return func(rel string, data []byte) error {
 			name := filepath.ToSlash(filepath.Clean(rel))
 			if name == "docs" || strings.HasPrefix(name, "docs/") {
 				return fmt.Errorf("output %q conflicts with the documentation mount", rel)
 			}
-			return writeOutput(rel, data)
+			return next(rel, data)
 		}
 	}
+	write := outsideManual(writeOutput)
+	copyAsset := outsideManual(writeRaw)
 	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: write})
 	if err != nil {
 		return Result{}, err
@@ -565,6 +584,16 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		seenAssets[a.outPath] = true
 	}
 	assets = append(assets, resolveAuthorAvatars(cfg, uniqueSources(docs), router, basePath, seenAssets, opts.Log)...)
+	// A theme can link to an image included by a different post. Only rewrite
+	// known asset outputs, never arbitrary links that happen to match a glob.
+	if router.Active() {
+		routedLinks = make(map[string]string)
+		for _, a := range assets {
+			if dest := router.AssetURL(a.outPath); dest != "" {
+				routedLinks[basePath+a.outPath] = dest
+			}
+		}
+	}
 
 	authorGroups := collectAuthors(cfg, listPosts, list, basePath)
 	authors := authorStrip(authorGroups)
@@ -891,7 +920,7 @@ assetsLoop:
 		if err != nil {
 			return Result{}, err
 		}
-		if err := write(name, b); err != nil {
+		if err := copyAsset(name, b); err != nil {
 			return Result{}, err
 		}
 	}
@@ -941,7 +970,7 @@ assetsLoop:
 			return Result{}, fmt.Errorf("attachment %q conflicts with another output at %q", a.srcPath, a.outPath)
 		}
 		if source != nil {
-			if err := write(a.outPath, source.data); err != nil {
+			if err := copyAsset(a.outPath, source.data); err != nil {
 				return Result{}, err
 			}
 			attachmentOutputs[full] = true
@@ -960,7 +989,7 @@ assetsLoop:
 		if err != nil {
 			return Result{}, err
 		}
-		if err := write(a.outPath, b); err != nil {
+		if err := copyAsset(a.outPath, b); err != nil {
 			return Result{}, err
 		}
 		if isAttachment {
@@ -1451,6 +1480,26 @@ func docRefs(doc core.Content) []docRef {
 		refs = append(refs, docRef{Kind: "attachment", Ref: a.Path})
 	}
 	return refs
+}
+
+// routedAssetLink resolves local anchors against the rendered page, including
+// its deployment prefix. Preserve the link's query and fragment on the CDN.
+func routedAssetLink(pageURL *url.URL, href string, assets map[string]string) string {
+	ref, err := url.Parse(href)
+	if err != nil || ref.IsAbs() || ref.Host != "" || ref.Path == "" || strings.HasPrefix(href, "//") {
+		return ""
+	}
+	dest := assets[pageURL.ResolveReference(ref).Path]
+	if dest == "" {
+		return ""
+	}
+	u, err := url.Parse(dest)
+	if err != nil {
+		return ""
+	}
+	u.RawQuery, u.ForceQuery = ref.RawQuery, ref.ForceQuery
+	u.Fragment, u.RawFragment = ref.Fragment, ref.RawFragment
+	return u.String()
 }
 
 var imageRewriteRE = regexp.MustCompile(`(!\[[^\]]*\]\()\s*(?:<([^>]+)>|([^)\s]+))`)

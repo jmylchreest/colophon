@@ -562,8 +562,9 @@ environments:
 
 How it works:
 
-1. **Build** rewrites every routed image reference to the route's URL + path, so the HTML
-   points at the object store.
+1. **Build** points routed images at the object store. Links in rendered HTML also use
+   the store URL when they point to an asset included in the build. For example, a theme
+   can link to a chart embedded in another post. A link alone does not import a file.
 2. **Publish** partitions the tree: the route's publisher (`r2`) receives only the matched
    files; every other publisher (`cf`) receives the unrouted remainder.
 
