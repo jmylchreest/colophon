@@ -42,6 +42,26 @@ test('countMatches counts prefix-matching tokens', () => {
   assert.equal(countMatches('nothing here', 'wiki'), 0);
 });
 
+test('snippet keeps whole characters at both window edges', () => {
+  const plain = parts => parts.map(s => s.text).join('');
+  assert.equal(plain(snippet('🍎abc🍎', 'abc', { radius: 1 })), '🍎abc🍎');
+  if (typeof Intl.Segmenter === 'function') {
+    assert.equal(plain(snippet('e\u0301abc👩‍💻', 'abc', { radius: 1 })), 'e\u0301abc👩‍💻');
+  }
+  assert.equal(plain(snippet('𐐨abc', 'missing', { max: 1 })), '𐐨 …');
+});
+
+test('snippet preserves surrogate pairs without Intl.Segmenter', () => {
+  const original = Intl.Segmenter;
+  try {
+    Intl.Segmenter = undefined;
+    const parts = snippet('🍎abc🍎', 'abc', { radius: 1 });
+    assert.equal(parts.map(s => s.text).join(''), '🍎abc🍎');
+  } finally {
+    Intl.Segmenter = original;
+  }
+});
+
 test('snippet windows around the first match with ellipses', () => {
   const text = 'aaa '.repeat(40) + 'needle ' + 'bbb '.repeat(40);
   const seg = snippet(text, 'needle', { radius: 20 });

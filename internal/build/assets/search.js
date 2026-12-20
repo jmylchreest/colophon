@@ -60,6 +60,8 @@ export function highlight(text, query) {
   return segmentize(text, queryTerms(query), 0, text.length);
 }
 
+let graphemeSegmenter;
+
 // snippet returns segments of a window around the first match (with "…" where clipped), or the
 // text's start when nothing matches — the query-aware excerpt for a result.
 export function snippet(text, query, opts = {}) {
@@ -83,6 +85,23 @@ export function snippet(text, query, opts = {}) {
     if (sp > from) to = sp; // don't end mid-word
   }
 
+  // Window sizes are UTF-16 offsets. Expand a cut through a grapheme so a
+  // combining mark or part of an emoji cannot be stranded at either edge.
+  if (from > 0 || to < text.length) {
+    if (typeof Intl.Segmenter === 'function') {
+      graphemeSegmenter ??= new Intl.Segmenter();
+      const segments = graphemeSegmenter.segment(text);
+      if (from > 0 && from < text.length) from = segments.containing(from).index;
+      if (to > 0 && to < text.length) {
+        const last = segments.containing(to - 1);
+        to = last.index + last.segment.length;
+      }
+    } else {
+      // Older readers can still keep surrogate pairs intact.
+      if (text.codePointAt(from - 1) > 0xffff) from--;
+      if (text.codePointAt(to - 1) > 0xffff) to++;
+    }
+  }
   const parts = segmentize(text, terms, from, to);
   if (from > 0) parts.unshift({ text: '… ', mark: false });
   if (to < text.length) parts.push({ text: ' …', mark: false });
