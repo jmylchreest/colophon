@@ -99,6 +99,18 @@ export function countMatches(text, query) {
 
 // --- fuzzy helpers: mirror Go's trigram.go exactly (SPEC §10), shared by query + tests ---
 
+// Go sorts UTF-8 strings in code point order. UTF-16 sorts supplementary
+// characters before U+E000 through U+FFFF, which can change tied rankings.
+function compareCodePoints(a, b) {
+  for (let i = 0; i < a.length && i < b.length;) {
+    const cp = a.codePointAt(i);
+    const diff = cp - b.codePointAt(i);
+    if (diff) return diff;
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return a.length - b.length;
+}
+
 const TRIGRAM_PAD = '$';
 
 // trigrams returns a term's de-duplicated, sorted character trigrams over the padded term ($t$),
@@ -114,7 +126,7 @@ export function trigrams(term) {
       out.push(g);
     }
   }
-  out.sort();
+  out.sort(compareCodePoints);
   return out;
 }
 
@@ -310,20 +322,9 @@ function openIndex(opts, remote, fetch) {
     return manifest;
   }
 
-  function shardForTerm(m, term) {
-    const fc = [...term][0];
-    for (const s of m.shards) {
-      if (fc >= s.lo && fc <= s.hi) return s;
-    }
-    return null;
-  }
-
-  function trigramShardFor(m, gram) {
-    const fc = [...gram][0];
-    for (const s of m.trigrams || []) {
-      if (fc >= s.lo && fc <= s.hi) return s;
-    }
-    return null;
+  function shardFor(shards, term) {
+    const first = term.codePointAt(0);
+    return shards.find(s => first >= s.lo.codePointAt(0) && first <= s.hi.codePointAt(0));
   }
 
   // fuzzyCandidates returns index terms within the edit-distance budget of a query token, gathered
@@ -331,7 +332,7 @@ function openIndex(opts, remote, fetch) {
   async function fuzzyCandidates(m, qt, signal) {
     const cand = new Set();
     for (const g of trigrams(qt)) {
-      const sh = trigramShardFor(m, g);
+      const sh = shardFor(m.trigrams, g);
       if (!sh) continue;
       const data = await loadShard(sh.file, signal); // same gzip-json as postings shards
       for (const t of data[g] || []) cand.add(t);
@@ -377,7 +378,7 @@ function openIndex(opts, remote, fetch) {
     // each, in sorted order — identical to the Go engine.
     const matched = new Map(); // index term → postings
     for (const term of terms) {
-      const s = shardForTerm(m, term);
+      const s = shardFor(m.shards, term);
       let hit = false;
       if (s) {
         const shard = await loadShard(s.file, signal);
@@ -391,7 +392,7 @@ function openIndex(opts, remote, fetch) {
       // Fuzzy fallback: only when the token had no exact/prefix match and the index has trigrams.
       if (!hit && m.trigrams && m.trigrams.length) {
         for (const cand of await fuzzyCandidates(m, term, signal)) {
-          const cs = shardForTerm(m, cand);
+          const cs = shardFor(m.shards, cand);
           if (!cs) continue;
           const cshard = await loadShard(cs.file, signal);
           if (cshard[cand]) matched.set(cand, cshard[cand]);
@@ -400,7 +401,7 @@ function openIndex(opts, remote, fetch) {
     }
 
     const scores = new Map();
-    for (const term of [...matched.keys()].sort()) {
+    for (const term of [...matched.keys()].sort(compareCodePoints)) {
       const postings = matched.get(term);
       const df = postings.length;
       const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
@@ -412,7 +413,7 @@ function openIndex(opts, remote, fetch) {
     }
 
     const ranked = [...scores.entries()].sort(
-      (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)
+      (a, b) => b[1] - a[1] || compareCodePoints(a[0], b[0])
     );
 
     const results = [];
