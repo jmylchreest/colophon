@@ -32,6 +32,11 @@ var fixtureQueries = []string{
 // on real emitted bytes. Output is deterministic, so the committed fixture stays stable across runs.
 func TestGenerateJSFixture(t *testing.T) {
 	writeFixture(t, "testdata/fixture", fixtureDocs(), fixtureQueries, BuildOptions{Fuzzy: true})
+	// Equal scores expose UTF-16 ordering differences between fullwidth and Deseret IDs.
+	writeFixture(t, "testdata/unicode", []Doc{
+		{ID: "/２/", URL: "/２/", Body: "𐐨２𐐨２𐐨"},
+		{ID: "/𐐨/", URL: "/𐐨/", Body: "𐐨２𐐨２𐐨"},
+	}, []string{"𐐀２", "𐐨２x２", "𐐨２xx", "𐐨２xx𐐨", "x２𐐨２"}, BuildOptions{Fuzzy: true})
 	// Disable fuzzy fallback so it cannot hide a mismatched query token.
 	writeFixture(t, "testdata/casing", []Doc{
 		{ID: "a", URL: "/a/", Body: "ΟΣ İstanbul"},

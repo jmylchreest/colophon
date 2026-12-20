@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { analyze, createReader, createMultiReader, highlight, snippet, countMatches, trigrams, levenshtein, maxEditDist } from './search.js';
+import { analyze, createReader, createMultiReader, highlight, snippet, countMatches, trigrams, levenshtein, prefixLevenshtein, maxEditDist } from './search.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -16,6 +16,14 @@ test('trigrams + levenshtein mirror Go', () => {
   assert.equal(levenshtein('wikilnk', 'wikilink'), 1);
   assert.equal(maxEditDist('cat'), 1);
   assert.equal(maxEditDist('storage'), 2);
+});
+
+test('fuzzy helpers count and order Unicode code points', () => {
+  assert.deepEqual(trigrams('𐐨２𐐨２'), ['$𐐨２', '２𐐨２', '𐐨２$', '𐐨２𐐨']);
+  assert.equal(levenshtein('𐐨a', 'a'), 1);
+  assert.equal(prefixLevenshtein('𐐨b', 'abacus'), 1);
+  assert.equal(maxEditDist('𐐨abc'), 1);
+  assert.equal(maxEditDist('𐐨abcd'), 2);
 });
 
 test('highlight marks prefix matches, losslessly', () => {
@@ -57,9 +65,26 @@ test('analyze matches the Go golden vectors', () => {
   }
 });
 
+test('postings and trigram ranges use code point order across planes', async () => {
+  const base = join(here, 'testdata/unicode') + '/';
+  const reader = createReader({ base, fetch: async url => {
+    const bytes = readFileSync(url);
+    if (!url.endsWith('manifest.json')) return new Response(bytes);
+    const manifest = JSON.parse(bytes);
+    // Extend the ranges into the unused gap before the Deseret letter.
+    manifest.shards[0].lo = '３';
+    manifest.trigrams.find(s => s.hi === '𐐨').lo = '３';
+    return Response.json(manifest);
+  }});
+  assert.equal((await reader.query('𐐨２')).length, 2);
+  // Typos at both ends leave only the internal trigram shared with the term.
+  assert.equal((await reader.query('x𐐨２𐐨x')).length, 2);
+});
+
 test('query ranking matches Go on the emitted fixture', async () => {
   await checkRanking(join(here, 'testdata/fixture'));
   await checkRanking(join(here, 'testdata/casing'));
+  await checkRanking(join(here, 'testdata/unicode'));
 });
 
 async function checkRanking(dir) {
