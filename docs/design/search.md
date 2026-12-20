@@ -106,10 +106,10 @@ a directory.
 
 ## The analyzer (the contract)
 
-Specified once; implemented identically in Go and JS. **v1 is deliberately trivial** to make
-parity self-evident and keep the core **stdlib-only**:
+Both implementations follow the [simple-1 specification](../../search/SPEC.md#the-analyzer-simple-1).
 
-1. Lowercase (Unicode-aware: Go `unicode.ToLower` / JS `toLowerCase`).
+1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
+   before calling `toLowerCase()` to match Go's `unicode.ToLower`.
 2. Split on any run of non-(letter|number) → tokens (Go `unicode.IsLetter/IsNumber` via
    `strings.FieldsFunc` / JS `/[^\p{L}\p{N}]+/u`).
 3. **No NFC normalization, no stop-words, no stemming** in v1.

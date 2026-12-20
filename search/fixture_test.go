@@ -31,16 +31,27 @@ var fixtureQueries = []string{
 // parity test (search.test.mjs) consumes, so the browser reader is checked against the Go engine
 // on real emitted bytes. Output is deterministic, so the committed fixture stays stable across runs.
 func TestGenerateJSFixture(t *testing.T) {
-	ix, err := NewIndex(fixtureDocs(), BuildOptions{Fuzzy: true})
+	writeFixture(t, "testdata/fixture", fixtureDocs(), fixtureQueries, BuildOptions{Fuzzy: true})
+	// Disable fuzzy fallback so it cannot hide a mismatched query token.
+	writeFixture(t, "testdata/casing", []Doc{
+		{ID: "a", URL: "/a/", Body: "ΟΣ İstanbul"},
+		{ID: "b", URL: "/b/", Body: "ΟΣΑ istanbul istanbul"},
+		{ID: "c", URL: "/c/", Body: "ice island"},
+	}, []string{"ΟΣ", "ΟΣΑ", "ος", "İstanbul", "istanbul"}, BuildOptions{})
+}
+
+func writeFixture(t *testing.T, dir string, docs []Doc, queries []string, opts BuildOptions) {
+	t.Helper()
+	ix, err := NewIndex(docs, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ix.Emit(DirWriter("testdata/fixture")); err != nil {
+	if _, err := ix.Emit(DirWriter(dir)); err != nil {
 		t.Fatal(err)
 	}
 
 	expected := map[string][]map[string]any{}
-	for _, q := range fixtureQueries {
+	for _, q := range queries {
 		rows := []map[string]any{}
 		for _, r := range ix.Search(q, 0) {
 			rows = append(rows, map[string]any{"id": r.ID, "url": r.URL, "title": r.Title, "score": r.Score})
@@ -51,7 +62,7 @@ func TestGenerateJSFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (DirWriter("testdata/fixture")).Put("expected.json", append(b, '\n')); err != nil {
+	if err := (DirWriter(dir)).Put("expected.json", append(b, '\n')); err != nil {
 		t.Fatal(err)
 	}
 }

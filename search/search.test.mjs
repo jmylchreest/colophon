@@ -24,6 +24,19 @@ test('highlight marks prefix matches, losslessly', () => {
   assert.equal(seg.map((s) => s.text).join(''), 'Go and wikilinks'); // segments reconstruct the input
 });
 
+test('highlight keeps original offsets and distinguishes lowercase final sigma', () => {
+  const text = '🌍 İstanbul ice ΟΣ ος';
+  const expected = [
+    { text: '🌍 ', mark: false },
+    { text: 'İstanbul', mark: true },
+    { text: ' ice ', mark: false },
+    { text: 'ΟΣ', mark: true },
+    { text: ' ος', mark: false },
+  ];
+  assert.deepEqual(highlight(text, 'istanbul οσ'), expected);
+  assert.deepEqual(highlight(text, 'İstanbul ΟΣ'), expected);
+});
+
 test('countMatches counts prefix-matching tokens', () => {
   assert.equal(countMatches('wiki wikilink wikilinks foo', 'wiki'), 3);
   assert.equal(countMatches('nothing here', 'wiki'), 0);
@@ -45,7 +58,11 @@ test('analyze matches the Go golden vectors', () => {
 });
 
 test('query ranking matches Go on the emitted fixture', async () => {
-  const dir = join(here, 'testdata/fixture');
+  await checkRanking(join(here, 'testdata/fixture'));
+  await checkRanking(join(here, 'testdata/casing'));
+});
+
+async function checkRanking(dir) {
   if (!existsSync(join(dir, 'manifest.json'))) {
     throw new Error('fixture missing — run `go test ./search/...` to generate testdata/fixture/');
   }
@@ -64,7 +81,7 @@ test('query ranking matches Go on the emitted fixture', async () => {
       );
     }
   }
-});
+}
 
 const fixtureRoot = join(here, 'testdata/fixture');
 

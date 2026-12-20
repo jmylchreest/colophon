@@ -5,10 +5,16 @@
 // fragments only for the results it shows. The analyze() function MUST stay byte-for-byte
 // equivalent to Go's search.Analyze — the shared testdata/analyzer.json golden vectors guard that.
 
+// Go lowercases each code point independently. Map uppercase sigma and dotted I
+// before JS can choose a final sigma or insert a combining dot.
+function simpleLower(text) {
+  return text.replaceAll('Σ', 'σ').replaceAll('İ', 'i').toLowerCase();
+}
+
 // analyze tokenizes text with the v1 "simple-1" rules: lowercase, then split on any run of
 // non-(letter|number). Mirrors Go's strings.ToLower + FieldsFunc(unicode.IsLetter|IsNumber).
 export function analyze(text) {
-  return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return simpleLower(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
 // --- presentation helpers: query-aware highlighting + snippets over a result's text ---
@@ -24,7 +30,7 @@ function queryTerms(q) {
 function tokenSpans(text) {
   const spans = [];
   for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) {
-    spans.push({ term: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length });
+    spans.push({ term: simpleLower(m[0]), start: m.index, end: m.index + m[0].length });
   }
   return spans;
 }
