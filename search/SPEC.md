@@ -162,7 +162,10 @@ Tokenization is the one contract both **builder and reader MUST share** — quer
 against indexed terms by the prefix rule (§7), so both sides **MUST** produce identical tokens.
 `simple-1` is:
 
-1. Lowercase the input (Unicode-aware case folding — Go `strings.ToLower`, JS `String.toLowerCase`).
+1. Apply the Unicode simple lowercase mapping to each code point independently, as Go
+   `unicode.ToLower` does. Preserve code points with no mapping. In particular, `Σ` always
+   becomes `σ`, even at the end of a word, and `İ` becomes a single `i`. An existing `ς`
+   or combining dot above remains unchanged at this step.
 2. Split on every maximal run of characters that are **not** a Unicode letter (category L) or
    number (category N). Equivalent to splitting on the regex `[^\p{L}\p{N}]+`.
 3. Discard empty tokens (leading/trailing/repeated separators produce none).
