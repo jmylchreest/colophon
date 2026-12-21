@@ -10,6 +10,11 @@ import (
 	"github.com/jmylchreest/colophon/internal/generate"
 )
 
+var (
+	reScriptStyle = regexp.MustCompile(`(?is)<(script|style)\b[^>]*>.*?</(?:script|style)>`)
+	reTag         = regexp.MustCompile(`(?s)<[^>]+>`)
+)
+
 // reSpeechBlocks matches, in document order, the rendered blocks that don't read well aloud:
 // mermaid diagrams, code blocks, tables, display math, and inline math. Group order is
 // significant — the mermaid <pre> is tried before the generic code <pre>.
