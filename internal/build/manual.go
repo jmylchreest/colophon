@@ -19,13 +19,14 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 
+	"github.com/jmylchreest/indicis/go/search"
+
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/docref"
 	"github.com/jmylchreest/colophon/internal/manual"
 	"github.com/jmylchreest/colophon/internal/render"
 	"github.com/jmylchreest/colophon/markdown"
-	"github.com/jmylchreest/indicis/go/search"
 )
 
 //go:embed assets/manual.css

@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmylchreest/indicis/go/search"
+
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
-	"github.com/jmylchreest/indicis/go/search"
 )
 
 // readerJS is js/search.js from the Indicis go/v0.0.1 tag (Apache-2.0).
