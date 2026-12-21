@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jmylchreest/indicis/go/search"
+
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
@@ -35,7 +37,6 @@ import (
 	"github.com/jmylchreest/colophon/internal/telemetry"
 	"github.com/jmylchreest/colophon/internal/webmention"
 	"github.com/jmylchreest/colophon/markdown"
-	"github.com/jmylchreest/colophon/search"
 )
 
 // Result summarises a build.

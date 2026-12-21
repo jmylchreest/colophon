@@ -10,18 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jmylchreest/indicis/go/search"
+	"github.com/jmylchreest/indicis/go/search/browser"
+
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
-	"github.com/jmylchreest/colophon/search"
 )
-
-// readerJS is the engine's browser reader, vendored from ../../search/search.js and emitted to
-// _search/search.js so any theme can drive on-site search. It is kept byte-identical to the
-// canonical source by TestEmbeddedReaderMatchesSource.
-//
-//go:embed assets/search.js
-var readerJS []byte
 
 // searchUIJS is the engine-provided search-box glue (toggle, panel, keyboarding, highlighted
 // results). It's emitted at the site root so ANY theme can add a search box with just the markup
@@ -45,18 +40,29 @@ func writeSearchDocuments(write func(string, []byte) error, pages []page, manual
 		return nil
 	}
 	docs := append(pagesToSearchDocs(pages, basePath), manual...)
-	man, err := search.Build(docs, searchWriter{write: write}, search.BuildOptions{
-		ManifestName: searchManifestName(site.ID, env),
-		Fuzzy:        site.Search.FuzzyEnabled(),
-	})
+	man, err := search.Build(docs, searchWriter{write: write}, publicSearchOptions(docs, searchManifestName(site.ID, env), site.Search.FuzzyEnabled()))
 	if err != nil {
 		return err
 	}
-	if err := write(searchBase+"/search.js", readerJS); err != nil {
+	if err := write(searchBase+"/search.js", browser.Bytes()); err != nil {
 		return err
 	}
 	log.Step("BUILD", "", "search", len(docs), "shards", len(man.Shards))
 	return nil
+}
+
+// Only published pages and manuals may expose full text in passage files.
+// Indicis v0.0.2 rejects passage inputs over 1 MiB. Keep the full searchable
+// index and short previews for that manifest if any document exceeds the cap.
+func publicSearchOptions(docs []search.Doc, manifest string, fuzzy bool) search.BuildOptions {
+	opts := search.BuildOptions{ManifestName: manifest, Fuzzy: fuzzy, Passages: true}
+	for _, doc := range docs {
+		if len(doc.Body) > 1<<20 {
+			opts.Passages = false
+			break
+		}
+	}
+	return opts
 }
 
 // writeSearchUI publishes the discoverable descriptor and configures the visitor UI. The
@@ -85,7 +91,7 @@ func writeSearchUI(write func(string, []byte) error, site core.Site, indexBase, 
 	configJSON := []byte("null")
 	if len(site.Search.Sources) > 0 {
 		// The reader belongs to this application. Federation never imports a script from a source's index host.
-		if err := write("search-reader.js", readerJS); err != nil {
+		if err := write("search-reader.js", browser.Bytes()); err != nil {
 			return err
 		}
 		configJSON, err = json.Marshal(struct {

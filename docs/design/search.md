@@ -1,9 +1,8 @@
 # Design: static search
 
-> Status: **v1 implemented** · relates to PLAN §8 (search), §9 (publishers). The lexical engine
-> (module `github.com/jmylchreest/colophon/search`), the browser reader, the build emit, the
-> `colophon search` CLI, and the press theme box are built; fuzzy and semantic remain designed
-> seams. Replaced the `SearchCmd` stub (`SyncCmd` still stubbed).
+> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/e0fd09a2206d71601214aa26ec8feac4fc68acbf/go/search).
+> Earlier Colophon search releases remain available through their existing Go module tags.
+> Both implementations use the static v1 wire format.
 
 Goal: public-site search that is **fully static** (no server, no external service), **low
 bandwidth** (never load the whole index into the browser), and **incremental-friendly** (a
@@ -42,71 +41,43 @@ The one hard correctness rule: the **analyzer must be identical** in the Go buil
 reader, or a query for "running" won't match an indexed "run". The analyzer is therefore
 specified once (below) and implemented twice against that spec.
 
-## Packaging & module boundary
+## Packaging and updates
 
-A **separate Go module in this repo**, colophon-branded, wired with a root `go.work`:
+The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with cgo disabled.
+Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
+Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static-format.md)
+defines the public files. The browser loads only the shards it needs and fetches result
+cards in groups of up to four after ranking.
 
-```
-github.com/jmylchreest/colophon            (the SSG — application module)
-github.com/jmylchreest/colophon/search     (the engine — its own go.mod)
-```
+The Go module supplies the matching browser reader through `search/browser.Bytes()`.
+Colophon serves this module locally, including for federated queries. The reader
+loads posting shards in batches of four and ranks across sources before fetching cards.
+The JavaScript analyser export is `analyse`. The manifest key remains `analyzer`.
 
-- **Separate module**, not an in-`colophon` package: gives the engine its **own lean `go.mod`**
-  (a `go get …/search` must not drag in pongo2 / goldmark / koanf / go-git) and **independent
-  version tags** (`search/vX.Y.Z`).
-- **Not under `internal/`** — that's compiler-private; reuse needs a public path.
-- **`go.work`** (committed at the repo root, listing `.` and `./search`) so colophon builds
-  against the local copy with no published tag, while co-development stays one-repo / one-PR.
-- **Hand-rolled, zero-dependency core** — the engine ships its own inverted index + analyzer,
-  stdlib only. This is what makes it attractive to adopt. (colophon may still use Bleve
-  *separately*, CLI-side, but the published engine does not depend on it.)
+Public site and manual indexes also emit content-addressed files under `passage/`.
+Colophon uses the `density` strategy for local and federated results. When a
+preview misses a query term, the reader can fetch its passage directory and one
+passage covering more distinct terms. The snippet centres on the tightest group
+of matches with the greatest coverage. This leaves document ranking unchanged. Older indexes and failed passage
+requests fall back to the preview or excerpt. If any normalised body exceeds the
+Indicis limit of 1 MiB, the affected manifest keeps previews only. Ranking still
+uses the full text.
 
-The reusable unit is **three artifacts bound by one spec**:
+Run the reader and widget tests with `node --test internal/build/assets/search*.test.mjs`
+and the Go tests with `go test ./...`. The fixtures under `internal/build/testdata/search-v1`
+retain historical publications for cross-version tests.
 
-1. **Go builder/query module** (`…/colophon/search`).
-2. **JS reader** — a single dependency-free ES module (`search.js`), also publishable to npm.
-3. **The format + analyzer spec** — the real public contract. This document is the *rationale*;
-   the **normative, language-neutral specification** lives in
-   [`search/SPEC.md`](../../search/SPEC.md) (with `search/README.md` as the adopter entry point),
-   precise enough to implement a conformant reader or builder in any language against the
-   committed test vectors.
+### Engine API
 
-### Engine API (source- and FS-agnostic)
-
-```go
-package search
-
-// A Doc is anything indexable — the engine knows nothing about colophon pages.
-type Doc struct {
-    ID    string            // stable, caller-provided (colophon uses the page URL/slug)
-    URL   string            // result link
-    Title string
-    Body  string            // already-extracted plain text
-    Meta  map[string]string // shown in the result card; not indexed unless requested
-}
-
-type BuildOptions struct {
-    Analyzer  Analyzer      // default: SimpleAnalyzer (below)
-    ShardFunc ShardFunc     // default: fixed lexical ranges
-    BM25      Params        // k1, b
-}
-
-// Build writes the static index (manifest + shards + fragments) to dst. dst is an
-// abstraction (a dir on disk for most users; colophon routes it through a publisher).
-func Build(docs iter.Seq[Doc], dst Writer, opts BuildOptions) (Manifest, error)
-
-// Open mounts an emitted index for server-side querying (the CLI surface).
-func Open(fsys fs.FS) (*Index, error)
-func (*Index) Search(q string, limit int) ([]Result, error)
-```
-
-`Writer` is a minimal `Put(name string, b []byte) error` — the same shape as the publisher
-`FileWriter`, so colophon can emit straight through routing, and a standalone user can write to
-a directory.
+The site builder passes `[]search.Doc` to `search.Build`. A writer with
+`Put(name string, data []byte) error` routes files to the selected publisher.
+The CLI constructs an in-memory index with `search.NewIndex` and calls
+`Index.Search`. To query published files, use `search.Open` or
+`search.OpenManifest` for a deployment-specific manifest name.
 
 ## The analyzer (the contract)
 
-Both implementations follow the [simple-1 specification](../../search/SPEC.md#the-analyzer-simple-1).
+Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -114,7 +85,7 @@ Both implementations follow the [simple-1 specification](../../search/SPEC.md#th
    `strings.FieldsFunc` / JS `/[^\p{L}\p{N}]+/u`).
 3. **No NFC normalization, no stop-words, no stemming** in v1.
 
-That's it — two implementations of one pure function `Analyze(string) []string`. A shared
+That's it — two implementations of one pure function `Analyse(string) []string`. A shared
 golden-vector fixture (`testdata/analyzer.json`: input → expected tokens) is run by **both** the
 Go and JS test suites, so drift is caught mechanically.
 
@@ -279,7 +250,7 @@ another's shards or manifest — it only writes its own manifest and adds shards
 The whole reader is ~a screen of dependency-free JS:
 
 1. Fetch `manifest.json` once (cache in memory).
-2. `analyze()` the query (the shared analyzer).
+2. `analyse()` the query (the shared analyzer).
 3. For each term, binary-search `shards` for its range, fetch **only that shard** (dedupe + cache).
 4. BM25 over the loaded postings:
    `idf = ln(1 + (N − df + 0.5)/(df + 0.5))`,
@@ -337,7 +308,7 @@ MiniLM stays the higher-quality opt-in fallback.
 | Doc IDs | Stable (URL-derived) | Edits don't renumber → postings stay stable |
 | Serialization | Canonical, gzip mtime=0 | Identical content → identical bytes (determinism) |
 | Analyzer | Simple (no stemming) v1 | Trivial Go/JS parity; golden-vector tested |
-| Packaging | Separate module, same repo, `go.work` | Dep isolation + own tags; co-dev stays cheap |
+| Packaging | Tagged Indicis Go module and embedded ES module | Independent releases and static browser support |
 | Engine deps | Hand-rolled, stdlib-only | Adoptable library; Bleve (if any) stays CLI-side |
 | Semantic | CLI-side only | Public semantic needs a model at query time (§8) |
 
@@ -353,30 +324,16 @@ MiniLM stays the higher-quality opt-in fallback.
 - [ ] The shared analyzer golden-vector fixture passes in **both** Go and JS suites.
 - [ ] `colophon search --json` returns ranked results from the same engine (replaces the stub).
 - [ ] With JS disabled, the search UI degrades to a working archive link.
-- [ ] `go get github.com/jmylchreest/colophon/search` pulls a lean module (no SSG deps).
+- [ ] `go get github.com/jmylchreest/indicis/go/search` pulls a lean module (no SSG deps).
 
-## Files to create
+## Existing Go consumers
 
-- `search/go.mod`, root `go.work` — the module + workspace.
-- `search/analyzer.go` (+ `testdata/analyzer.json`) — the analyzer spec + golden vectors.
-- `search/index.go` — inverted index, BM25, `Build`, sharding, canonical serialization.
-- `search/query.go` — `Open` / `Index.Search` (CLI surface).
-- `search/format.go` — manifest/shard/fragment types + content-addressing.
-- `search/search.js` (+ test) — the browser reader; shares the analyzer + golden vectors.
-- colophon side: `internal/build/search.go` (extract page text → `Doc`s → `Build` via a routed
-  Writer), wire `SearchCmd` to `search.Open(...).Search`, theme assets + a `search` partial.
-
-## Releasing / using it elsewhere
-
-`./search` is its own Go module (`github.com/jmylchreest/colophon/search`) kept in this repo;
-colophon builds against it locally via the `go.work` workspace, so it needs no published tag
-for development. For external consumers it's published from the monorepo as a **nested module**:
-the release workflow tags `search/v<colophon-version>` whenever `./search` has changed since its
-last tag (mirroring the colophon release version — gaps are expected). Others then
-`go get github.com/jmylchreest/colophon/search@search/v<version>`. Those `search/v*` tags don't
-trigger the binary-release workflow (its trigger is `v*`). If the engine ever warrants a
-standalone identity (e.g. `github.com/jmylchreest/n`), it would move to its own repo, since a
-module's path must match its repository URL.
+The last standalone release remains available with
+`go get github.com/jmylchreest/colophon/search@v0.0.40`.
+New integrations should use the
+[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static.md).
+Go callers migrating custom code should use `Analyse`, `Analyser` and
+`SimpleAnalyserID`. The default static format remains v1.
 
 ## Out of scope (future)
 

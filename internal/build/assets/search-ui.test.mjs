@@ -36,8 +36,17 @@ test('the emitted search UI labels hits, retains available matches and distingui
   t.after(() => {delete globalThis.document; delete globalThis.location; delete globalThis.readerFixture;});
   await writeFile(join(dir, 'package.json'), '{"type":"module"}');
   await writeFile(join(dir, 'search-reader.js'), `export const createReader = globalThis.readerFixture.create;
-    export const createMultiReader = () => ({queryWithStatus: async q => globalThis.readerFixture.batches[q]});
-    export const highlight = text => [{text}]; export const snippet = highlight;`);
+    export const createMultiReader = () => ({queryWithStatus: async (q, limit, {signal}) => {
+      if (q === 'slow') {
+        globalThis.readerFixture.signal = signal;
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+      }
+      return globalThis.readerFixture.batches[q];
+    }});
+    export const highlight = text => [{text}]; export function snippet(text, q, options) {
+      globalThis.readerFixture.strategy = options.snippetStrategy;
+      return highlight(text);
+    }`);
   const source = await readFile(new URL('./search-ui.js', import.meta.url), 'utf8');
   await writeFile(join(dir, 'ui.mjs'), source + '\nattachSearch({name:"Journal",manifest:"manifest-local.json",sources:[{name:"Handbook",url:"https://store.example/handbook.json",site_url:"https://docs.example/"},{name:"Manual",discover:"https://manual.example/"}]});');
   await import(pathToFileURL(join(dir, 'ui.mjs')).href);
@@ -48,11 +57,19 @@ test('the emitted search UI labels hits, retains available matches and distingui
     for (let n=0;n<100 && status.textContent!==expected;n++) await delay(15);
     assert.equal(status.textContent, expected); assert.equal(status.hidden, false);
   }
+  input.value = 'slow';
+  input.listeners.input();
+  for (let n=0;n<100 && !globalThis.readerFixture.signal;n++) await delay(15);
+  const signal = globalThis.readerFixture.signal;
+  assert.equal(signal.aborted, false);
   await query('partial','Search unavailable for Journal.');
+  assert.equal(signal.aborted, true);
   const link = list.children[0].children[0];
   assert.equal(link.href, 'https://docs.example/guide/');
   assert.equal(link.children.find(el=>el.className==='search-hit-source').textContent,'Handbook');
-  assert.deepEqual(readers,[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',discover:undefined,siteURL:'https://docs.example/'},{url:undefined,discover:'https://manual.example/',siteURL:undefined}]);
+  assert.equal(globalThis.readerFixture.strategy, 'density');
+  assert.deepEqual(readers.map(r => r.snippetStrategy), ['density', 'density', 'density']);
+  assert.deepEqual(readers.map(({snippetStrategy, ...rest}) => rest),[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',discover:undefined,siteURL:'https://docs.example/'},{url:undefined,discover:'https://manual.example/',siteURL:undefined}]);
   await query('empty','No results.'); assert.equal(list.children.length, 0);
   await query('offline','Search unavailable for Handbook, Journal, Manual.');
 
@@ -60,7 +77,7 @@ test('the emitted search UI labels hits, retains available matches and distingui
   root.dataset.searchBase = pathToFileURL(dir).href + '/';
   root.dataset.searchManifest = 'release-1.json';
   await writeFile(join(dir, 'search.js'), `export const createReader = opts => ({query: async () => {
-    if (opts.manifest !== 'release-1.json') throw new Error('wrong release'); return [];
+    if (opts.snippetStrategy !== 'density' || opts.manifest !== 'release-1.json') throw new Error('wrong release'); return [];
   }});`);
   await import(pathToFileURL(join(dir, 'ui.mjs')).href + '?scoped');
   await query('offline','No results.');

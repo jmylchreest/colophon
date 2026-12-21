@@ -3,9 +3,11 @@ package build
 import (
 	"bytes"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
+
+	"github.com/jmylchreest/indicis/go/search"
+	"github.com/jmylchreest/indicis/go/search/browser"
 
 	"github.com/jmylchreest/colophon/internal/core"
 )
@@ -46,16 +48,15 @@ func TestSearchBaseURL(t *testing.T) {
 	}
 }
 
-// TestEmbeddedReaderMatchesSource guards against drift: the reader colophon emits
-// (assets/search.js) must stay byte-identical to the engine's canonical source so the build
-// ships exactly the reader the parity tests cover. Copy ../../search/search.js on any change.
-func TestEmbeddedReaderMatchesSource(t *testing.T) {
-	canonical, err := os.ReadFile("../../search/search.js")
-	if err != nil {
-		t.Fatal(err)
+func TestPublicSearchPassages(t *testing.T) {
+	docs := []search.Doc{{Body: strings.Repeat("a", 1<<20)}}
+	if !publicSearchOptions(docs, "manifest.json", false).Passages {
+		t.Fatal("expected passages at the maximum supported body size")
 	}
-	if string(readerJS) != string(canonical) {
-		t.Error("internal/build/assets/search.js differs from search/search.js — re-copy the canonical reader")
+	docs = append(docs, search.Doc{Body: docs[0].Body + "b"})
+	opts := publicSearchOptions(docs, "manual-test.json", true)
+	if opts.Passages || !opts.Fuzzy || opts.ManifestName != "manual-test.json" {
+		t.Fatal("oversized bodies should disable only passage publication")
 	}
 }
 
@@ -138,7 +139,7 @@ func TestPublishSearchDiscovery(t *testing.T) {
 			}
 			js := string(files["search-ui.js"])
 			if tc.federation {
-				if !bytes.Equal(files["search-reader.js"], readerJS) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
+				if !bytes.Equal(files["search-reader.js"], browser.Bytes()) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
 					t.Error("unexpected federation bootstrap or missing local reader")
 				}
 			} else if files["search-reader.js"] != nil || !strings.Contains(js, "attachSearch(null)") {
