@@ -49,14 +49,24 @@ func TestSearchBaseURL(t *testing.T) {
 }
 
 func TestPublicSearchPassages(t *testing.T) {
-	docs := []search.Doc{{Body: strings.Repeat("a", 1<<20)}}
-	if !publicSearchOptions(docs, "manifest.json", false).Passages {
-		t.Fatal("expected passages at the maximum supported body size")
+	docs := []search.Doc{
+		{ID: "large", Body: strings.Repeat("prefix ", 150000) + "oversizedneedle"},
+		{ID: "normal", Body: strings.Repeat("normal ", 300) + "normalneedle"},
 	}
-	docs = append(docs, search.Doc{Body: docs[0].Body + "b"})
-	opts := publicSearchOptions(docs, "manual-test.json", true)
-	if opts.Passages || !opts.Fuzzy || opts.ManifestName != "manual-test.json" {
-		t.Fatal("oversized bodies should disable only passage publication")
+	files := map[string][]byte{}
+	writer := searchWriter{write: func(name string, data []byte) error { files[name] = data; return nil }}
+	m, err := search.Build(docs, writer, publicSearchOptions("manifest.json", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range docs {
+		var card struct{ Passages, Text string }
+		if err := json.Unmarshal(files["_search/"+m.Docs[doc.ID].Frag], &card); err != nil {
+			t.Fatal(err)
+		}
+		if card.Text == "" || (card.Passages != "") != (doc.ID == "normal") {
+			t.Errorf("unexpected preview or passages for %s", doc.ID)
+		}
 	}
 }
 

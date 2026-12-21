@@ -16,7 +16,7 @@ require (
 	lukechampine.com/blake3 v1.5.3
 )
 
-require github.com/jmylchreest/indicis/go v0.0.3-0.20261221025726-e0fd09a2206d
+require github.com/jmylchreest/indicis/go v0.0.4
 
 require github.com/stretchr/testify v1.12.1 // indirect
 
