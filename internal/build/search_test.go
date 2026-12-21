@@ -62,6 +62,18 @@ func TestPublicSearchPassages(t *testing.T) {
 
 func TestHTMLToText(t *testing.T) {
 	cases := []struct{ in, want string }{
+		{"<p>Read <a href='/'>this</a>, then use <code>go</code>.</p>", "Read this, then use go."},
+		{"<pre><span>co</span><span>lophon</span> <span>build</span></pre>", "colophon build"},
+		{"<p>one<br>two</p><table><tr><td>three</td><td>four</td></tr></table>", "one two three four"},
+		{"<span title='x > y'>yes</span><!-- > comment --><i hidden>no</i>", "yes"},
+		{"<template><p>ignore</p></template><span aria-hidden='true'>#</span>Heading", "Heading"},
+		{"<p>See <img alt='diagram'>.</p>", "See diagram."},
+		{"<img alt='one'><img alt='two'>three", "one two three"},
+		{"<fieldset>alpha</fieldset><fieldset>beta</fieldset>", "alpha beta"},
+		{"<p>Before</p>" + strings.Repeat("<div>", 520) + "middle<script>ignore</script>" + strings.Repeat("</div>", 520) + "<p>After</p>", "Before middle After"},
+		{"<div hidden><div>ignore</div>also ignored</div><img hidden alt='no'>visible", "visible"},
+		{"<img alt='A &amp; B'><img alt=''><p>Details</p>", "A & B Details"},
+		{"<code>&amp;lt;x&amp;gt;</code>", "&lt;x&gt;"},
 		{"<p>Hello <b>world</b></p>", "Hello world"},
 		{"<h1>Title</h1>\n<p>Body text.</p>", "Title Body text."},
 		{`<script>var x=1;</script><p>visible</p>`, "visible"},

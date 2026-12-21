@@ -6,9 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -215,18 +213,4 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	// CLI search is always typo-tolerant (the in-memory trigram map is cheap) — the agent surface
 	// should be forgiving regardless of whether the public site enables fuzzy.
 	return search.NewIndex(append(pagesToSearchDocs(pages, basePath), current...), search.BuildOptions{Fuzzy: true})
-}
-
-var (
-	reScriptStyle = regexp.MustCompile(`(?is)<(script|style)\b[^>]*>.*?</(?:script|style)>`)
-	reTag         = regexp.MustCompile(`(?s)<[^>]+>`)
-)
-
-// htmlToText reduces rendered page HTML to indexable plain text: drop script/style blocks and
-// tags, decode entities, and collapse whitespace. It need not be perfect — it feeds the analyzer.
-func htmlToText(s string) string {
-	s = reScriptStyle.ReplaceAllString(s, " ")
-	s = reTag.ReplaceAllString(s, " ")
-	s = html.UnescapeString(s)
-	return strings.Join(strings.Fields(s), " ")
 }
