@@ -27,9 +27,9 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 	root := t.TempDir()
 	cfg := &config.Config{Root: root, Sites: []core.Site{{ID: "demo", Title: "Demo", BaseURL: "https://example.org/site", Theme: "press", Search: core.SearchConfig{Mode: "lexical"}, Documentation: &core.DocumentationConfig{Directory: "manual", Versions: []string{"1", "2", "3"}}}}}
 	put := func(name, content string) { manualFixture(t, filepath.Join(root, name), content) }
-	put("content/news.md", "---\ntitle: Release news\ndate: 2025-01-20\ngroup: releases\n---\nNewsroom.\n")
+	put("content/news.md", "---\ntitle: Release news\ndate: 2025-01-20\ngroup: releases\n---\nNewsroom.\n"+strings.Repeat("release ", 220)+"newsneedle")
 	put("manual/index.md", "# Handbook\n\nSee [build](guides/build.md#run) and [[group:releases|Release collection]]. Example: `[[group:releases]]`.\n")
-	put("manual/guides/build.md", "---\ntitle: Build the project\n---\n## Run\n\nOldfeature.\n")
+	put("manual/guides/build.md", "---\ntitle: Build the project\n---\n## Run\n\nOldfeature.\n"+strings.Repeat("handbook ", 200)+"manualneedle")
 	put("manual/new.md", "---\ntitle: Build the project\ndocs: {slug: guides/build, since: '2'}\n---\n## Run\n\nNewfeature.\n")
 	put("manual/three.md", "---\ntitle: Third release\ndocs: {since: '3'}\n---\nThird release.\n")
 	out := filepath.Join(root, "public")
@@ -60,6 +60,35 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 				t.Errorf("unexpected %q", w)
 			}
 		}
+	}
+	// A term beyond the initial preview must be reachable from each manifest,
+	// including an older manual release absent from the current site index.
+	manifest := searchManifestName("demo", "")
+	for name, needle := range map[string]string{manifest: "newsneedle", "manual-1-" + manifest: "manualneedle"} {
+		var index struct {
+			Docs map[string]struct{ Frag string }
+		}
+		if err := json.Unmarshal([]byte(read("_search/"+name)), &index); err != nil {
+			t.Fatal(err)
+		}
+		var passages strings.Builder
+		for _, doc := range index.Docs {
+			var card struct{ Passages string }
+			if err := json.Unmarshal([]byte(read("_search/"+doc.Frag)), &card); err != nil {
+				t.Fatal(err)
+			}
+			if card.Passages == "" {
+				continue
+			}
+			var directory []struct{ File string }
+			if err := json.Unmarshal([]byte(read("_search/"+card.Passages)), &directory); err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range directory {
+				passages.WriteString(read("_search/" + entry.File))
+			}
+		}
+		contains(passages.String(), needle)
 	}
 	contains(read("index.html"), "Release news", `href="/site/docs/"`)
 	lacks(read("index.html"), "Build the project")

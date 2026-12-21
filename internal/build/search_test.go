@@ -2,11 +2,12 @@ package build
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jmylchreest/indicis/go/search"
+	"github.com/jmylchreest/indicis/go/search/browser"
 
 	"github.com/jmylchreest/colophon/internal/core"
 )
@@ -47,11 +48,15 @@ func TestSearchBaseURL(t *testing.T) {
 	}
 }
 
-// Check the published Indicis reader without requiring a network connection in CI.
-func TestEmbeddedReaderMatchesSource(t *testing.T) {
-	const want = "889093360efad84dea3cf7a0afb010a8e3c1a1bc13736ca931329f36125afa09"
-	if got := fmt.Sprintf("%x", sha256.Sum256(readerJS)); got != want {
-		t.Fatalf("embedded reader hash %s differs from Indicis go/v0.0.1 js/search.js", got)
+func TestPublicSearchPassages(t *testing.T) {
+	docs := []search.Doc{{Body: strings.Repeat("a", 1<<20)}}
+	if !publicSearchOptions(docs, "manifest.json", false).Passages {
+		t.Fatal("expected passages at the maximum supported body size")
+	}
+	docs = append(docs, search.Doc{Body: docs[0].Body + "b"})
+	opts := publicSearchOptions(docs, "manual-test.json", true)
+	if opts.Passages || !opts.Fuzzy || opts.ManifestName != "manual-test.json" {
+		t.Fatal("oversized bodies should disable only passage publication")
 	}
 }
 
@@ -122,7 +127,7 @@ func TestPublishSearchDiscovery(t *testing.T) {
 			}
 			js := string(files["search-ui.js"])
 			if tc.federation {
-				if !bytes.Equal(files["search-reader.js"], readerJS) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
+				if !bytes.Equal(files["search-reader.js"], browser.Bytes()) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
 					t.Error("unexpected federation bootstrap or missing local reader")
 				}
 			} else if files["search-reader.js"] != nil || !strings.Contains(js, "attachSearch(null)") {

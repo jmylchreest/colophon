@@ -1,9 +1,16 @@
 // Check the shipped reader against the previous publisher's v1 files.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { analyse, createReader, createMultiReader, highlight, snippet, countMatches } from './search.js';
+// Test the same ES module that browser.Bytes embeds in the publisher.
+const dir = execFileSync('go', ['list', '-f', '{{.Dir}}', 'github.com/jmylchreest/indicis/go/search/browser'], {
+  cwd: new URL('.', import.meta.url), encoding: 'utf8',
+}).trim();
+const source = readFileSync(dir + '/search.js', 'base64');
+const { analyse, createReader, createMultiReader, highlight, snippet, countMatches } =
+  await import('data:text/javascript;base64,' + source);
 
 const fixtures = fileURLToPath(new URL('../testdata/search-v1/', import.meta.url));
 const json = path => JSON.parse(readFileSync(path));
@@ -18,6 +25,7 @@ test('Indicis keeps the published simple-1 tokens and preview offsets', () => {
     assert.deepEqual(parts.filter(p => p.mark).map(p => p.text), ['İstanbul', 'ΟΣ']);
     assert.equal(parts.map(p => p.text).join(''), text);
   }
+  assert.ok(snippet('intro needle.' + 'x'.repeat(120), 'needle').some(s => s.mark && s.text === 'needle'));
   assert.equal(countMatches(text, 'istanbul οσ'), 2);
 });
 

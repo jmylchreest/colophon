@@ -25,6 +25,8 @@ sites:
 
 Lexical search matches words and prefixes. Fuzzy matching also handles typos when no exact or prefix result exists. It increases the index size. For a smaller index, use `search: lexical` alone.
 
+Enabling site search publishes the normalised text of public pages and manual sections. Long documents add files under `_search/passage/` so readers can see a match beyond the opening preview. Deploy the whole `_search/` directory. The browser requests extra passages only for displayed results whose previews miss the query.
+
 ## Try it locally
 
 Run `colophon serve` and open your preview. In a Press-based theme with the search control, press **/** and type a distinctive word from a published page. Move through results with the arrow keys, press Enter to open one or Escape to close the list.

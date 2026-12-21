@@ -411,7 +411,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		ed := r.info()
 		if c.search {
 			ed.SearchManifest = c.searchBase + searchName
-			if _, err := search.Build(r.searchDocs, searchWriter{write}, search.BuildOptions{ManifestName: searchName, Fuzzy: c.site.Search.FuzzyEnabled()}); err != nil {
+			if _, err := search.Build(r.searchDocs, searchWriter{write}, publicSearchOptions(r.searchDocs, searchName, c.site.Search.FuzzyEnabled())); err != nil {
 				return err
 			}
 		}
