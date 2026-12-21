@@ -40,7 +40,7 @@ func writeSearchDocuments(write func(string, []byte) error, pages []page, manual
 		return nil
 	}
 	docs := append(pagesToSearchDocs(pages, basePath), manual...)
-	man, err := search.Build(docs, searchWriter{write: write}, publicSearchOptions(docs, searchManifestName(site.ID, env), site.Search.FuzzyEnabled()))
+	man, err := search.Build(docs, searchWriter{write: write}, publicSearchOptions(searchManifestName(site.ID, env), site.Search.FuzzyEnabled()))
 	if err != nil {
 		return err
 	}
@@ -51,18 +51,8 @@ func writeSearchDocuments(write func(string, []byte) error, pages []page, manual
 	return nil
 }
 
-// Only published pages and manuals may expose full text in passage files.
-// Indicis v0.0.2 rejects passage inputs over 1 MiB. Keep the full searchable
-// index and short previews for that manifest if any document exceeds the cap.
-func publicSearchOptions(docs []search.Doc, manifest string, fuzzy bool) search.BuildOptions {
-	opts := search.BuildOptions{ManifestName: manifest, Fuzzy: fuzzy, Passages: true}
-	for _, doc := range docs {
-		if len(doc.Body) > 1<<20 {
-			opts.Passages = false
-			break
-		}
-	}
-	return opts
+func publicSearchOptions(manifest string, fuzzy bool) search.BuildOptions {
+	return search.BuildOptions{ManifestName: manifest, Fuzzy: fuzzy, Passages: true, SkipOversizedPassages: true}
 }
 
 // writeSearchUI publishes the discoverable descriptor and configures the visitor UI. The
