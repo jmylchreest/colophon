@@ -29,6 +29,12 @@ test('Indicis keeps the published simple-1 tokens and preview offsets', () => {
   assert.equal(countMatches(text, 'istanbul οσ'), 2);
 });
 
+test('density shows a later cluster of distinct terms instead of an isolated hit', () => {
+  const text = 'image introduction ' + 'background '.repeat(40) + 'image of a fisherman';
+  const parts = snippet(text, 'image fisherman', {snippetStrategy: 'density'});
+  assert.deepEqual(parts.filter(p => p.mark).map(p => p.text), ['image', 'fisherman']);
+});
+
 for (const name of ['fixture', 'casing', 'unicode']) {
   test('Indicis reads Colophon v1 results from ' + name, async () => {
     const base = fixtures + name + '/';

@@ -26,6 +26,8 @@ function attachSearch(federation) {
   input.setAttribute('aria-controls', list.id);
 
   empty.setAttribute('role', 'status');
+  // Use the same strategy to select a passage and to centre the visible text.
+  const snippetStrategy = 'density';
   let reader = null;
   let lib = null; // the reader module, also exposing highlight()/snippet()/countMatches()
   let hits = [];
@@ -37,14 +39,14 @@ function attachSearch(federation) {
       lib = await import(federation ? new URL('search-reader.js', import.meta.url) : base + 'search.js');
       if (federation) {
         const local = {name: federation.name, reader: lib.createReader({
-          url: new URL(base + manifest, location.href).href, siteURL: location.origin,
+          snippetStrategy, url: new URL(base + manifest, location.href).href, siteURL: location.origin,
         })};
         const peers = federation.sources.map(src => ({name: src.name, reader: lib.createReader({
-          url: src.url, discover: src.discover, siteURL: src.site_url || undefined,
+          snippetStrategy, url: src.url, discover: src.discover, siteURL: src.site_url || undefined,
         })}));
         reader = lib.createMultiReader([local, ...peers]);
       } else {
-        reader = lib.createReader({base, manifest});
+        reader = lib.createReader({base, manifest, snippetStrategy});
       }
     }
     return reader;
@@ -194,7 +196,7 @@ function attachSearch(federation) {
 
       const ex = document.createElement('span');
       ex.className = 'search-hit-excerpt';
-      appendSegments(ex, lib.snippet(r.text || r.excerpt || '', q));
+      appendSegments(ex, lib.snippet(r.text || r.excerpt || '', q, {snippetStrategy}));
 
       a.append(title, ex);
       if (federation) {

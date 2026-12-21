@@ -1,6 +1,6 @@
 # Design: static search
 
-> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/go/v0.0.2/go/search).
+> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/e0fd09a2206d71601214aa26ec8feac4fc68acbf/go/search).
 > Earlier Colophon search releases remain available through their existing Go module tags.
 > Both implementations use the static v1 wire format.
 
@@ -45,7 +45,7 @@ specified once (below) and implemented twice against that spec.
 
 The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with cgo disabled.
 Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
-Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.2/docs/static-format.md)
+Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static-format.md)
 defines the public files. The browser loads only the shards it needs and fetches result
 cards in groups of up to four after ranking.
 
@@ -55,8 +55,10 @@ loads posting shards in batches of four and ranks across sources before fetching
 The JavaScript analyser export is `analyse`. The manifest key remains `analyzer`.
 
 Public site and manual indexes also emit content-addressed files under `passage/`.
-When no query prefix matches a visible result's preview, the reader can fetch its
-passage directory and one matching passage. Older indexes and failed passage
+Colophon uses the `density` strategy for local and federated results. When a
+preview misses a query term, the reader can fetch its passage directory and one
+passage covering more distinct terms. The snippet centres on the tightest group
+of matches with the greatest coverage. This leaves document ranking unchanged. Older indexes and failed passage
 requests fall back to the preview or excerpt. If any normalised body exceeds the
 Indicis limit of 1 MiB, the affected manifest keeps previews only. Ranking still
 uses the full text.
@@ -75,7 +77,7 @@ The CLI constructs an in-memory index with `search.NewIndex` and calls
 
 ## The analyzer (the contract)
 
-Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.2/docs/static-format.md#the-analyser-simple-1).
+Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -329,7 +331,7 @@ MiniLM stays the higher-quality opt-in fallback.
 The last standalone release remains available with
 `go get github.com/jmylchreest/colophon/search@v0.0.40`.
 New integrations should use the
-[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/go/v0.0.2/docs/static.md).
+[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/e0fd09a2206d71601214aa26ec8feac4fc68acbf/docs/static.md).
 Go callers migrating custom code should use `Analyse`, `Analyser` and
 `SimpleAnalyserID`. The default static format remains v1.
 
