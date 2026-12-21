@@ -30,7 +30,7 @@ test('the emitted search UI labels hits, retains available matches and distingui
   globalThis.location = new URL('https://journal.example/blog/');
   const readers = [];
   globalThis.readerFixture = {create: opts => { readers.push(opts); return {}; }, batches: {
-    partial: {results:[{title:'A handbook', url:'https://docs.example/guide/', source:'Handbook'}], unavailable:['Journal']},
+    partial: {results:[{excerpt:'partial partial', title:'A handbook', url:'https://docs.example/guide/', source:'Handbook'}], unavailable:['Journal']},
     empty: {results: [], unavailable: []},
     offline: {results: [], unavailable: ['Handbook', 'Journal', 'Manual']},
   }};
@@ -44,6 +44,7 @@ test('the emitted search UI labels hits, retains available matches and distingui
       }
       return globalThis.readerFixture.batches[q];
     }});
+    export const countMatches = (text, query) => text.split(' ').filter(word => word === query).length;
     export const highlight = text => [{text}]; export function snippet(text, q, options) {
       globalThis.readerFixture.strategy = options.snippetStrategy;
       return highlight(text);
@@ -68,6 +69,8 @@ test('the emitted search UI labels hits, retains available matches and distingui
   const link = list.children[0].children[0];
   assert.equal(link.href, 'https://docs.example/guide/');
   assert.equal(link.children.find(el=>el.className==='search-hit-source').textContent,'Handbook');
+  // Older readers may return just an excerpt and no resolved match object.
+  assert.equal(link.children.find(el=>el.className==='search-hit-count')?.textContent, '2 matches');
   assert.equal(globalThis.readerFixture.strategy, 'density');
   assert.deepEqual(readers.map(r => r.snippetStrategy), ['density', 'density', 'density']);
   assert.deepEqual(readers.map(({snippetStrategy, ...rest}) => rest),[{url:'https://journal.example/blog/_search/manifest-local.json',siteURL:'https://journal.example'},{url:'https://store.example/handbook.json',discover:undefined,siteURL:'https://docs.example/'},{url:undefined,discover:'https://manual.example/',siteURL:undefined}]);
