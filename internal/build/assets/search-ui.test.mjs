@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -107,4 +108,67 @@ test('inline search keeps one input and only opens results for a query', async t
   input.value = '';
   input.listeners.input();
   assert.equal(panel.hidden, true);
+});
+
+test('visitor search keeps fuzzy passages, highlights and counts specific to each source', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'colophon-fuzzy-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+  const bin = join(dir, process.platform === 'win32' ? 'colophon.exe' : 'colophon');
+  execFileSync('go', ['build', '-o', bin, './cmd/colophon'], {cwd: new URL('../../../', import.meta.url)});
+
+  // Both sites use the same page ID. Only the American index has an exact match.
+  async function build(host, spelling, sources = []) {
+    const cwd = join(dir, host);
+    await mkdir(join(cwd, 'content'), {recursive:true});
+    const site = {id:'demo', title:host, base_url:'https://' + host + '/', search:{mode:'lexical', fuzzy:true, sources}};
+    await writeFile(join(cwd, 'colophon.yaml'), JSON.stringify({sites:[site]}));
+    await writeFile(join(cwd, 'content', 'masks.md'),
+      '---\ntitle: ' + spelling + ' techniques\n---\n' + 'Introduction. '.repeat(150) +
+      spelling + ' masks preserve detail. ' + spelling + ' masks soften edges.');
+    execFileSync(bin, ['build'], {cwd, stdio:'pipe'});
+    return join(cwd, 'public');
+  }
+  const uk = await build('uk.example', 'Greyscale');
+  const us = await build('us.example', 'Grayscale', [{name:'UK', discover:'https://uk.example/'}]);
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; delete globalThis.document; delete globalThis.location; });
+  globalThis.fetch = async url => {
+    const u = new URL(url);
+    if (u.protocol === 'file:') return new Response(await readFile(u));
+    return new Response(await readFile(join(dir, u.hostname, 'public', u.pathname)));
+  };
+
+  async function search(root, federated) {
+    const controls = Object.fromEntries(['toggle','panel','input','results','empty'].map(k => ['.search-'+k, new Element()]));
+    const doc = new Element();
+    const {url} = JSON.parse(await readFile(join(root, 'search-index.json')));
+    globalThis.location = new URL(url);
+    const dataset = {searchManifest: url.split('/').pop(), searchBase: federated ? '/_search/' : pathToFileURL(join(root, '_search')).href + '/'};
+    doc.querySelector = () => ({dataset, querySelector: key => controls[key]});
+    doc.createElement = tag => Object.assign(new Element(), {tag});
+    doc.createTextNode = text => ({textContent:text});
+    globalThis.document = doc;
+    await import(pathToFileURL(join(root, 'search-ui.js')).href);
+    const input = controls['.search-input'], list = controls['.search-results'];
+    input.value = 'grayscale';
+    input.listeners.input();
+    for (let i=0; i<150 && !list.children.length; i++) await delay(10);
+    assert.equal(list.children.length, federated ? 2 : 1, controls['.search-empty'].textContent);
+    return list.children.map(li => li.children[0]);
+  }
+
+  function check(hit, spelling) {
+    const field = name => hit.children.find(el => el.className === 'search-hit-' + name);
+    const marks = name => field(name).children.filter(el => el.tag === 'mark').map(el => el.textContent);
+    assert.match(field('excerpt').children.map(el => el.textContent).join(''), /masks preserve detail/);
+    assert.deepEqual(marks('excerpt'), [spelling, spelling]);
+    assert.deepEqual(marks('title'), [spelling]);
+    assert.equal(field('count')?.textContent, '2 matches');
+  }
+  check((await search(uk, false))[0], 'Greyscale');
+  const results = await search(us, true);
+  const byHost = new Map(results.map(hit => [new URL(hit.href).hostname, hit]));
+  check(byHost.get('us.example'), 'Grayscale');
+  check(byHost.get('uk.example'), 'Greyscale');
 });

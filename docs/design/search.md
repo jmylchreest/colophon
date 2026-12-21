@@ -54,6 +54,12 @@ Colophon serves this module locally, including for federated queries. The reader
 loads posting shards in batches of four and ranks across sources before fetching cards.
 The JavaScript analyser export is `analyse`. The manifest key remains `analyzer`.
 
+For fuzzy results the widget passes each card’s `match` to the title highlighter,
+snippet formatter and occurrence counter. Each source can match a different
+spelling of the same query. The reader uses those spellings to select passages
+and preserves the original text for display. Older readers without `match`
+fall back to the query string.
+
 Public site and manual indexes also emit content-addressed files under `passage/`.
 Colophon uses the `density` strategy for local and federated results. When a
 preview misses a query term, the reader can fetch its passage directory and one
