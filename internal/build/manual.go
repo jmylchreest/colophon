@@ -419,7 +419,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 		manifest := make([]manualManifestPage, 0, len(r.pages))
 		tree := manualTree(r.pages)
 		for _, p := range r.pages {
-			card := page{ThemeHints: p.ThemeHints, Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
+			card := page{edition: r.version, ThemeHints: p.ThemeHints, Title: p.Title, Description: p.Description, URL: p.route, SEO: &markdown.SEO{Type: "TechArticle"}}
 			ctx := map[string]any{
 				"site_title": c.siteTitle,
 				"site_nav":   c.siteNav, "groups": c.collections,
@@ -432,7 +432,7 @@ func (m *manualCollection) emit(write func(string, []byte) error, eng render.Eng
 				"analytics_head":        c.analyticsHead,
 				"favicon":               c.favicon,
 				"title":                 p.Title,
-				"meta_title":            p.Title + " · " + r.version,
+				"meta_title":            metaTitle(card),
 				"description":           p.Description,
 				"content":               p.content,
 				"seo_head":              seoHead(c.site, card, core.Author{}),
