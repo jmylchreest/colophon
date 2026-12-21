@@ -47,8 +47,8 @@ github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUq
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
 github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 h1:BQSFePA1RWJOlocH6Fxy8MmwDt+yVQYULKfN0RoTN8A=
 github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99/go.mod h1:1lJo3i6rXxKeerYnT8Nvf0QmHCRC1n8sfWVwXF2Frvo=
-github.com/jmylchreest/colophon/search v0.0.1 h1:blrPhz26CQH694ostuVpTJONLXo67H+JSd5hKlqhw/M=
-github.com/jmylchreest/colophon/search v0.0.1/go.mod h1:/QfRqCSI85Iibys7H95+4qMJlfKnTJnyzf0GhCOkjnY=
+github.com/jmylchreest/indicis/go v0.0.1 h1:T5OwMs+gFZGxeZsjKl0TpNG358EoCvBzvsk2mjbjUPA=
+github.com/jmylchreest/indicis/go v0.0.1/go.mod h1:LRBM/JZKlwJrjGkp1gsfNNTGIMmQOyP+DUog+HXtoZ4=
 github.com/jmylchreest/slog-logfilter v0.3.0 h1:BfFAcsfB5GED2V1m+GxtzI4hHhN4JBV4CidrOSVvo2I=
 github.com/jmylchreest/slog-logfilter v0.3.0/go.mod h1:OGJcNIvPUIGvcs/i7igxFxScBumZ1dq7wwdliAtxQoc=
 github.com/jmylchreest/statsfactory/packages/sdk-go v0.0.0-20260609230132-bf9e155d8714 h1:OLKdhKbRz89/M2DN99HtmEKixRwNSK23NumdS9QKrZY=

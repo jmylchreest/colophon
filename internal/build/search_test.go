@@ -2,8 +2,9 @@ package build
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
-	"os"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -46,16 +47,11 @@ func TestSearchBaseURL(t *testing.T) {
 	}
 }
 
-// TestEmbeddedReaderMatchesSource guards against drift: the reader colophon emits
-// (assets/search.js) must stay byte-identical to the engine's canonical source so the build
-// ships exactly the reader the parity tests cover. Copy ../../search/search.js on any change.
+// Check the published Indicis reader without requiring a network connection in CI.
 func TestEmbeddedReaderMatchesSource(t *testing.T) {
-	canonical, err := os.ReadFile("../../search/search.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(readerJS) != string(canonical) {
-		t.Error("internal/build/assets/search.js differs from search/search.js — re-copy the canonical reader")
+	const want = "889093360efad84dea3cf7a0afb010a8e3c1a1bc13736ca931329f36125afa09"
+	if got := fmt.Sprintf("%x", sha256.Sum256(readerJS)); got != want {
+		t.Fatalf("embedded reader hash %s differs from Indicis go/v0.0.1 js/search.js", got)
 	}
 }
 

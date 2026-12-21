@@ -1,0 +1,54 @@
+// Check the shipped reader against the previous publisher's v1 files.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { analyse, createReader, createMultiReader, highlight, snippet, countMatches } from './search.js';
+
+const fixtures = fileURLToPath(new URL('../testdata/search-v1/', import.meta.url));
+const json = path => JSON.parse(readFileSync(path));
+
+test('Indicis keeps the published simple-1 tokens and preview offsets', () => {
+  for (const row of json(fixtures + 'analyzer.json')) {
+    assert.deepEqual(analyse(row.in), row.out);
+  }
+  const text = '🌍 İstanbul ice ΟΣ ος';
+  for (const split of [highlight, snippet]) {
+    const parts = split(text, 'istanbul οσ');
+    assert.deepEqual(parts.filter(p => p.mark).map(p => p.text), ['İstanbul', 'ΟΣ']);
+    assert.equal(parts.map(p => p.text).join(''), text);
+  }
+  assert.equal(countMatches(text, 'istanbul οσ'), 2);
+});
+
+for (const name of ['fixture', 'casing', 'unicode']) {
+  test('Indicis reads Colophon v1 results from ' + name, async () => {
+    const base = fixtures + name + '/';
+    const reader = createReader({base, fetch: async path => new Response(readFileSync(path))});
+    for (const [q, expected] of Object.entries(json(base + 'expected.json'))) {
+      const rows = await reader.query(q, 0);
+      assert.deepEqual(rows.map(r => r.id), expected.map(r => r.id), q);
+      rows.forEach((row, i) => assert.ok(Math.abs(row.score - expected[i].score) < 1e-9, q));
+    }
+  });
+}
+
+test('a named remote manifest keeps site-relative links and isolates unavailable peers', async () => {
+  const origin = 'https://objects.example/indices/';
+  const reader = createReader({
+    url: origin + 'manual-dev.json', siteURL: 'https://docs.example/',
+    fetch: async (url, init) => {
+      assert.equal(init.credentials, 'omit');
+      assert.ok(url.startsWith(origin));
+      const path = url.slice(origin.length);
+      return new Response(readFileSync(fixtures + 'fixture/' + (path === 'manual-dev.json' ? 'manifest.json' : path)));
+    },
+  });
+  const multi = createMultiReader([
+    {name: 'Manual', reader},
+    {name: 'Other', reader: {query: async () => { throw new Error('offline'); }}},
+  ]);
+  const {results, unavailable} = await multi.queryWithStatus('go', 1);
+  assert.deepEqual(unavailable, ['Other']);
+  assert.equal(results[0].url, 'https://docs.example/go/');
+});

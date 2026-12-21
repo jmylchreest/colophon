@@ -15,12 +15,11 @@ import (
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
-	"github.com/jmylchreest/colophon/search"
+	"github.com/jmylchreest/indicis/go/search"
 )
 
-// readerJS is the engine's browser reader, vendored from ../../search/search.js and emitted to
-// _search/search.js so any theme can drive on-site search. It is kept byte-identical to the
-// canonical source by TestEmbeddedReaderMatchesSource.
+// readerJS is js/search.js from the Indicis go/v0.0.1 tag (Apache-2.0).
+// Keep the embedded module and the Go dependency on the same release.
 //
 //go:embed assets/search.js
 var readerJS []byte

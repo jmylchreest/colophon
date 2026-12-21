@@ -16,15 +16,13 @@ build:
       -o colophon ./cmd/colophon
     echo "built ./colophon ($(./colophon --version))"
 
-# run the Go test suite (main module + the search submodule), race-enabled
+# run the Go test suite, race-enabled
 test:
     go test -race ./...
-    cd search && go test ./...
 
 # run JavaScript search parity and browser rendering tests
 test-js:
-    node --test internal/build/assets/search-ui.test.mjs
-    cd search && go test ./... >/dev/null && node --test search.test.mjs
+    node --test internal/build/assets/search*.test.mjs
     node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs internal/docref/client.test.mjs
 
 # vet + golangci-lint

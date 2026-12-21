@@ -35,7 +35,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/telemetry"
 	"github.com/jmylchreest/colophon/internal/webmention"
 	"github.com/jmylchreest/colophon/markdown"
-	"github.com/jmylchreest/colophon/search"
+	"github.com/jmylchreest/indicis/go/search"
 )
 
 // Result summarises a build.

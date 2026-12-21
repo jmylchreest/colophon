@@ -15,7 +15,6 @@ build() {
     cd "${pkgname}-${pkgver}"
     export CGO_ENABLED=0
     export GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
-    # go.work (shipped in the tarball) builds the bundled ./search submodule from source.
     go build -ldflags "-s -w -X github.com/jmylchreest/colophon/internal/cli.version=v${pkgver}" -o colophon ./cmd/colophon
 }
 

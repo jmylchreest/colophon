@@ -25,7 +25,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/manual"
 	"github.com/jmylchreest/colophon/internal/render"
 	"github.com/jmylchreest/colophon/markdown"
-	"github.com/jmylchreest/colophon/search"
+	"github.com/jmylchreest/indicis/go/search"
 )
 
 //go:embed assets/manual.css
