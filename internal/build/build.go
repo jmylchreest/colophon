@@ -55,6 +55,8 @@ type Result struct {
 
 // Options control a single build. They come from an Environment (or defaults).
 type Options struct {
+	// Edition labels metadata when building a whole documentation site for one release or branch.
+	Edition         string
 	PruneLog        *clog.Logger
 	PruneImages     bool            // Remove obsolete generated images after a complete preview.
 	PublishedRoutes map[string]bool // last successful full publish of this environment
@@ -128,6 +130,7 @@ func resolveBasePath(explicit, baseURL string) string {
 }
 
 type page struct {
+	edition      string
 	Title        string
 	Date         string
 	Published    time.Time // raw frontmatter date, for feeds/sitemap
@@ -616,6 +619,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		} else {
 			slugSeen[p.URL] = p.SourcePath
 		}
+		p.edition = opts.Edition
 		author := resolveAuthor(cfg, p.Author)
 		// Build the slide deck now that the byline author (for the cover) is resolved, write it, and
 		// add it to this page's Downloads box (a local copy of the attachments — it must not count
@@ -818,6 +822,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 
 	chrome := listingChrome{
+		edition:        opts.Edition,
 		manualVersions: manualVersions,
 		site:           site,
 		lang:           siteLang, siteTitle: site.Title, baseURL: site.BaseURL, basePath: basePath,
@@ -1644,6 +1649,7 @@ func tagLinks(tags []string, basePath string) []map[string]any {
 // shared chrome here keeps that 13-key map in one place and spares the writers a long, position-
 // sensitive parameter list.
 type listingChrome struct {
+	edition                            string
 	manualVersions                     []map[string]any
 	siteNav                            []map[string]any
 	site                               core.Site
@@ -1663,7 +1669,7 @@ type listingChrome struct {
 // CollectionPage JSON-LD. The canonical URL is the site base joined with urlPath.
 func (c listingChrome) seoHead(urlPath, title string, home bool) string {
 	canonical := strings.TrimRight(c.baseURL, "/") + "/" + strings.TrimLeft(urlPath, "/")
-	return listingSEOHead(c.site, canonical, title, c.description, c.shareImage, home)
+	return listingSEOHead(c.site, canonical, title, c.description, c.shareImage, home, c.edition)
 }
 
 // render renders the index template for one listing page: the shared chrome plus this page's
@@ -1694,6 +1700,10 @@ func (c listingChrome) render(eng render.Engine, heading string, pages []map[str
 	}
 	for k, v := range extra {
 		ctx[k] = v
+	}
+	if c.edition != "" {
+		title, _ := ctx["meta_title"].(string)
+		ctx["meta_title"] = editionTitle(firstNonEmpty(title, heading), c.edition)
 	}
 	html, err := eng.Render("index.html", ctx)
 	if err != nil {

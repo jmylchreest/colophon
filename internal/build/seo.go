@@ -26,12 +26,26 @@ func resolveAuthor(cfg *config.Config, id string) core.Author {
 	return core.AnonymousAuthor()
 }
 
-// metaTitle is the <title>/og:title for a page: an explicit seo.title, else the page title.
+// Keep the edition out of chapter headings, navigation and search terms.
+func editionTitle(title, edition string) string {
+	if edition == "" {
+		return title
+	}
+	return title + " · " + edition
+}
+
+func editionDescription(site, edition, desc, fallback string) string {
+	if edition == "" {
+		return desc
+	}
+	return site + " (" + edition + ") · " + firstNonEmpty(desc, fallback)
+}
+
 func metaTitle(p page) string {
 	if p.SEO != nil && p.SEO.Title != "" {
-		return p.SEO.Title
+		return editionTitle(p.SEO.Title, p.edition)
 	}
-	return p.Title
+	return editionTitle(p.Title, p.edition)
 }
 
 func (p *page) noIndex() bool {
@@ -55,9 +69,12 @@ func seoHead(site core.Site, p page, author core.Author) string {
 	if s.Canonical != "" {
 		canonical = s.Canonical
 	}
-	desc := firstNonEmpty(s.Description, p.Description)
-	ogTitle := firstNonEmpty(socialField(s, true), s.Title, p.Title)
-	ogDesc := firstNonEmpty(socialField(s, false), s.Description, p.Description)
+	desc := editionDescription(site.Title, p.edition, firstNonEmpty(s.Description, p.Description), p.Title)
+	ogTitle := editionTitle(firstNonEmpty(socialField(s, true), s.Title, p.Title), p.edition)
+	ogDesc := desc
+	if social := socialField(s, false); social != "" {
+		ogDesc = editionDescription(site.Title, p.edition, social, p.Title)
+	}
 	// og:image prefers an explicit preview image (image:), then the hero cover art (hero:), so a
 	// post that sets only a hero still gets a social preview; an absolute seo.image overrides both.
 	image := firstNonEmpty(p.ImageAbs, p.HeroAbs)
@@ -134,6 +151,9 @@ func jsonLD(site core.Site, p page, author core.Author, canonical, desc, image, 
 		"url":              canonical,
 		"mainEntityOfPage": canonical,
 	}
+	if p.edition != "" {
+		doc["version"] = p.edition
+	}
 	if desc != "" {
 		doc["description"] = desc
 	}
@@ -208,7 +228,9 @@ func ogLocale(lang string) string {
 // description and default share image. It emits canonical, description, website-flavoured Open
 // Graph + Twitter, og:locale, and a schema.org JSON-LD: the configured homepage type (default Blog), a
 // CollectionPage for the narrower tag/author listings.
-func listingSEOHead(site core.Site, canonical, title, desc, image string, home bool) string {
+func listingSEOHead(site core.Site, canonical, title, desc, image string, home bool, edition string) string {
+	desc = editionDescription(site.Title, edition, desc, title)
+	title = editionTitle(title, edition)
 	var b strings.Builder
 	meta := func(kind, key, val string) {
 		if val != "" {
@@ -243,6 +265,9 @@ func listingSEOHead(site core.Site, canonical, title, desc, image string, home b
 		"@type":    typ,
 		"name":     title,
 		"url":      canonical,
+	}
+	if edition != "" {
+		doc["version"] = edition
 	}
 	if desc != "" {
 		doc["description"] = desc

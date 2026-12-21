@@ -99,7 +99,20 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 	contains(read("docs/v/3/three/index.html"), "1 (overview)")
 	contains(read("docs/v/2/index.html"), `href="/site/docs/v/2/guides/build/#run"`)
 	contains(read("docs/index.html"), "/site/docs/v/3/")
-	contains(read("sitemap.xml"), "https://example.org/site/docs/v/1/guides/build/")
+	// Editions 2 and 3 share the same chapter body but have distinct identities.
+	for _, version := range []string{"1", "2", "3"} {
+		path := "docs/v/" + version + "/guides/build/"
+		url := "https://example.org/site/" + path
+		title := "Build the project · " + version
+		contains(read(path+"index.html"),
+			`<link rel="canonical" href="`+url+`">`,
+			`<title>`+title+` · Demo</title>`,
+			`property="og:title" content="`+title+`"`,
+			`name="twitter:title" content="`+title+`"`,
+			`name="description" content="Demo (`+version+`) · Build the project"`,
+			`"headline":"`+title+`"`, `"version":"`+version+`"`)
+		contains(read("sitemap.xml"), "<loc>"+url+"</loc>")
+	}
 	for _, name := range []string{"feed.json", "atom.xml", "rss.xml"} {
 		contains(read(name), "Release news")
 		lacks(read(name), "Handbook", "Newfeature")

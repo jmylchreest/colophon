@@ -104,7 +104,7 @@ func TestSEOHeroFallback(t *testing.T) {
 func TestListingSEOHead(t *testing.T) {
 	site := core.Site{Title: "My Blog", BaseURL: "https://example.com", Lang: "en"}
 
-	home := listingSEOHead(site, "https://example.com/", "My Blog", "A blog.", "https://example.com/og.png", true)
+	home := listingSEOHead(site, "https://example.com/", "My Blog", "A blog.", "https://example.com/og.png", true, "")
 	for _, want := range []string{
 		`<link rel="canonical" href="https://example.com/">`,
 		`<meta property="og:type" content="website">`,
@@ -118,7 +118,7 @@ func TestListingSEOHead(t *testing.T) {
 		}
 	}
 
-	tag := listingSEOHead(site, "https://example.com/tags/go/", "Tagged go", "A blog.", "", false)
+	tag := listingSEOHead(site, "https://example.com/tags/go/", "Tagged go", "A blog.", "", false, "")
 	if !strings.Contains(tag, `"@type":"CollectionPage"`) {
 		t.Errorf("tag listing should be a CollectionPage\n%s", tag)
 	}
@@ -169,5 +169,49 @@ func TestHomeSEOAndErrorTemplate(t *testing.T) {
 	post := read(t, filepath.Join(out, "posts/one/index.html"))
 	if strings.Contains(post, "datePublished") || strings.Contains(post, "article:published_time") {
 		t.Error("sorting date leaked into search metadata")
+	}
+}
+
+func TestDocumentationEditionMetadata(t *testing.T) {
+	root := t.TempDir()
+	manualFixture(t, filepath.Join(root, "colophon.yaml"), `sites:
+  - id: docs
+    title: Guide
+    base_url: https://example.org/v/1.2/
+    theme: press
+    description: Getting started.
+`)
+	manualFixture(t, filepath.Join(root, "content/install.md"), `---
+title: Installation
+seo:
+  title: Install the CLI
+  description: Download the binary.
+  social:
+    title: Install today
+    description: Get the CLI.
+---
+Instructions.
+`)
+	out := buildTo(t, root, Options{Edition: "v1.2"})
+	for path, checks := range map[string][]string{
+		"index.html": {
+			`<title>Guide · v1.2</title>`, `"name":"Guide · v1.2"`,
+			`property="og:description" content="Guide (v1.2) · Getting started."`,
+		},
+		"install/index.html": {
+			`<title>Install the CLI · v1.2 · Guide</title>`,
+			`rel="canonical" href="https://example.org/v/1.2/install/"`,
+			`name="description" content="Guide (v1.2) · Download the binary."`,
+			`property="og:title" content="Install today · v1.2"`,
+			`name="twitter:description" content="Guide (v1.2) · Get the CLI."`,
+			`"headline":"Install the CLI · v1.2"`,
+		},
+	} {
+		body := read(t, filepath.Join(out, path))
+		for _, check := range append(checks, `"version":"v1.2"`) {
+			if !strings.Contains(body, check) {
+				t.Errorf("%s missing %s", path, check)
+			}
+		}
 	}
 }

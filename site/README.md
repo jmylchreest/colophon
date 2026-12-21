@@ -4,7 +4,7 @@
 
 The workflow publishes one static site on pushes to main and stable release tags. The root tracks main. Each reachable stable tag with a manual generator (starting at v0.0.37) gets a permanent path such as `/v/0.0.47/`. When main points at the newest release, the selector shows just its tag. Otherwise main appears first.
 
-Each tag supplies its own CLI, guides and reference. The current theme renders them with a separate search index per version. Every page gets the same list of versions in HTML, so switching versions works without JavaScript. The build also writes the list to `/versions.json`. The Git-backed example in `site/manual/` keeps its own editions under `/docs/`.
+Each tag supplies its own CLI, guides and reference. Page metadata uses the same release label as the version menu, including `main` for unreleased changes. The current theme renders them with a separate search index per version. Every page gets the same list of versions in HTML, so switching versions works without JavaScript. The build also writes the list to `/versions.json`. The Git-backed example in `site/manual/` keeps its own editions under `/docs/`.
 
 To rebuild everything from a full checkout with tags, run these commands from the repository root on main after generating the current guides.
 

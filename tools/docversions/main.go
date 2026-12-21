@@ -93,7 +93,7 @@ func buildEdition(e edition, links []edition) error {
 		return err
 	}
 	dir := filepath.Join(output, e.URL)
-	_, err = build.Run(cfg, build.Options{Env: "production", OutDir: dir, BaseURL: strings.TrimRight(cfg.Sites[0].BaseURL, "/") + e.URL})
+	_, err = build.Run(cfg, build.Options{Edition: e.Label, Env: "production", OutDir: dir, BaseURL: strings.TrimRight(cfg.Sites[0].BaseURL, "/") + e.URL})
 	if err != nil {
 		return err
 	}
