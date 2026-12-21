@@ -190,13 +190,17 @@ function attachSearch(federation) {
       a.id = 'search-hit-' + i;
       a.setAttribute('role', 'option');
 
+      // Fuzzy spellings belong to this hit and can differ between sites.
+      // Older cached readers only support the original query string.
+      const match = r.match ?? q;
       const title = document.createElement('span');
       title.className = 'search-hit-title';
-      appendSegments(title, lib.highlight(r.title || r.url, q));
+      appendSegments(title, lib.highlight(r.title || r.url, match));
 
+      const preview = r.text || r.excerpt || '';
       const ex = document.createElement('span');
       ex.className = 'search-hit-excerpt';
-      appendSegments(ex, lib.snippet(r.text || r.excerpt || '', q, {snippetStrategy}));
+      appendSegments(ex, lib.snippet(preview, match, {snippetStrategy}));
 
       a.append(title, ex);
       if (federation) {
@@ -207,7 +211,7 @@ function attachSearch(federation) {
       }
 
       // Occurrence count, shown only when a result matches more than once.
-      const n = r.text ? lib.countMatches(r.text, q) : 0;
+      const n = lib.countMatches(preview, match);
       if (n > 1) {
         const count = document.createElement('span');
         count.className = 'search-hit-count';

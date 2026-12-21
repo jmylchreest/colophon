@@ -1,6 +1,6 @@
 # Design: static search
 
-> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/go/v0.0.4/go/search).
+> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/go/v0.0.5/go/search).
 > Earlier Colophon search releases remain available through their existing Go module tags.
 > Both implementations use the static v1 wire format.
 
@@ -45,7 +45,7 @@ specified once (below) and implemented twice against that spec.
 
 The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with cgo disabled.
 Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
-Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.4/docs/static-format.md)
+Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static-format.md)
 defines the public files. The browser loads only the shards it needs and fetches result
 cards in groups of up to four after ranking.
 
@@ -53,6 +53,12 @@ The Go module supplies the matching browser reader through `search/browser.Bytes
 Colophon serves this module locally, including for federated queries. The reader
 loads posting shards in batches of four and ranks across sources before fetching cards.
 The JavaScript analyser export is `analyse`. The manifest key remains `analyzer`.
+
+For fuzzy results the widget passes each card’s `match` to the title highlighter,
+snippet formatter and occurrence counter. Each source can match a different
+spelling of the same query. The reader uses those spellings to select passages
+and preserves the original text for display. Older readers without `match`
+fall back to the query string.
 
 Public site and manual indexes also emit content-addressed files under `passage/`.
 Colophon uses the `density` strategy for local and federated results. When a
@@ -77,7 +83,7 @@ The CLI constructs an in-memory index with `search.NewIndex` and calls
 
 ## The analyzer (the contract)
 
-Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.4/docs/static-format.md#the-analyser-simple-1).
+Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -331,7 +337,7 @@ MiniLM stays the higher-quality opt-in fallback.
 The last standalone release remains available with
 `go get github.com/jmylchreest/colophon/search@v0.0.40`.
 New integrations should use the
-[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/go/v0.0.4/docs/static.md).
+[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static.md).
 Go callers migrating custom code should use `Analyse`, `Analyser` and
 `SimpleAnalyserID`. The default static format remains v1.
 
