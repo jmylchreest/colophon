@@ -83,14 +83,27 @@ func SourceMIME(source string) string {
 	return "audio/L16"
 }
 
-// sourceDefault resolves the requested source format: "wav" (default) or "raw"/"mp3".
-// "wav" and "raw" are PCM-transcodable; "mp3" is pass-through only.
+// sourceDefault resolves the provider-requested source format. The provider always emits raw
+// PCM (MiniMax/ElevenLabs) or whatever the local tools emit — a WAV container. The knob describes
+// the provider's expectation, not the output: "wav" (default for local tools) and "raw" mean
+// the pipeline parses PCM and transcodes; "mp3" means the provider emits MP3 and the bytes
+// pass through as-is.
 func sourceDefault(src string) string {
 	src = strings.ToLower(strings.TrimSpace(src))
 	if src == "" {
 		return "wav"
 	}
 	return src
+}
+
+// sourceUsable reports whether source is parseable into PCM for transcoding. wav means the
+// provider emits a WAV container (local tools), raw means raw PCM.
+func sourceUsable(source string) bool {
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "wav", "raw", "raw-pcm":
+		return true
+	}
+	return false
 }
 
 // SpeechProviders lists the configurable speech provider names (sorted for stable messages).

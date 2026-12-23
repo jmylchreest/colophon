@@ -57,7 +57,12 @@ func (d *minimaxSpeech) Generate(ctx context.Context, req SpeechRequest) (Speech
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")
 	}
-	return SpeechResult{Bytes: audio, MIME: SourceMIME(d.source), SampleRate: minimaxPCMRate, Source: d.source}, nil
+	// The provider emits raw PCM for wav/raw source, and MP3 for mp3 source. Tag the result
+	// with the actual emission; the pipeline wraps/transcodes the PCM, passes MP3 unchanged.
+	if d.source == "mp3" {
+		return SpeechResult{Bytes: audio, MIME: SourceMIME("mp3"), SampleRate: minimaxPCMRate, Source: "mp3"}, nil
+	}
+	return SpeechResult{Bytes: audio, MIME: SourceMIME("raw"), SampleRate: minimaxPCMRate, Source: "raw"}, nil
 }
 
 func (d *minimaxSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {

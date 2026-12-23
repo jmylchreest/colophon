@@ -26,7 +26,7 @@ func (f *fakeSpeech) Generate(_ context.Context, _ generate.SpeechRequest) (gene
 func newTTSResolver(t *testing.T, generateAI bool) (*audioResolver, *audioJob) {
 	t.Helper()
 	dir := t.TempDir()
-	rs := &resolvedSpeech{settings: generate.SpeechSettings{Model: "m1", Output: "wav"}, cacheDir: dir, gens: map[string]*dictGen{}}
+	rs := &resolvedSpeech{settings: generate.SpeechSettings{Model: "m1", Source: "raw", Output: "wav"}, cacheDir: dir, gens: map[string]*dictGen{}}
 	ar := &audioResolver{generateAI: generateAI, profiles: map[string]*resolvedSpeech{"default": rs}}
 	j := &audioJob{
 		kind: "tts", outPath: genOutDir + "/clip" + ttsOutputExt(rs.settings), mime: ttsOutputMIME(rs.settings),

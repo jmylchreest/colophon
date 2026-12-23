@@ -715,7 +715,7 @@ generation:
     voice: "English_Graceful_Lady"
 ```
 
-Generated readings default to Ogg Opus. Set `output: wav` on the `speech` block (or on a speech profile) to deliver the original WAV instead. `source` controls what the provider is asked to emit (`wav` default | `raw` | `mp3`); `output` controls what Colophon delivers (`ogg` default | `wav`). For an unsupported source (e.g. mp3), the bytes are passed through as-is with a warning.
+Generated readings default to Ogg Opus. Set `output: wav` on the `speech` block (or on a speech profile) to deliver the original WAV instead. `source` controls what the provider is asked to emit (`wav` default | `raw` | `mp3`); `output` controls what Colophon delivers (`ogg` default | `wav` | `source`). For `source: wav` + `output: wav` (or `output: source`), the provider's WAV is delivered untouched — no transcode. For an unsupported source (e.g. mp3), the bytes are passed through as-is with a warning.
 
 ```yaml
 generation:

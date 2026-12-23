@@ -39,8 +39,10 @@ Two knobs control the pipeline:
 - `source` — what the provider is asked to **emit**: `wav` (default), `raw`, or `mp3`.
 - `output` — what Colophon **delivers**: `ogg` (default) or `wav`.
 
-For a wav/raw source, the provider's PCM is parsed and transcoded to `output`. For `mp3`
-(or any other source we cannot parse), the bytes are passed through as-is with a warning.
+For a wav/raw source, the provider's PCM is parsed and transcoded to `output` (`ogg` default,
+`wav` to deliver WAV unchanged). A `wav` source with `output: wav` or `output: source` delivers
+the provider's WAV as-is — nothing is transcoded, no re-wrap, no peaks beyond the original file.
+For `mp3` (or any other source we cannot parse), the bytes are passed through as-is with a warning.
 To deliver the original WAV instead of Ogg Opus, set `output: wav` on the speech block:
 
 ```yaml

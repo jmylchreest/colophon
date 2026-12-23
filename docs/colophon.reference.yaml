@@ -234,9 +234,11 @@ generation:
     base_url: ""                               # [optional] override endpoint
     api_path: ""                               # [optional] override request path
     source: wav                                # [optional] what the provider is asked to emit: "wav" (default) | "raw" | "mp3".
-                                               #   wav/raw are parsed to samples and transcoded to `output`;
+                                               #   wav/raw are parsed to samples and transcoded;
                                                #   anything else (e.g. mp3) is published as-is with a warning
-    output: ogg                                # [optional] default ogg; "wav" to deliver WAV again
+    output: ogg                                # [optional] default "ogg"; "wav" to deliver WAV again, "source" to deliver the provider's
+                                               #   source format unchanged (a wav source delivered as WAV — nothing is
+                                               #   transcoded, the provider's bytes land as-is)
     output_dir: content/assets/generated       # [optional] default shown; clip cache + sidecars
     concurrency: 5                             # [optional] default 5 (1 locally); max parallel clips
     reuse: exact                               # [optional] exact | content (reuse a prior voice's reading)

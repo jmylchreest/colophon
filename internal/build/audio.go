@@ -559,7 +559,7 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 					return out
 				}
 				// reuse:exact + renderer changed → fall through and re-render.
-			} else if b, err := os.ReadFile(j.legacy); err == nil {
+			} else if b, err := os.ReadFile(j.legacy); err == nil && (rs.settings.Source == "wav" || rs.settings.Source == "raw") {
 				// Migration: adopt a clip cached by a pre-content-naming build under the new
 				// content name (+ sidecar), so upgrading doesn't re-render unchanged audio.
 				if meta, err := os.ReadFile(j.legacy + ".json"); err == nil {
@@ -572,9 +572,13 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 					}
 				}
 				// Migrate a pre-content-naming WAV cache into the delivery format: re-encode to Ogg
-				// (or keep WAV when the profile wants it) and delete the WAV.
+				// when the profile wants Ogg (or WAV via output:wav), keep it for passthrough/source.
 				s := rs.settings
-				if s.Output == "ogg" {
+				if s.Source != "wav" && s.Source != "raw" {
+					// Pass-through source: keep the legacy bytes unchanged and delete the legacy WAV.
+					_ = os.Remove(j.legacy)
+					_ = os.Remove(j.legacy + ".json")
+				} else if s.Output == "ogg" {
 					data, rate, _, ok := wav.PCM16(b)
 					if ok {
 						samps := wavSamples(data, 1)
@@ -583,14 +587,12 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 							j.peaks, _ = peaksFromOgg(migrated)
 						}
 					}
+					_ = os.Remove(j.legacy)
+					_ = os.Remove(j.legacy + ".json")
 				}
 				if err := os.MkdirAll(rs.cacheDir, 0o755); err == nil {
 					_ = os.WriteFile(j.cache, b, 0o644)
 					_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
-					if s.Output == "ogg" {
-						_ = os.Remove(j.legacy)
-						_ = os.Remove(j.legacy + ".json")
-					}
 				}
 				j.size = int64(len(b))
 				out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
@@ -618,12 +620,12 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
 		}
-		// The provider returns raw PCM; wrap or transcode it in the delivery format (WAV/Ogg Opus).
-		// The waveform peaks are derived from those same samples — not a second render — and
-		// shipped beside the audio so the player uses them directly; the in-browser visualiser
-		// is only a fallback when the sidecar is absent.
+		// The provider returns raw PCM or a WAV container; wrap or transcode it in the
+		// delivery format (WAV/Ogg Opus). The waveform peaks are derived from those same
+		// samples — not a second render — and shipped beside the audio so the player uses
+		// them directly; the in-browser visualiser is only a fallback when the sidecar is absent.
+		// A source we cannot parse (e.g. mp3) passes through as-is, with a warning.
 		if res.Source != "raw" && res.Source != "wav" {
-			// A source we cannot parse (e.g. mp3) — pass the bytes through as-is with a warning.
 			if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
 				out.fatal = err
 				return out
@@ -637,8 +639,39 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.bytes, out.logArgs = res.Bytes, []any{"warn", fmt.Sprintf("%s: source format %q not supported — published as-is", path.Base(j.outPath), res.Source)}
 			return out
 		}
-		samples := pcmToSamples(res.Bytes)
-		audio, err := encodePCM(rs.settings, samples, res.SampleRate)
+		// WAV source: deliver WAV unchanged (nothing is done), or transcode to Ogg.
+		if res.Source == "wav" && (rs.settings.Output == "wav" || rs.settings.Output == "source") {
+			if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
+				out.fatal = err
+				return out
+			}
+			if err := os.WriteFile(j.cache, res.Bytes, 0o644); err != nil {
+				out.fatal = err
+				return out
+			}
+			pk, _ := peaksFromWAV(res.Bytes)
+			j.peaks = pk
+			_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
+			j.size = int64(len(res.Bytes))
+			out.bytes, out.logArgs = res.Bytes, []any{"generated", path.Base(j.outPath), "voice", j.req.Voice, "bytes", len(res.Bytes), "format", "source"}
+			return out
+		}
+		// WAV source + Ogg output: parse the WAV into samples and transcode.
+		var samples []int16
+		var pcmRate int
+		if res.Source == "wav" {
+			data, rate, ch, ok := wav.PCM16(res.Bytes)
+			if !ok {
+				out.fatal = fmt.Errorf("unreadable wav source: %s", path.Base(j.cache))
+				return out
+			}
+			samples = wavSamples(data, ch)
+			pcmRate = rate
+		} else {
+			samples = pcmToSamples(res.Bytes)
+			pcmRate = res.SampleRate
+		}
+		audio, err := encodePCM(rs.settings, samples, pcmRate)
 		if err != nil {
 			out.fatal = err
 			return out

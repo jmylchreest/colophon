@@ -62,10 +62,23 @@ func (g localSpeech) Generate(ctx context.Context, r SpeechRequest) (SpeechResul
 	if err != nil {
 		return SpeechResult{}, err
 	}
-	// The local tools always emit a WAV — not the mp3 the provider was asked for.
-	// Keep the WAV and pass it through as-is rather than asking them to misbehave.
-	if g.source == "mp3" {
-		return SpeechResult{Bytes: b, MIME: "audio/wav", SampleRate: 16000, Source: "wav"}, nil
+	// The local tools always emit a WAV. If the provider was asked to emit WAV (source: wav),
+	// the bytes pass through unchanged — we only validate the container matches mono 16-bit PCM.
+	if g.source == "wav" {
+		_, rate, ch, ok := wav.PCM16(b)
+		if !ok || ch != 1 {
+			return SpeechResult{}, fmt.Errorf("expected a non-empty mono 16-bit PCM WAV from speech generator")
+		}
+		return SpeechResult{Bytes: b, MIME: "audio/wav", SampleRate: rate, Source: "wav"}, nil
+	}
+	if g.source != "wav" && g.source != "raw" {
+		// The local tools cannot emit the requested MP3 (or any other source); they always emit
+		// WAV. Pass the WAV through unchanged — the warning in produce() reports the mismatch.
+		_, rate, ch, ok := wav.PCM16(b)
+		if !ok || ch != 1 {
+			return SpeechResult{}, fmt.Errorf("expected a non-empty mono 16-bit PCM WAV from speech generator")
+		}
+		return SpeechResult{Bytes: b, MIME: "audio/wav", SampleRate: rate, Source: "wav"}, nil
 	}
 	pcm, rate, ch, ok := wav.PCM16(b)
 	if !ok || ch != 1 {

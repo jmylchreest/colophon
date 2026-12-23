@@ -54,7 +54,7 @@ cat "$FIXTURE"`},
 			}
 			req := SpeechRequest{Model: s.Model, Voice: s.Voice, Text: "Say" + PauseToken(300) + "nginx $(false)", Pronunciation: []Pronunciation{{Word: "nginx", Say: "engine x"}}}
 			res, err := g.Generate(t.Context(), req)
-			if err != nil || res.SampleRate != 22050 || !bytes.Equal(res.Bytes, []byte{66, 0}) {
+			if err != nil || !bytes.Equal(res.Bytes, wav) || res.Source != "wav" {
 				t.Fatalf("result %+v: %v", res, err)
 			}
 			broken := bytes.Clone(wav)

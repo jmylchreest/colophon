@@ -55,7 +55,12 @@ func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (Spe
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")
 	}
-	return SpeechResult{Bytes: audio, MIME: SourceMIME(d.source), SampleRate: elevenLabsPCMRate, Source: d.source}, nil
+	// The provider emits raw PCM for wav/raw source, and MP3 for mp3 source. Tag the result
+	// with the actual emission; the pipeline wraps/transcodes the PCM, passes MP3 unchanged.
+	if d.source == "mp3" {
+		return SpeechResult{Bytes: audio, MIME: SourceMIME("mp3"), SampleRate: elevenLabsPCMRate, Source: "mp3"}, nil
+	}
+	return SpeechResult{Bytes: audio, MIME: SourceMIME("raw"), SampleRate: elevenLabsPCMRate, Source: "raw"}, nil
 }
 
 func (d *elevenLabsSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
