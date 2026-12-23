@@ -88,7 +88,8 @@ type audioJob struct {
 	priorTimingCaches []string        // same post rendered with the previous heading and paragraph timing
 	untimedCache      string          // same transcript and pronunciation, before timed pauses
 	publishedPath     string          // selected fallback URL, when different from the requested clip
-	legacy            string          // tts: pre-split single-hash cache path, adopted on migration if present
+	legacy            string          // tts: pre-split single-hash cache path (legacy WAV), adopted on migration if present
+	legacyOgg         string          // tts: pre-split single-hash cache path (legacy Ogg, if already converted)
 	rs                *resolvedSpeech // tts: the resolved speech profile that renders this clip
 	dict              string          // tts: pronunciation dict ref for this post's language ("" = none)
 	force             bool            // tts: re-render even if cache exists (--regenerate)
@@ -326,7 +327,8 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 			kind: "tts", outPath: outPath, mime: mime, rs: rs, dict: dictRef,
 			req:    generate.SpeechRequest{Text: text, Voice: voice, Model: rs.settings.Model, Pronunciation: pron},
 			cache:  filepath.Join(rs.cacheDir, content+ttsDeliverExt(rs.settings)),
-			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsDeliverExt(rs.settings)),
+			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+".wav"),
+			legacyOgg: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+".ogg"),
 			force:  ar.regenerate,
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
@@ -559,43 +561,7 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 					return out
 				}
 				// reuse:exact + renderer changed → fall through and re-render.
-			} else if b, err := os.ReadFile(j.legacy); err == nil && (rs.settings.Source == "wav" || rs.settings.Source == "raw") {
-				// Migration: adopt a clip cached by a pre-content-naming build under the new
-				// content name (+ sidecar), so upgrading doesn't re-render unchanged audio.
-				if meta, err := os.ReadFile(j.legacy + ".json"); err == nil {
-					j.peaks = parsePeaks(meta)
-				}
-				if len(j.peaks) == 0 {
-					pk, ok := peaksFromWAV(b)
-					if ok {
-						j.peaks = pk
-					}
-				}
-				// Migrate a pre-content-naming WAV cache into the delivery format: re-encode to Ogg
-				// when the profile wants Ogg (or WAV via output:wav), keep it for passthrough/source.
-				s := rs.settings
-				if s.Source != "wav" && s.Source != "raw" {
-					// Pass-through source: keep the legacy bytes unchanged and delete the legacy WAV.
-					_ = os.Remove(j.legacy)
-					_ = os.Remove(j.legacy + ".json")
-				} else if s.Output == "ogg" {
-					data, rate, _, ok := wav.PCM16(b)
-					if ok {
-						samps := wavSamples(data, 1)
-						if migrated, err := encodePCM(s, samps, rate); err == nil {
-							b = migrated
-							j.peaks, _ = peaksFromOgg(migrated)
-						}
-					}
-					_ = os.Remove(j.legacy)
-					_ = os.Remove(j.legacy + ".json")
-				}
-				if err := os.MkdirAll(rs.cacheDir, 0o755); err == nil {
-					_ = os.WriteFile(j.cache, b, 0o644)
-					_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
-				}
-				j.size = int64(len(b))
-				out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
+			} else if adoptLegacy(j, rs, provider, now, &out) {
 				return out
 			}
 		}
@@ -692,6 +658,88 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		out.bytes, out.logArgs = audio, []any{"generated", path.Base(j.outPath), "voice", j.req.Voice, "bytes", len(audio)}
 		return out
 	}
+}
+
+// adoptLegacy finds a pre-content-naming cache (legacy WAV or legacy Ogg, kept at the legacy
+// single-hash name) and adopts it under the content name — re-encoding WAV → Ogg when the
+// profile wants Ogg, otherwise keeping the bytes unchanged. Returns true when the legacy clip
+// was adopted (the caller returns out with the adopted bytes).
+func adoptLegacy(j *audioJob, rs *resolvedSpeech, provider string, now time.Time, out *audioOutcome) bool {
+	s := rs.settings
+	if s.Source != "wav" && s.Source != "raw" {
+		// Pass-through source: nothing usable to adopt — keep the legacy files in place.
+		return false
+	}
+	// Prefer a legacy Ogg (already converted); otherwise the pre-content-naming WAV.
+	if j.legacyOgg != "" && fileExists(j.legacyOgg) {
+		b, err := os.ReadFile(j.legacyOgg)
+		if err != nil {
+			return false
+		}
+		pk, _ := peaksFromOgg(b)
+		if len(pk) == 0 {
+			if meta, err := os.ReadFile(j.legacyOgg + ".json"); err == nil {
+				p := parsePeaks(meta)
+				if len(p) > 0 {
+					pk = p
+				}
+			}
+		}
+		if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
+			return false
+		}
+		if err := os.WriteFile(j.cache, b, 0o644); err != nil {
+			return false
+		}
+		_ = writeAudioSidecar(j.cache, provider, j.req, pk, now)
+		_ = os.Remove(j.legacyOgg)
+		_ = os.Remove(j.legacyOgg + ".json")
+		j.size = int64(len(b))
+		j.peaks = pk
+		out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
+		return true
+	}
+	if j.legacy == "" || !fileExists(j.legacy) {
+		return false
+	}
+	b, err := os.ReadFile(j.legacy)
+	if err != nil {
+		return false
+	}
+	pk, _ := peaksFromWAV(b)
+	if len(pk) == 0 {
+		if meta, err := os.ReadFile(j.legacy + ".json"); err == nil {
+			p := parsePeaks(meta)
+			if len(p) > 0 {
+				pk = p
+			}
+		}
+	}
+	// Migrate a pre-content-naming WAV cache into the delivery format: re-encode to Ogg
+	// when the profile wants Ogg (or WAV via output:wav), keep the WAV for passthrough/source.
+	if s.Output == "ogg" {
+		data, rate, _, ok := wav.PCM16(b)
+		if ok {
+			samps := wavSamples(data, 1)
+			if migrated, err := encodePCM(s, samps, rate); err == nil {
+				b = migrated
+				pk, _ = peaksFromOgg(migrated)
+			}
+		}
+	}
+	if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
+		return false
+	}
+	if err := os.WriteFile(j.cache, b, 0o644); err != nil {
+		return false
+	}
+	_ = writeAudioSidecar(j.cache, provider, j.req, pk, now)
+	_ = os.Remove(j.legacy)
+	_ = os.Remove(j.legacy + ".json")
+	j.size = int64(len(b))
+	j.peaks = pk
+	out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
+	return true
 }
 
 // cachedFallback publishes only a known recording of the requested words. Keeping

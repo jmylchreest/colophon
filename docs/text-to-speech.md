@@ -65,6 +65,8 @@ generation:
 
 The clip (and its `.json` sidecar) is the only generated file you keep in `content/assets/generated/`.
 
+**Legacy WAV caches.** Pre-content-naming builds cached readings as WAV. To re-encode those into Ogg Opus in place, run `colophon migrate-audio` (`--dry-run` to preview): each legacy `.wav` is re-encoded to `.ogg` (same stem, peaks re-derived, sidecar preserved), the WAV is deleted, and the build adopts the already-converted Ogg without re-rendering. The command is idempotent — Ogg files are never re-converted.
+
 ## Run Piper locally
 
 Install `piper-tts` or `piper` on your PATH. Download a voice and keep its

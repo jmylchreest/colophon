@@ -50,6 +50,7 @@ type CLI struct {
 	Syndicate     SyndicateCmd     `cmd:"" help:"Cross-post (POSSE) to the environment's configured syndicators"`
 	Sync          SyncCmd          `cmd:"" hidden:"" help:"Pull API sources (notion/hackmd) into content/ (planned)"`
 	Doctor        DoctorCmd        `cmd:"" help:"Validate the project config and report problems"`
+	MigrateAudio  MigrateAudioCmd  `cmd:"" help:"Re-encode legacy cached WAV readings to Ogg Opus (in place)"`
 	Env           EnvCmd           `cmd:"" help:"List the environment variables this project uses"`
 
 	VersionInfo VersionCmd       `cmd:"" name:"version" help:"Show the software version and publishing compatibility"`
