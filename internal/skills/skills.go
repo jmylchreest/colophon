@@ -120,16 +120,19 @@ func hashContent(s string) string {
 
 // Harness is a supported agent tool: how to detect it, and where its user-level skills live.
 type Harness struct {
-	ID, Name  string
-	configRel string // config dir relative to $HOME (presence ⇒ the tool is used); "" if none
-	bin       string // binary name on PATH; "" if none
-	skillsRel string // user-level skills dir relative to $HOME
-	Note      string // extra guidance (e.g. the Claude plugin-marketplace alternative)
+	ID, Name        string
+	configRel       string   // config dir relative to $HOME (presence ⇒ the tool is used); "" if none
+	bin             string   // binary name on PATH; "" if none
+	skillsRel       string   // user-level skills dir relative to $HOME
+	extraSkillsRel  []string // additional user-level skills dirs read by the harness
+	legacySkillsRel []string // prior dirs managed only when they contain Colophon skills
+	Note            string   // extra guidance (e.g. the Claude plugin-marketplace alternative)
 }
 
-// Harnesses is the static table of supported tools. Codex, opencode, Cursor, Copilot and
-// Antigravity all read the tool-neutral ~/.agents/skills, so they share one target; Claude Code
-// and Gemini CLI use their own. Aider has no skill discovery and is intentionally absent.
+// Harnesses is the static table of supported tools. Codex, opencode, Cursor, Copilot, Gemini CLI,
+// and Antigravity App/CLI read the tool-neutral ~/.agents/skills. All Antigravity surfaces also
+// read ~/.gemini/config/skills, which is required by its IDE. Claude Code has its own skills
+// directory. Aider has no skill discovery and is intentionally absent.
 func Harnesses() []Harness {
 	return []Harness{
 		{ID: "claude", Name: "Claude Code", configRel: ".claude", bin: "claude", skillsRel: ".claude/skills",
@@ -138,8 +141,10 @@ func Harnesses() []Harness {
 		{ID: "opencode", Name: "opencode", configRel: ".config/opencode", bin: "opencode", skillsRel: ".agents/skills"},
 		{ID: "cursor", Name: "Cursor", configRel: ".cursor", skillsRel: ".agents/skills"},
 		{ID: "copilot", Name: "GitHub Copilot", configRel: ".copilot", bin: "copilot", skillsRel: ".agents/skills"},
-		{ID: "antigravity", Name: "Antigravity", configRel: ".gemini/antigravity", bin: "agy", skillsRel: ".agents/skills"},
-		{ID: "gemini", Name: "Gemini CLI", configRel: ".gemini", bin: "gemini", skillsRel: ".gemini/skills"},
+		{ID: "antigravity", Name: "Antigravity", configRel: ".gemini/antigravity", bin: "agy", skillsRel: ".agents/skills",
+			extraSkillsRel: []string{".gemini/config/skills"}},
+		{ID: "gemini", Name: "Gemini CLI", configRel: ".gemini/skills", bin: "gemini", skillsRel: ".agents/skills",
+			legacySkillsRel: []string{".gemini/skills"}},
 	}
 }
 
@@ -161,6 +166,37 @@ func (h Harness) Detected(home string) bool {
 // Dir is the harness's absolute user-level skills directory.
 func (h Harness) Dir(home string) string { return filepath.Join(home, h.skillsRel) }
 
+func (h Harness) dirs(home string) []string {
+	dirs := []string{h.Dir(home)}
+	for _, rel := range h.extraSkillsRel {
+		dirs = append(dirs, filepath.Join(home, rel))
+	}
+	for _, rel := range h.legacySkillsRel {
+		dir := filepath.Join(home, rel)
+		if hasManagedSkills(dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return dirs
+}
+
+func hasManagedSkills(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(dir, entry.Name(), "SKILL.md"))
+		if err == nil && markerRE.Match(content) {
+			return true
+		}
+	}
+	return false
+}
+
 // Target is one install directory plus the detected harnesses that read it (several tools share
 // ~/.agents/skills, so one Target can serve more than one harness).
 type Target struct {
@@ -173,13 +209,14 @@ func Targets(home string, harnesses []Harness) []Target {
 	var out []Target
 	idx := map[string]int{}
 	for _, h := range harnesses {
-		dir := h.Dir(home)
-		if i, ok := idx[dir]; ok {
-			out[i].Harnesses = append(out[i].Harnesses, h)
-			continue
+		for _, dir := range h.dirs(home) {
+			if i, ok := idx[dir]; ok {
+				out[i].Harnesses = append(out[i].Harnesses, h)
+				continue
+			}
+			idx[dir] = len(out)
+			out = append(out, Target{Dir: dir, Harnesses: []Harness{h}})
 		}
-		idx[dir] = len(out)
-		out = append(out, Target{Dir: dir, Harnesses: []Harness{h}})
 	}
 	return out
 }
