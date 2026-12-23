@@ -54,7 +54,7 @@ func (c *SkillsDetectCmd) Run() error {
 	}
 	detected := skills.Detect(home)
 	if len(detected) == 0 {
-		fmt.Println("No supported agent harness detected (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI).")
+		fmt.Println("No supported agent harness detected (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI, Antigravity).")
 		fmt.Println("Run `colophon skills install --dir <path>` or `--all` to install anyway.")
 		return nil
 	}
@@ -66,7 +66,7 @@ func (c *SkillsDetectCmd) Run() error {
 
 // SkillsInstallCmd installs/updates the embedded skills.
 type SkillsInstallCmd struct {
-	Harness []string `help:"Install only for these harness ids (claude,codex,opencode,cursor,copilot,gemini)"`
+	Harness []string `help:"Install only for these harness ids (claude,codex,opencode,cursor,copilot,gemini,antigravity)"`
 	Dir     string   `help:"Install into a specific directory instead of detected harnesses"`
 	All     bool     `help:"Install for every supported harness, detected or not"`
 	Claude  string   `help:"How to install for Claude Code: ask|marketplace|files|skip" default:"ask" enum:"ask,marketplace,files,skip"`

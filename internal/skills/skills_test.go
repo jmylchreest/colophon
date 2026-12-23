@@ -105,24 +105,61 @@ func TestClaudePlugin(t *testing.T) {
 }
 
 func TestTargetsDedupe(t *testing.T) {
-	// codex + cursor both map to ~/.agents/skills → one target serving both.
-	var codex, cursor Harness
+	// codex, cursor and Antigravity share ~/.agents/skills → one target serving all three.
+	var codex, cursor, antigravity Harness
 	for _, h := range Harnesses() {
 		switch h.ID {
 		case "codex":
 			codex = h
 		case "cursor":
 			cursor = h
+		case "antigravity":
+			antigravity = h
 		}
 	}
-	ts := Targets("/home/u", []Harness{codex, cursor})
+	ts := Targets("/home/u", []Harness{codex, cursor, antigravity})
 	if len(ts) != 1 {
 		t.Fatalf("want 1 deduped target, got %d", len(ts))
 	}
-	if len(ts[0].Harnesses) != 2 {
-		t.Errorf("want both harnesses on the shared dir, got %d", len(ts[0].Harnesses))
+	if len(ts[0].Harnesses) != 3 {
+		t.Errorf("want all three harnesses on the shared dir, got %d", len(ts[0].Harnesses))
 	}
 	if !strings.HasSuffix(ts[0].Dir, "/.agents/skills") {
 		t.Errorf("shared dir should be ~/.agents/skills, got %s", ts[0].Dir)
+	}
+}
+
+func TestAntigravityDetectedByConfigOrCLI(t *testing.T) {
+	var antigravity Harness
+	for _, h := range Harnesses() {
+		if h.ID == "antigravity" {
+			antigravity = h
+			break
+		}
+	}
+	if antigravity.ID == "" {
+		t.Fatal("Antigravity harness is missing")
+	}
+	home := t.TempDir()
+	noBin := t.TempDir()
+	t.Setenv("PATH", noBin)
+	if antigravity.Detected(home) {
+		t.Fatal("Antigravity detected without its config directory or CLI")
+	}
+	if err := os.MkdirAll(filepath.Join(home, antigravity.configRel), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !antigravity.Detected(home) {
+		t.Fatal("Antigravity config directory should detect the harness")
+	}
+	// Test CLI detection independently of config directory detection.
+	home = t.TempDir()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if !antigravity.Detected(home) {
+		t.Fatal("Antigravity CLI should detect the harness")
 	}
 }

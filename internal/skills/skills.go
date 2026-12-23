@@ -1,5 +1,6 @@
 // Package skills installs colophon's embedded authoring SKILL.md files into whichever agent
-// harness is present on the machine (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI).
+// harness is present on the machine (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI,
+// Antigravity).
 // Installed files carry a comment marker recording the colophon version + content hash, so a later
 // run can tell whether each copy is up to date, superseded, or locally edited.
 package skills
@@ -126,9 +127,9 @@ type Harness struct {
 	Note      string // extra guidance (e.g. the Claude plugin-marketplace alternative)
 }
 
-// Harnesses is the static table of supported tools. Codex, opencode, Cursor and Copilot all read
-// the tool-neutral ~/.agents/skills, so they share one target; Claude Code and Gemini CLI use
-// their own. Aider has no skill discovery and is intentionally absent.
+// Harnesses is the static table of supported tools. Codex, opencode, Cursor, Copilot and
+// Antigravity all read the tool-neutral ~/.agents/skills, so they share one target; Claude Code
+// and Gemini CLI use their own. Aider has no skill discovery and is intentionally absent.
 func Harnesses() []Harness {
 	return []Harness{
 		{ID: "claude", Name: "Claude Code", configRel: ".claude", bin: "claude", skillsRel: ".claude/skills",
@@ -137,6 +138,7 @@ func Harnesses() []Harness {
 		{ID: "opencode", Name: "opencode", configRel: ".config/opencode", bin: "opencode", skillsRel: ".agents/skills"},
 		{ID: "cursor", Name: "Cursor", configRel: ".cursor", skillsRel: ".agents/skills"},
 		{ID: "copilot", Name: "GitHub Copilot", configRel: ".copilot", bin: "copilot", skillsRel: ".agents/skills"},
+		{ID: "antigravity", Name: "Antigravity", configRel: ".gemini/antigravity", bin: "agy", skillsRel: ".agents/skills"},
 		{ID: "gemini", Name: "Gemini CLI", configRel: ".gemini", bin: "gemini", skillsRel: ".gemini/skills"},
 	}
 }

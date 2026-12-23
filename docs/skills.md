@@ -13,7 +13,7 @@ Colophon gives your assistant instructions for working with your blog. You can w
 
 ## Install the skills
 
-Run this command from the project folder. Colophon detects supported assistants and installs the bundled skills.
+Run this command from the project folder. Colophon detects supported assistants, including Antigravity, and installs the bundled skills. Antigravity reads the shared `~/.agents/skills/` directory.
 
 ```sh
 colophon skills install
