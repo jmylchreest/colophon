@@ -18,6 +18,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
+	"github.com/jmylchreest/colophon/internal/wav"
 )
 
 // resolvedSpeech is one speech profile resolved to live state: its rendered settings, loaded
@@ -318,14 +319,14 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 	// across provider/model/voice changes; the renderer is recorded in the sidecar, and reuse
 	// policy decides whether a renderer change re-renders the single content-named file.
 	content := generate.SpeechContentStem(label, text, pron)
-	outPath = genOutDir + "/" + content + ttsOutputExt
-	mime = ttsOutputMIME
+	outPath = genOutDir + "/" + content + ttsOutputExt(rs.settings)
+	mime = ttsOutputMIME(rs.settings)
 	if _, seen := ar.jobs[outPath]; !seen {
 		ar.jobs[outPath] = &audioJob{
 			kind: "tts", outPath: outPath, mime: mime, rs: rs, dict: dictRef,
 			req:    generate.SpeechRequest{Text: text, Voice: voice, Model: rs.settings.Model, Pronunciation: pron},
-			cache:  filepath.Join(rs.cacheDir, content+ttsOutputExt),
-			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsOutputExt),
+			cache:  filepath.Join(rs.cacheDir, content+ttsOutputExt(rs.settings)),
+			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsOutputExt(rs.settings)),
 			force:  ar.regenerate,
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
@@ -334,11 +335,11 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 				prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
 				if prior != plain && prior != text {
 					priorStem := generate.SpeechContentStem(label, prior, pron)
-					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt))
+					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt(rs.settings)))
 				}
 			}
 			stem := generate.SpeechContentStem(label, plain, pron)
-			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt)
+			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt(rs.settings))
 		}
 	}
 	rel, abs = ar.urlFor(outPath)
@@ -545,7 +546,11 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 					// Backfill peaks for clips cached before server-side waveforms — derived from the
 					// cached bytes, no re-render — so every reading ships a sidecar.
 					if len(j.peaks) == 0 {
-						if pk, ok := peaksFromWAV(b); ok {
+						pk, ok := peaksFromOgg(b)
+						if !ok {
+							pk, ok = peaksFromWAV(b)
+						}
+						if ok {
 							j.peaks = pk
 							_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
 						}
@@ -561,13 +566,31 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 					j.peaks = parsePeaks(meta)
 				}
 				if len(j.peaks) == 0 {
-					if pk, ok := peaksFromWAV(b); ok {
+					pk, ok := peaksFromWAV(b)
+					if ok {
 						j.peaks = pk
+					}
+				}
+				// Migrate a pre-content-naming WAV cache into the delivery format: re-encode to Ogg
+				// (or keep WAV when the profile wants it) and delete the WAV.
+				s := rs.settings
+				if s.Output == "ogg" {
+					data, rate, _, ok := wav.PCM16(b)
+					if ok {
+						samps := wavSamples(data, 1)
+						if migrated, err := encodePCM(s, samps, rate); err == nil {
+							b = migrated
+							j.peaks, _ = peaksFromOgg(migrated)
+						}
 					}
 				}
 				if err := os.MkdirAll(rs.cacheDir, 0o755); err == nil {
 					_ = os.WriteFile(j.cache, b, 0o644)
 					_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
+					if s.Output == "ogg" {
+						_ = os.Remove(j.legacy)
+						_ = os.Remove(j.legacy + ".json")
+					}
 				}
 				j.size = int64(len(b))
 				out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
@@ -595,11 +618,16 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
 		}
-		// The provider returns raw PCM; wrap it as WAV. The waveform peaks are derived from those
-		// same samples — not a second render — and shipped beside the audio so the player uses
-		// them directly; the in-browser visualiser is only a fallback when the sidecar is absent.
+		// The provider returns raw PCM; wrap it in the delivery format (WAV or Ogg Opus).
+		// The waveform peaks are derived from those same samples — not a second render — and
+		// shipped beside the audio so the player uses them directly; the in-browser visualiser
+		// is only a fallback when the sidecar is absent.
 		samples := pcmToSamples(res.Bytes)
-		audio := encodeWAV(samples, res.SampleRate)
+		audio, err := encodePCM(rs.settings, samples, res.SampleRate)
+		if err != nil {
+			out.fatal = err
+			return out
+		}
 		if pk, ok := peaksFromSamples(samples); ok {
 			j.peaks = pk
 		}
@@ -635,7 +663,11 @@ func (j *audioJob) cachedFallback() (audioOutcome, bool) {
 		meta, _ := os.ReadFile(candidate + ".json")
 		j.peaks = parsePeaks(meta)
 		if len(j.peaks) == 0 {
+				if pk, ok := peaksFromOgg(b); ok {
+			j.peaks = pk
+		} else {
 			j.peaks, _ = peaksFromWAV(b)
+		}
 		}
 		return audioOutcome{bytes: b, logArgs: []any{"cached fallback", filepath.Base(candidate), "pending", path.Base(j.outPath)}}, true
 	}

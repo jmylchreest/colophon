@@ -38,6 +38,7 @@ type SpeechSettings struct {
 	Driver            string
 	Model             string
 	Voice             string
+	Output            string
 	OutputDir         string
 	PronunciationDict core.PronunciationDicts // per-language pronunciation dictionary refs ("" key = site default language)
 	BaseURL           string
@@ -95,6 +96,7 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 		Driver:            p.driver,
 		Model:             firstNonEmpty(g.Model, p.defaultModel),
 		Voice:             firstNonEmpty(g.Voice, p.defaultVoice),
+		Output:             firstNonEmpty(g.Output, "ogg"),
 		OutputDir:         firstNonEmpty(g.OutputDir, DefaultOutputDir),
 		PronunciationDict: g.PronunciationDict,
 		Reuse:             strings.ToLower(strings.TrimSpace(g.Reuse)),

@@ -38,6 +38,7 @@ type SpeechGen struct {
 	Provider  string `yaml:"provider,omitempty"`   // minimax | elevenlabs | piper | command
 	Model     string `yaml:"model,omitempty"`      // overrides the profile default
 	Voice     string `yaml:"voice,omitempty"`      // default voice id
+	Output    string `yaml:"output,omitempty"`     // "ogg" (default) | "wav"; the delivery format for generated readings
 	OutputDir string `yaml:"output_dir,omitempty"` // cache dir; default content/assets/generated
 	// PronunciationDict applies pronunciation dictionaries to generated readings, per language.
 	// Each ref is either a built-in name shipped under contrib (e.g. "en_GB", "es_ES") or a path
@@ -357,6 +358,7 @@ func mergeSpeechGen(base, ov SpeechGen) SpeechGen {
 	out.Provider = pick(ov.Provider, base.Provider)
 	out.Model = pick(ov.Model, base.Model)
 	out.Voice = pick(ov.Voice, base.Voice)
+	out.Output = pick(ov.Output, base.Output)
 	out.OutputDir = pick(ov.OutputDir, base.OutputDir)
 	out.PronunciationDict = PronunciationDicts(mergeStrMap(base.PronunciationDict, ov.PronunciationDict))
 	out.Reuse = pick(ov.Reuse, base.Reuse)

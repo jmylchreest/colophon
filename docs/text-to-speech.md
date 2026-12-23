@@ -46,6 +46,17 @@ Six days of staring at dirt. This morning I counted three green commas on the ki
 
 Run `colophon build --generate-ai`, then `colophon serve`. Open the post and press Play. Review the audio before publishing. Keep the generated files with your site so ordinary builds can reuse them.
 
+Generated readings are delivered as Ogg Opus, encoded in memory during the build — the raw provider PCM never lands on disk. Ogg Opus plays natively in browsers and is about half the size of a WAV for the same content. To deliver the original WAV instead, set `output: wav` on the speech block (or on a `speech_profile`):
+
+```yaml
+generation:
+  speech:
+    provider: minimax
+    output: wav
+```
+
+The clip (and its `.json` peaks sidecar) is the only generated file you keep in `content/assets/generated/`.
+
 ## Run Piper locally
 
 Install `piper-tts` or `piper` on your PATH. Download a voice and keep its

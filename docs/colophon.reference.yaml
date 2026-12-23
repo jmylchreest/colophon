@@ -233,6 +233,7 @@ generation:
     api_key: "{env:ELEVENLABS_API_KEY}"        # [optional] default: the provider's env var
     base_url: ""                               # [optional] override endpoint
     api_path: ""                               # [optional] override request path
+    output: ogg                                # [optional] default ogg; "wav" to deliver WAV again
     output_dir: content/assets/generated       # [optional] default shown; clip cache + sidecars
     concurrency: 5                             # [optional] default 5 (1 locally); max parallel clips
     reuse: exact                               # [optional] exact | content (reuse a prior voice's reading)

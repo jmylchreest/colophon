@@ -715,6 +715,16 @@ generation:
     voice: "English_Graceful_Lady"
 ```
 
+Generated readings default to Ogg Opus. Set `output: wav` on the `speech` block (or on a speech profile) to deliver the original WAV instead:
+
+```yaml
+generation:
+  speech:
+    provider: minimax
+    voice: "English_Graceful_Lady"
+    output: wav
+```
+
 Authors/personas can carry a default voice (e.g. a cloned voice id):
 
 ```yaml
@@ -727,7 +737,7 @@ voice: "English_Graceful_Lady"
 Themes get `has_audio` (bool) and `audio` (URL) to render a player or filter audio posts. The
 press theme shows a themed play/pause + **scrubbable waveform** player under the byline.
 
-Colophon calculates waveform peaks from the generated audio during the build. For a recorded WAV file, it can read the samples directly. For an MP3, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
+Colophon calculates waveform peaks from the generated audio during the build. Generated readings are delivered as Ogg Opus (encoded in memory; no WAV is kept). For a recorded WAV file, it can read the samples directly. For a recorded MP3 or Ogg, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
 
 ```json
 {"peaks":[0.1,0.7,0.4,0.2]}

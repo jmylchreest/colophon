@@ -18,7 +18,10 @@ require (
 
 require github.com/jmylchreest/indicis/go v0.0.5
 
-require github.com/stretchr/testify v1.12.1 // indirect
+require (
+	github.com/pion/opus v0.2.0 // indirect
+	github.com/stretchr/testify v1.12.1 // indirect
+)
 
 require (
 	dario.cat/mergo v1.0.2 // indirect
