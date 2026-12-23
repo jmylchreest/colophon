@@ -13,7 +13,7 @@ Colophon gives your assistant instructions for working with your blog. You can w
 
 ## Install the skills
 
-Run this command from the project folder. Colophon detects supported assistants and installs the bundled skills.
+Run this command from the project folder. Colophon detects supported assistants and installs the bundled skills. Gemini CLI and Antigravity App/CLI use the shared `~/.agents/skills/` directory. The standalone Antigravity IDE uses `~/.gemini/config/skills/`, so Colophon installs there too when Antigravity is detected.
 
 ```sh
 colophon skills install

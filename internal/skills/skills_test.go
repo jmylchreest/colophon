@@ -105,24 +105,108 @@ func TestClaudePlugin(t *testing.T) {
 }
 
 func TestTargetsDedupe(t *testing.T) {
-	// codex + cursor both map to ~/.agents/skills → one target serving both.
-	var codex, cursor Harness
+	// Gemini CLI, Antigravity App/CLI and the other cross-tool clients share ~/.agents/skills.
+	var codex, cursor, antigravity, gemini Harness
 	for _, h := range Harnesses() {
 		switch h.ID {
 		case "codex":
 			codex = h
 		case "cursor":
 			cursor = h
+		case "antigravity":
+			antigravity = h
+		case "gemini":
+			gemini = h
 		}
 	}
-	ts := Targets("/home/u", []Harness{codex, cursor})
-	if len(ts) != 1 {
-		t.Fatalf("want 1 deduped target, got %d", len(ts))
+	ts := Targets("/home/u", []Harness{codex, cursor, antigravity, gemini})
+	if len(ts) != 2 {
+		t.Fatalf("want shared and Antigravity IDE targets, got %d", len(ts))
 	}
-	if len(ts[0].Harnesses) != 2 {
-		t.Errorf("want both harnesses on the shared dir, got %d", len(ts[0].Harnesses))
+	if len(ts[0].Harnesses) != 4 {
+		t.Errorf("want all four harnesses on shared dir, got %d", len(ts[0].Harnesses))
 	}
 	if !strings.HasSuffix(ts[0].Dir, "/.agents/skills") {
 		t.Errorf("shared dir should be ~/.agents/skills, got %s", ts[0].Dir)
+	}
+	if !strings.HasSuffix(ts[1].Dir, "/.gemini/config/skills") || len(ts[1].Harnesses) != 1 || ts[1].Harnesses[0].ID != "antigravity" {
+		t.Errorf("Antigravity IDE target should be separate, got %+v", ts[1])
+	}
+}
+
+func TestGeminiLegacySkillsTarget(t *testing.T) {
+	var gemini Harness
+	for _, h := range Harnesses() {
+		if h.ID == "gemini" {
+			gemini = h
+			break
+		}
+	}
+	home := t.TempDir()
+	if got := Targets(home, []Harness{gemini}); len(got) != 1 || !strings.HasSuffix(got[0].Dir, "/.agents/skills") {
+		t.Fatalf("new Gemini installs should use shared skills dir, got %+v", got)
+	}
+	emb, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(home, ".gemini/skills")
+	if _, err := Install(legacy, "v1.2.3", emb, false, false); err != nil {
+		t.Fatal(err)
+	}
+	got := Targets(home, []Harness{gemini})
+	if len(got) != 2 || got[1].Dir != legacy {
+		t.Fatalf("managed Gemini legacy dir should remain manageable, got %+v", got)
+	}
+	if _, err := Uninstall(legacy, emb, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := Targets(home, []Harness{gemini}); len(got) != 1 {
+		t.Fatalf("removed legacy skills should no longer be targeted, got %+v", got)
+	}
+}
+
+func TestAntigravityDetectedByConfigOrCLI(t *testing.T) {
+	var antigravity Harness
+	for _, h := range Harnesses() {
+		if h.ID == "antigravity" {
+			antigravity = h
+			break
+		}
+	}
+	if antigravity.ID == "" {
+		t.Fatal("Antigravity harness is missing")
+	}
+	home := t.TempDir()
+	noBin := t.TempDir()
+	t.Setenv("PATH", noBin)
+	if antigravity.Detected(home) {
+		t.Fatal("Antigravity detected without its config directory or CLI")
+	}
+	if err := os.MkdirAll(filepath.Join(home, antigravity.configRel), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !antigravity.Detected(home) {
+		t.Fatal("Antigravity config directory should detect the harness")
+	}
+	var gemini Harness
+	for _, h := range Harnesses() {
+		if h.ID == "gemini" {
+			gemini = h
+			break
+		}
+	}
+	if gemini.Detected(home) {
+		t.Fatal("Antigravity config must not be mistaken for Gemini CLI")
+	}
+	// Test CLI detection independently of config directory detection.
+	home = t.TempDir()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if !antigravity.Detected(home) {
+		t.Fatal("Antigravity CLI should detect the harness")
 	}
 }
