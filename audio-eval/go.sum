@@ -1,0 +1,16 @@
+github.com/braheezy/shine-mp3 v0.2.0 h1:0OwmbVLfQFe4c5+UjV5FF4NKedxYw0qHnP5rDOs/wjU=
+github.com/braheezy/shine-mp3 v0.2.0/go.mod h1:0H/pmcpFAd+Fnrj6Pc7du7wL36U/HqtfcgPJuCgc1L4=
+github.com/darui3018823/opus v1.9.1 h1:MOMlCYLZiZd+IjJ/cDWbOw1baXtjNcBm05LaYju50WQ=
+github.com/darui3018823/opus v1.9.1/go.mod h1:xVZtOowi6n+Ol+I4q8F85gwrvBsx50V0pzq2iKQcM6Q=
+github.com/go-audio/audio v1.0.0 h1:zS9vebldgbQqktK4H0lUqWrG8P0NxCJVqcj7ZpNnwd4=
+github.com/go-audio/audio v1.0.0/go.mod h1:6uAu0+H2lHkwdGsAY+j2wHPNPpPoeg5AaEFh9FlA+Zs=
+github.com/go-audio/riff v1.0.0 h1:d8iCGbDvox9BfLagY94fBynxSPHO80LmZCaOsmKxokA=
+github.com/go-audio/riff v1.0.0/go.mod h1:l3cQwc85y79NQFCRB7TiPoNiaijp6q8Z0Uv38rVG498=
+github.com/go-audio/wav v1.1.0 h1:jQgLtbqBzY7G+BM8fXF7AHUk1uHUviWS4X39d5rsL2g=
+github.com/go-audio/wav v1.1.0/go.mod h1:mpe9qfwbScEbkd8uybLuIpTgHyrISw/OTuvjUW2iGtE=
+github.com/imclaren/go-flame-mp3 v0.4.0 h1:NxBy/eNg4SuVTIkVhNPxbLFl1Mev5eOQGzBZyG6WM5M=
+github.com/imclaren/go-flame-mp3 v0.4.0/go.mod h1:T0mXkCJLl2GdbZfo9QgUVbByPxnxZSprOs7en5VKuo4=
+github.com/pion/opus v0.2.0 h1:Ngc0H65tJP/ElpQ3XLcEmk08WrtDWqD32/ODGDvkbXg=
+github.com/pion/opus v0.2.0/go.mod h1:shQv7gBOJYCF48/ElT1SH+se7rneJn88n5FVLFhPKqI=
+github.com/selawe/go-opus-codec v0.7.0 h1:jcbw8SM9QUxWVxjF0s2on2s7hF1BBB9a0ubdaPEAXBs=
+github.com/selawe/go-opus-codec v0.7.0/go.mod h1:edm3Puo7RX5yZqRc3zCn+CLAw/cj2k3DVGkkZ5tX/W4=
