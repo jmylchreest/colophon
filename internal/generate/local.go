@@ -48,7 +48,7 @@ func runLocal(ctx context.Context, name, input string, env []string, args ...str
 	return out, nil
 }
 
-type localSpeech struct{ piper bool }
+type localSpeech struct{ piper bool; source string }
 
 func (g localSpeech) Generate(ctx context.Context, r SpeechRequest) (SpeechResult, error) {
 	text := applySayAliases(NormalizeSpeechPauses(r.Text, driverCommand, r.Model), r.Pronunciation)
@@ -62,11 +62,16 @@ func (g localSpeech) Generate(ctx context.Context, r SpeechRequest) (SpeechResul
 	if err != nil {
 		return SpeechResult{}, err
 	}
+	// The local tools always emit a WAV — not the mp3 the provider was asked for.
+	// Keep the WAV and pass it through as-is rather than asking them to misbehave.
+	if g.source == "mp3" {
+		return SpeechResult{Bytes: b, MIME: "audio/wav", SampleRate: 16000, Source: "wav"}, nil
+	}
 	pcm, rate, ch, ok := wav.PCM16(b)
 	if !ok || ch != 1 {
 		return SpeechResult{}, fmt.Errorf("expected a non-empty mono 16-bit PCM WAV from speech generator")
 	}
-	return SpeechResult{Bytes: pcm, SampleRate: rate, MIME: "audio/L16"}, nil
+	return SpeechResult{Bytes: pcm, SampleRate: rate, MIME: "audio/L16", Source: "raw"}, nil
 }
 
 func piperWAV(ctx context.Context, text, model, voice string) (audio []byte, err error) {

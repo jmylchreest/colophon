@@ -46,16 +46,24 @@ Six days of staring at dirt. This morning I counted three green commas on the ki
 
 Run `colophon build --generate-ai`, then `colophon serve`. Open the post and press Play. Review the audio before publishing. Keep the generated files with your site so ordinary builds can reuse them.
 
-Generated readings are delivered as Ogg Opus, encoded in memory during the build — the raw provider PCM never lands on disk. Ogg Opus plays natively in browsers and is about half the size of a WAV for the same content. To deliver the original WAV instead, set `output: wav` on the speech block (or on a `speech_profile`):
+Generated readings are delivered as Ogg Opus, encoded in memory during the build — the raw provider PCM never lands on disk. Ogg Opus plays natively in browsers and is about half the size of a WAV for the same content.
+
+Two knobs are distinct and deliberately named:
+
+- `source` — what the provider is asked to **emit**: `wav` (default; PCM/WAV the pipeline parses), `raw`, or `mp3`.
+- `output` — what Colophon **delivers**: `ogg` (default, Ogg Opus) or `wav`.
+
+For `source: wav` (or `raw`), the provider's PCM is parsed and transcoded to `output`. For `source: mp3` (or any other source we cannot parse), the bytes are passed through as-is — published and cached untouched — with a warning, and no precomputed peaks are written (the player falls back to its in-browser visualiser). To deliver the original WAV instead of Ogg Opus, set `output: wav`:
 
 ```yaml
 generation:
   speech:
     provider: minimax
+    source: wav
     output: wav
 ```
 
-The clip (and its `.json` peaks sidecar) is the only generated file you keep in `content/assets/generated/`.
+The clip (and its `.json` sidecar) is the only generated file you keep in `content/assets/generated/`.
 
 ## Run Piper locally
 

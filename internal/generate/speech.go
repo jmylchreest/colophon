@@ -22,8 +22,9 @@ type SpeechRequest struct {
 // SampleRate Hz; the caller wraps them in a container (WAV). MIME describes the raw bytes.
 type SpeechResult struct {
 	Bytes      []byte
-	MIME       string // raw sample format, e.g. "audio/L16"
+	MIME       string // MIME of Bytes: "audio/L16" for raw PCM, or the provider's native format (e.g. "audio/mpeg")
 	SampleRate int    // PCM sample rate in Hz
+	Source     string // provider-native format of Bytes: "raw", "wav", "mp3", ...
 }
 
 // SpeechGenerator turns text into spoken audio. Implementations are provider drivers
@@ -38,6 +39,7 @@ type SpeechSettings struct {
 	Driver            string
 	Model             string
 	Voice             string
+	Source            string
 	Output            string
 	OutputDir         string
 	PronunciationDict core.PronunciationDicts // per-language pronunciation dictionary refs ("" key = site default language)
@@ -70,6 +72,27 @@ var speechProfiles = map[string]speechProfile{
 	driverElevenLabs: {driver: driverElevenLabs, baseURL: elevenLabsBaseURL, apiPath: elevenLabsAPIPath, defaultModel: elevenLabsDefaultModel, defaultVoice: elevenLabsDefaultVoice, keyEnv: []string{"ELEVENLABS_API_KEY", "COLOPHON_ELEVENLABS_API_KEY", "ELEVEN_API_KEY"}},
 }
 
+// sourceMIME maps a source format to its provider-native MIME. PCM results are raw samples.
+func SourceMIME(source string) string {
+	if source == "raw" || source == "wav" {
+		return "audio/L16"
+	}
+	if source == "mp3" {
+		return "audio/mpeg"
+	}
+	return "audio/L16"
+}
+
+// sourceDefault resolves the requested source format: "wav" (default) or "raw"/"mp3".
+// "wav" and "raw" are PCM-transcodable; "mp3" is pass-through only.
+func sourceDefault(src string) string {
+	src = strings.ToLower(strings.TrimSpace(src))
+	if src == "" {
+		return "wav"
+	}
+	return src
+}
+
 // SpeechProviders lists the configurable speech provider names (sorted for stable messages).
 func SpeechProviders() []string {
 	names := make([]string, 0, len(speechProfiles))
@@ -97,6 +120,7 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 		Model:             firstNonEmpty(g.Model, p.defaultModel),
 		Voice:             firstNonEmpty(g.Voice, p.defaultVoice),
 		Output:             firstNonEmpty(g.Output, "ogg"),
+		Source:             sourceDefault(g.Source),
 		OutputDir:         firstNonEmpty(g.OutputDir, DefaultOutputDir),
 		PronunciationDict: g.PronunciationDict,
 		Reuse:             strings.ToLower(strings.TrimSpace(g.Reuse)),
@@ -128,16 +152,16 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 // colophon-speech writes WAV to stdout. Both must supply mono 16-bit PCM.
 func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
 	if s.Driver == driverCommand || s.Driver == driverPiper {
-		return localSpeech{piper: s.Driver == driverPiper}, nil
+		return localSpeech{piper: s.Driver == driverPiper, source: s.Source}, nil
 	}
 	if s.APIKey == "" {
 		return nil, fmt.Errorf("provider %q: no API key (set api_key or the provider's env var)", s.Provider)
 	}
 	switch s.Driver {
 	case driverMiniMax:
-		return &minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, retry: s.Retry}, nil
+		return &minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, retry: s.Retry, source: s.Source}, nil
 	case driverElevenLabs:
-		return &elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator, retry: s.Retry}, nil
+		return &elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator, retry: s.Retry, source: s.Source}, nil
 	default:
 		return nil, fmt.Errorf("unknown speech driver %q", s.Driver)
 	}

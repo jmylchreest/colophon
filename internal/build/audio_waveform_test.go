@@ -20,7 +20,7 @@ type fakeSpeech struct {
 
 func (f *fakeSpeech) Generate(_ context.Context, _ generate.SpeechRequest) (generate.SpeechResult, error) {
 	f.calls++
-	return generate.SpeechResult{Bytes: f.audio, MIME: "audio/L16", SampleRate: 16000}, nil
+	return generate.SpeechResult{Bytes: f.audio, MIME: "audio/L16", SampleRate: 16000, Source: "raw"}, nil
 }
 
 func newTTSResolver(t *testing.T, generateAI bool) (*audioResolver, *audioJob) {

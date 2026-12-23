@@ -2,6 +2,7 @@ package build
 
 import (
 	"encoding/binary"
+	"strings"
 
 	"github.com/jmylchreest/colophon/internal/generate"
 )
@@ -64,4 +65,29 @@ func encodeWAV(samples []int16, sampleRate int) []byte {
 		put16(44+i*2, uint16(s))
 	}
 	return buf
+}
+
+// ttsDeliverExt and ttsDeliverMIME describe the delivery format for a generated reading:
+// the configured `output` format when the provider can return a parseable source (wav/raw),
+// or the provider's native format when the source is something we pass through (e.g. mp3).
+func ttsDeliverExt(settings generate.SpeechSettings) string {
+	src := strings.ToLower(strings.TrimSpace(settings.Source))
+	if src != "wav" && src != "raw" {
+		return "." + src
+	}
+	if settings.Output == "ogg" {
+		return ".ogg"
+	}
+	return ".wav"
+}
+
+func ttsDeliverMIME(settings generate.SpeechSettings) string {
+	src := strings.ToLower(strings.TrimSpace(settings.Source))
+	if src != "wav" && src != "raw" {
+		return generate.SourceMIME(src)
+	}
+	if settings.Output == "ogg" {
+		return "audio/ogg"
+	}
+	return "audio/wav"
 }

@@ -28,6 +28,7 @@ type minimaxSpeech struct {
 	retry    RetryPolicy
 	endpoint string
 	apiKey   string
+	source   string
 }
 
 type minimaxSpeechResponse struct {
@@ -48,16 +49,23 @@ func (d *minimaxSpeech) Generate(ctx context.Context, req SpeechRequest) (Speech
 			return SpeechResult{}, err
 		}
 		audio = append(audio, b...)
-		audio = append(audio, make([]byte, chunk.pauseAfterMS*minimaxPCMRate/1000*2)...)
+		if d.source != "mp3" {
+			// PCM concatenation is sample-based; MP3 framing does not join cleanly.
+			audio = append(audio, make([]byte, chunk.pauseAfterMS*minimaxPCMRate/1000*2)...)
+		}
 	}
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")
 	}
-	return SpeechResult{Bytes: audio, MIME: "audio/L16", SampleRate: minimaxPCMRate}, nil
+	return SpeechResult{Bytes: audio, MIME: SourceMIME(d.source), SampleRate: minimaxPCMRate, Source: d.source}, nil
 }
 
 func (d *minimaxSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
-	audioSetting := map[string]any{"format": "pcm", "sample_rate": minimaxPCMRate, "channel": 1}
+	format := "pcm"
+	if d.source == "mp3" {
+		format = "mp3"
+	}
+	audioSetting := map[string]any{"format": format, "sample_rate": minimaxPCMRate, "channel": 1}
 	body := map[string]any{
 		"model":         req.Model,
 		"text":          text,

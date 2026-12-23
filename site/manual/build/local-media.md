@@ -32,8 +32,16 @@ colophon build --generate-ai
 
 Look for an Ogg Opus file in `content/assets/generated/`. Colophon encodes the
 narration in memory — Piper still writes a temporary WAV, but that file is deleted right
-after the tool returns and is never kept. Ogg Opus plays natively in browsers. To deliver
-the original WAV instead, set `output: wav` on the speech block (or on a speech profile):
+after the tool returns and is never kept. Ogg Opus plays natively in browsers.
+
+Two knobs control the pipeline:
+
+- `source` — what the provider is asked to **emit**: `wav` (default), `raw`, or `mp3`.
+- `output` — what Colophon **delivers**: `ogg` (default) or `wav`.
+
+For a wav/raw source, the provider's PCM is parsed and transcoded to `output`. For `mp3`
+(or any other source we cannot parse), the bytes are passed through as-is with a warning.
+To deliver the original WAV instead of Ogg Opus, set `output: wav` on the speech block:
 
 ```yaml
 generation:

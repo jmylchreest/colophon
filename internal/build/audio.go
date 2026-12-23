@@ -319,14 +319,14 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 	// across provider/model/voice changes; the renderer is recorded in the sidecar, and reuse
 	// policy decides whether a renderer change re-renders the single content-named file.
 	content := generate.SpeechContentStem(label, text, pron)
-	outPath = genOutDir + "/" + content + ttsOutputExt(rs.settings)
-	mime = ttsOutputMIME(rs.settings)
+	outPath = genOutDir + "/" + content + ttsDeliverExt(rs.settings)
+	mime = ttsDeliverMIME(rs.settings)
 	if _, seen := ar.jobs[outPath]; !seen {
 		ar.jobs[outPath] = &audioJob{
 			kind: "tts", outPath: outPath, mime: mime, rs: rs, dict: dictRef,
 			req:    generate.SpeechRequest{Text: text, Voice: voice, Model: rs.settings.Model, Pronunciation: pron},
-			cache:  filepath.Join(rs.cacheDir, content+ttsOutputExt(rs.settings)),
-			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsOutputExt(rs.settings)),
+			cache:  filepath.Join(rs.cacheDir, content+ttsDeliverExt(rs.settings)),
+			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsDeliverExt(rs.settings)),
 			force:  ar.regenerate,
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
@@ -335,11 +335,11 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 				prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
 				if prior != plain && prior != text {
 					priorStem := generate.SpeechContentStem(label, prior, pron)
-					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt(rs.settings)))
+					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsDeliverExt(rs.settings)))
 				}
 			}
 			stem := generate.SpeechContentStem(label, plain, pron)
-			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt(rs.settings))
+			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsDeliverExt(rs.settings))
 		}
 	}
 	rel, abs = ar.urlFor(outPath)
@@ -618,10 +618,25 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
 		}
-		// The provider returns raw PCM; wrap it in the delivery format (WAV or Ogg Opus).
+		// The provider returns raw PCM; wrap or transcode it in the delivery format (WAV/Ogg Opus).
 		// The waveform peaks are derived from those same samples — not a second render — and
 		// shipped beside the audio so the player uses them directly; the in-browser visualiser
 		// is only a fallback when the sidecar is absent.
+		if res.Source != "raw" && res.Source != "wav" {
+			// A source we cannot parse (e.g. mp3) — pass the bytes through as-is with a warning.
+			if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
+				out.fatal = err
+				return out
+			}
+			if err := os.WriteFile(j.cache, res.Bytes, 0o644); err != nil {
+				out.fatal = err
+				return out
+			}
+			_ = writeAudioSidecar(j.cache, provider, j.req, nil, now)
+			j.size = int64(len(res.Bytes))
+			out.bytes, out.logArgs = res.Bytes, []any{"warn", fmt.Sprintf("%s: source format %q not supported — published as-is", path.Base(j.outPath), res.Source)}
+			return out
+		}
 		samples := pcmToSamples(res.Bytes)
 		audio, err := encodePCM(rs.settings, samples, res.SampleRate)
 		if err != nil {

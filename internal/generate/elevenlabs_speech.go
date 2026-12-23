@@ -36,6 +36,7 @@ type elevenLabsSpeech struct {
 	endpoint string // https://api.elevenlabs.io/v1/text-to-speech
 	apiKey   string
 	locator  *elevenLabsLocator // IPA pronunciation dictionary version, when synced
+	source   string
 }
 
 func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
@@ -46,16 +47,23 @@ func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (Spe
 			return SpeechResult{}, err
 		}
 		audio = append(audio, b...)
-		audio = append(audio, make([]byte, chunk.pauseAfterMS*elevenLabsPCMRate/1000*2)...)
+		if d.source != "mp3" {
+			// PCM concatenation is sample-based; MP3 framing does not join cleanly.
+			audio = append(audio, make([]byte, chunk.pauseAfterMS*elevenLabsPCMRate/1000*2)...)
+		}
 	}
 	if len(audio) == 0 {
 		return SpeechResult{}, fmt.Errorf("no audio returned")
 	}
-	return SpeechResult{Bytes: audio, MIME: "audio/L16", SampleRate: elevenLabsPCMRate}, nil
+	return SpeechResult{Bytes: audio, MIME: SourceMIME(d.source), SampleRate: elevenLabsPCMRate, Source: d.source}, nil
 }
 
 func (d *elevenLabsSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
-	u := d.endpoint + "/" + url.PathEscape(req.Voice) + "?output_format=" + elevenLabsOutputFormat
+	format := elevenLabsOutputFormat
+	if d.source == "mp3" {
+		format = "mp3_16000"
+	}
+	u := d.endpoint + "/" + url.PathEscape(req.Voice) + "?output_format=" + format
 	body := map[string]any{"text": text, "model_id": req.Model}
 	if d.locator != nil {
 		body["pronunciation_dictionary_locators"] = []elevenLabsLocator{*d.locator}
