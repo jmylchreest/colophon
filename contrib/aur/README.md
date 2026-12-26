@@ -10,12 +10,5 @@ To retry an existing stable release without rebuilding GitHub assets, run:
 gh workflow run aur.yml --ref main -f tag=v0.0.37 -F publish=true
 ```
 
-Retries skip unchanged packages and refuse to replace a newer AUR version. To check recipes locally on Arch, install `base-devel`, `pacman-contrib` and `curl`, then run:
-
-```sh
-contrib/aur/prepare.sh v0.0.37
-(cd contrib/aur/colophon-bin && makepkg -f)
-(cd contrib/aur/colophon && makepkg -f)
-```
-
-The packaging directories in this repository are templates for the release workflow. Each AUR repository contains the rendered PKGBUILD and .SRCINFO for its published version.
+Retries skip unchanged packages and refuse to replace a newer AUR version. The binary recipe is generated from packages.toml. The source package retains its custom PKGBUILD.
+For local checks, set GHA_AUR_DIR to a checkout of jmylchreest/gha-aur at the version used by the workflow and run `contrib/aur/prepare.sh v0.0.53`. Build the prepared recipes in the printed output directory with makepkg.
