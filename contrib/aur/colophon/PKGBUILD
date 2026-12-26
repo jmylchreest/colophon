@@ -2,7 +2,7 @@
 pkgname=colophon
 pkgver=0.0.37
 pkgrel=1
-pkgdesc="Themed Markdown static-site generator with pluggable publishers"
+pkgdesc='Markdown static site generator with themes and pluggable publishers'
 arch=('x86_64' 'aarch64')
 url="https://github.com/jmylchreest/colophon"
 license=('Apache-2.0')

@@ -1,88 +1,65 @@
-name: Publish AUR packages
-
+name: Arch packages
 on:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+    secrets:
+      AUR_SSH_KEY:
+        required: false
+      AUR_USERNAME:
+        required: false
+      AUR_EMAIL:
+        required: false
   pull_request:
     paths:
       - 'contrib/aur/**'
-      - '.github/workflows/aur.yml'
-      - '.github/workflows/build-release.yml'
-  workflow_call:
-    secrets:
-      AUR_SSH_KEY: {required: true}
-      AUR_USERNAME: {required: true}
-      AUR_EMAIL: {required: true}
-    inputs:
-      tag:
-        type: string
-        required: true
+      - '.github/workflows/**'
   workflow_dispatch:
     inputs:
       tag:
-        description: Published stable release tag (for example v0.0.37)
-        type: string
+        description: Existing stable release tag
         required: true
+        type: string
+      publish:
+        description: Publish the stable packages from this tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: colophon-aur-${{ github.event.pull_request.number || 'publication' }}
-  cancel-in-progress: false
-
 jobs:
-  validate:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
-    steps:
-      - run: pacman -Syu --noconfirm --needed git pacman-contrib curl
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Reproduce committed recipes from the published release
-        shell: bash
-        run: |
-          cp -R contrib/aur /tmp/aur-recipes
-          chown -R nobody /tmp/aur-recipes
-          version=$(awk '$1 == "pkgver" {print $3}' contrib/aur/colophon/.SRCINFO)
-          runuser -u nobody -- /tmp/aur-recipes/prepare.sh "v$version"
-          for package in colophon colophon-bin; do
-            diff -u "contrib/aur/$package/PKGBUILD" "/tmp/aur-recipes/$package/PKGBUILD"
-            diff -u "contrib/aur/$package/.SRCINFO" "/tmp/aur-recipes/$package/.SRCINFO"
-          done
-
-  publish:
-    if: github.repository == 'jmylchreest/colophon' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
-    steps:
-      - name: Install Arch packaging tools
-        run: pacman -Syu --noconfirm --needed git openssh pacman-contrib curl
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Generate and verify package metadata
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          cp -R contrib/aur /tmp/aur-recipes
-          chown -R nobody /tmp/aur-recipes
-          runuser -u nobody -- /tmp/aur-recipes/prepare.sh "$RELEASE_TAG"
-
-      - name: Publish source and binary packages
-        shell: bash
-        env:
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
-          AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
-          AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
-        run: |
-          set -euo pipefail
-          umask 077
-          keydir=$(mktemp -d)
-          trap 'rm -rf "$keydir"' EXIT
-          printf '%s\n' "$AUR_SSH_KEY" > "$keydir/key"
-          unset AUR_SSH_KEY
-          export GIT_SSH_COMMAND="ssh -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/contrib/aur/known_hosts -i $keydir/key"
-          /tmp/aur-recipes/publish.sh
+  preview:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
+    permissions:
+      contents: read
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    with:
+      config: &recipes |
+        packages:
+          colophon-bin:
+            description: Markdown static site generator with themes and pluggable publishers
+            license: Apache-2.0
+            provides: ['{name}']
+            architectures: [x86_64, aarch64]
+            readme: false
+            license-file: false
+            downloads:
+              repo/LICENSE: usr/share/licenses/colophon-bin/LICENSE
+      packages: colophon colophon-bin
+      tag: ${{ inputs.tag || 'v0.0.53' }}
+  stable:
+    if: inputs.release-tag != '' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    with:
+      config: *recipes
+      packages: colophon colophon-bin
+      tag: ${{ inputs.release-tag || inputs.tag }}
+      publish: true
+    secrets:
+      aur_key: ${{ secrets.AUR_SSH_KEY }}
+      author: ${{ secrets.AUR_USERNAME }}
+      email: ${{ secrets.AUR_EMAIL }}

@@ -1,5 +1,5 @@
 pkgbase = colophon
-	pkgdesc = Themed Markdown static-site generator with pluggable publishers
+	pkgdesc = Markdown static site generator with themes and pluggable publishers
 	pkgver = 0.0.37
 	pkgrel = 1
 	url = https://github.com/jmylchreest/colophon
