@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+export CONFIG_FILE=".github/workflows/aur.yml#jobs.preview.with.config"
 export GITHUB_REPOSITORY=jmylchreest/colophon
 : "${GHA_AUR_DIR:?Set GHA_AUR_DIR to a checkout of jmylchreest/gha-aur}"
 mkdir -p dist

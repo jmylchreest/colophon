@@ -1,7 +1,0 @@
-[packages.colophon-bin]
-description = "Markdown static site generator with themes and pluggable publishers"
-license = "Apache-2.0"
-architectures = ["x86_64", "aarch64"]
-readme = false
-license-file = false
-downloads = { "repo/LICENSE" = "usr/share/licenses/colophon-bin/LICENSE" }
