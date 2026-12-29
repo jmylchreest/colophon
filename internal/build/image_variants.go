@@ -416,6 +416,9 @@ func (j *genJob) variantAsset(meta variantMetadata, create func(*variantMetadata
 	}
 	name := j.stem + meta.fileSuffix(key)
 	dst := filepath.Join(j.ri.cacheDir, name)
+	if err := checkImageCachePaths(dst); err != nil {
+		return "", nil, err
+	}
 	var saved variantMetadata
 	if b, err := os.ReadFile(dst + ".json"); err == nil && json.Unmarshal(b, &saved) == nil {
 		hash := saved.SHA256

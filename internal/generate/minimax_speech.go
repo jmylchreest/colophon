@@ -1,6 +1,7 @@
 package generate
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"fmt"
@@ -11,10 +12,6 @@ import (
 // chunks whose audio is concatenated (raw PCM samples concatenate cleanly, unlike compressed
 // frames).
 const minimaxTextLimit = 4000
-
-// minimaxPCMRate is the sample rate we request. 16 kHz mono is wideband voice quality and
-// keeps the raw PCM small; the caller wraps it as WAV.
-const minimaxPCMRate = 16000
 
 // MiniMax speech profile defaults (used by speechProfiles in speech.go).
 const (
@@ -28,36 +25,41 @@ type minimaxSpeech struct {
 	retry    RetryPolicy
 	endpoint string
 	apiKey   string
+	source   string
+	output   string
 }
 
 type minimaxSpeechResponse struct {
 	Data struct {
 		Audio string `json:"audio"`
 	} `json:"data"`
+	ExtraInfo struct {
+		Format     string `json:"audio_format"`
+		SampleRate int    `json:"audio_sample_rate"`
+		Channels   int    `json:"audio_channel"`
+	} `json:"extra_info"`
 	BaseResp struct {
 		StatusCode int    `json:"status_code"`
 		StatusMsg  string `json:"status_msg"`
 	} `json:"base_resp"`
 }
 
-func (d *minimaxSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
-	var audio []byte
-	for _, chunk := range speechChunks(req, driverMiniMax, minimaxTextLimit) {
-		b, err := synthChunk(ctx, d.retry, d.synth, req, chunk.text)
-		if err != nil {
-			return SpeechResult{}, err
-		}
-		audio = append(audio, b...)
-		audio = append(audio, make([]byte, chunk.pauseAfterMS*minimaxPCMRate/1000*2)...)
-	}
-	if len(audio) == 0 {
-		return SpeechResult{}, fmt.Errorf("no audio returned")
-	}
-	return SpeechResult{Bytes: audio, MIME: "audio/L16", SampleRate: minimaxPCMRate}, nil
+// A value receiver keeps the format selected for this reading local to the request.
+func (d minimaxSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
+	chunks := speechChunks(req, driverMiniMax, minimaxTextLimit)
+	d.source = cloudSource(d.source, d.output, chunks)
+	return synthCloudSpeech(ctx, req, chunks, d.source, d.retry, d.synth)
 }
 
 func (d *minimaxSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
-	audioSetting := map[string]any{"format": "pcm", "sample_rate": minimaxPCMRate, "channel": 1}
+	format := "pcm"
+	switch d.source {
+	case "mp3":
+		format = "mp3"
+	case "ogg":
+		format = "opus"
+	}
+	audioSetting := map[string]any{"format": format, "sample_rate": cloudPCMRate, "channel": 1}
 	body := map[string]any{
 		"model":         req.Model,
 		"text":          text,
@@ -81,6 +83,29 @@ func (d *minimaxSpeech) synth(ctx context.Context, req SpeechRequest, text strin
 	raw, err := hex.DecodeString(out.Data.Audio)
 	if err != nil {
 		return nil, fmt.Errorf("decode audio hex: %w", err)
+	}
+	// Headerless PCM cannot describe its rate or channels. Honour the
+	// reported metadata when present so a mismatch cannot alter playback.
+	info := out.ExtraInfo
+	received := format
+	if format == "pcm" {
+		switch {
+		case bytes.HasPrefix(raw, []byte("OggS")):
+			received = "opus"
+		case bytes.HasPrefix(raw, []byte("RIFF")):
+			received = "wav"
+		}
+	}
+	if info.Format != "" && info.Format != format && info.Format != received {
+		return nil, fmt.Errorf("MiniMax returned %q audio, requested %q", info.Format, format)
+	}
+	if received == "pcm" {
+		if info.SampleRate != 0 && info.SampleRate != cloudPCMRate {
+			return nil, fmt.Errorf("MiniMax returned %d Hz PCM, requested %d Hz", info.SampleRate, cloudPCMRate)
+		}
+		if info.Channels != 0 && info.Channels != 1 {
+			return nil, fmt.Errorf("MiniMax returned %d channels, requested mono PCM", info.Channels)
+		}
 	}
 	return raw, nil
 }

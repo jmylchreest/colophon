@@ -4,3 +4,7 @@ formats:
     minimum_writer: 1
     introduced: v0.0.50
     reason: Record publishing compatibility in the site manifest.
+  - format: 2
+    minimum_writer: 2
+    introduced: v0.0.54
+    reason: Protect Ogg Opus readings and their JSON sidecars from older publishers that can delete them or publish private WAV masters.

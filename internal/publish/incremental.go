@@ -6,9 +6,54 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"sort"
+	"sync"
 
 	"github.com/jmylchreest/colophon/internal/core"
 )
+
+// Object stores may list a stale ETag. A publisher that lists objects
+// without reading them can confirm small public sidecars before skipping.
+type objectChecker interface {
+	ObjectMatches(context.Context, string, []byte) (bool, error)
+}
+
+type sidecarCheck struct {
+	name  string
+	want  []byte
+	match bool
+}
+
+// Only the storage reads run concurrently. Finish them before constructing
+// the final upload list so errors never cause a partial repair.
+func checkSidecars(ctx context.Context, checker objectChecker, checks []sidecarCheck) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	jobs := make(chan *sidecarCheck)
+	var workers sync.WaitGroup
+	for range min(4, len(checks)) {
+		workers.Go(func() {
+			for job := range jobs {
+				match, err := checker.ObjectMatches(ctx, job.name, job.want)
+				if err != nil {
+					cancel(err)
+					return
+				}
+				job.match = match
+			}
+		})
+	}
+send:
+	for i := range checks {
+		select {
+		case <-ctx.Done():
+			break send
+		case jobs <- &checks[i]:
+		}
+	}
+	close(jobs)
+	workers.Wait()
+	return context.Cause(ctx)
+}
 
 // Run is the generic incremental planner shared by every publisher. It reads the target's
 // current state (p.Deployed), walks the build tree hashing each file (p.Hash) into a Plan —
@@ -20,6 +65,8 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 	if err != nil {
 		return core.Result{}, err
 	}
+	checker, _ := p.(objectChecker)
+	var checks []sidecarCheck
 	plan := &core.Plan{Existing: have, Desired: core.State{}}
 	if err := fs.WalkDir(tree, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -31,12 +78,30 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 		}
 		h := p.Hash(name, b)
 		plan.Desired[name] = h
-		if !enumerable || have[name] != h {
+		unchanged := enumerable && have[name] == h
+		if unchanged && checker != nil && core.AudioSidecarPath(name) {
+			checks = append(checks, sidecarCheck{name: name, want: b})
+		}
+		if !unchanged {
 			plan.Upload = append(plan.Upload, core.Change{Path: name, Op: core.OpUpload, Hash: h})
 		}
 		return nil
 	}); err != nil {
 		return core.Result{}, err
+	}
+	if len(checks) > 0 {
+		if err := checkSidecars(ctx, checker, checks); err != nil {
+			return core.Result{}, err
+		}
+		before := len(plan.Upload)
+		for _, c := range checks {
+			if !c.match {
+				plan.Upload = append(plan.Upload, core.Change{Path: c.name, Op: core.OpUpload, Hash: plan.Desired[c.name]})
+			}
+		}
+		if len(plan.Upload) > before {
+			sort.Slice(plan.Upload, func(i, j int) bool { return plan.Upload[i].Path < plan.Upload[j].Path })
+		}
 	}
 	if enumerable {
 		var orphans []string

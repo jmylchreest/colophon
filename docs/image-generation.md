@@ -155,7 +155,7 @@ generation:
 The model selects the voice pack. Any post, author or persona voice override
 must also be a numeric speaker ID. Use named speech profiles to switch packs.
 Set `voice: "0"` to override an inherited hosted voice ID.
-The cache sidecar records the model path, so choose a path you can commit.
+The local JSON file records the model path. Keep the speech cache private.
 
 ### Other speech and image tools
 
@@ -180,7 +180,7 @@ and exit nonzero on failure. Colophon stops a request after 30 minutes.
 
 | Executable | Input | Extra environment variable | Output |
 |---|---|---|---|
-| `colophon-speech` | Narration | `COLOPHON_VOICE` carries the resolved voice | Complete mono 16-bit PCM WAV |
+| `colophon-speech` | Narration | `COLOPHON_VOICE` carries the voice and `COLOPHON_SOURCE` the requested container | 16-bit PCM WAV by default, Ogg Opus or MP3 when requested |
 | `colophon-image` | Prompt followed by the house style, separated by a blank line | `COLOPHON_PARAMS` carries merged settings as JSON, e.g. `{"aspect":"16:9"}` | One PNG or JPEG |
 
 For example, save this as `colophon-speech` and make it executable to use eSpeak.
@@ -715,6 +715,8 @@ generation:
     voice: "English_Graceful_Lady"
 ```
 
+Readings default to Ogg Opus. Set `generation.speech.output` to `wav` to keep WAV delivery. The [speech format guide](text-to-speech.md#choose-a-recording-format) explains how to request native Opus or MP3 and reuse cached readings.
+
 Authors/personas can carry a default voice (e.g. a cloned voice id):
 
 ```yaml
@@ -727,7 +729,7 @@ voice: "English_Graceful_Lady"
 Themes get `has_audio` (bool) and `audio` (URL) to render a player or filter audio posts. The
 press theme shows a themed play/pause + **scrubbable waveform** player under the byline.
 
-Colophon calculates waveform peaks from the generated audio during the build. For a recorded WAV file, it can read the samples directly. For an MP3, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
+Colophon calculates waveform peaks from PCM or decodable Ogg Opus during the build. For a recorded WAV file, it can read the samples directly. For a recorded MP3 or Ogg, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
 
 ```json
 {"peaks":[0.1,0.7,0.4,0.2]}
@@ -826,7 +828,7 @@ The cues use fixed text.
 
 Three nested switches, all defaulting **on**, all behaving the same way: when off, no new
 assets of that kind are generated (no provider/API calls) even with `--generate-ai`, while
-everything already generated and committed keeps being served.
+cached assets remain available.
 
 ```yaml
 generation:
@@ -862,7 +864,7 @@ leave the cache alone.
 
 `colophon doctor` reports cached generated assets that no content references any more (after
 an edited prompt, a changed style/model/voice, or a deleted post). `colophon doctor --prune`
-deletes them (and their sidecars).
+deletes unreferenced assets and their sidecars, keeping WAV masters by default. See [retaining recordings](text-to-speech.md#reuse-and-retain-recordings) before using `--remove-wav`.
 
 ## Image post-processing
 
@@ -885,7 +887,7 @@ parameters and date. Set `concurrency` to limit simultaneous jobs. The default i
 
 You can also generate media while deploying with `colophon publish --env production --generate-ai`. This applies to readings as well as images.
 
-Commit `content/assets/generated/` with your posts so ordinary builds in CI can reuse the results without credentials. If an image or reading is missing and generation is unavailable, Colophon warns you and builds the page without it. The doctor command ignores unresolved `gen:` references.
+Restore `content/assets/generated/` from private CI storage so ordinary builds can reuse the results without credentials. The speech cache can contain WAV masters, voice settings and local paths. If an image or reading is missing and generation is unavailable, Colophon warns you and builds the page without it. The doctor command ignores unresolved `gen:` references.
 
 ## Good to know
 

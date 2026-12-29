@@ -137,6 +137,9 @@ func targetsFor(cfg *config.Config, showcase bool) (string, []target, error) {
 	if len(cfg.Sites) == 0 {
 		return "", nil, fmt.Errorf("no sites configured")
 	}
+	if err := build.CheckAudioPrivacy(cfg, ""); err != nil {
+		return "", nil, err
+	}
 	site := cfg.Sites[0]
 	envs := cfg.Environments
 	if len(envs) == 0 {

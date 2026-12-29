@@ -2,6 +2,7 @@ package build
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 
 	"github.com/jmylchreest/colophon/internal/wav"
@@ -19,7 +20,11 @@ func peaksFromWAV(b []byte) ([]float64, bool) {
 	if !ok {
 		return nil, false
 	}
-	return peaksFromSamples(wavSamples(data, channels))
+	samples, err := wavSamples(data, channels)
+	if err != nil {
+		return nil, false
+	}
+	return peaksFromSamples(samples)
 }
 
 func peaksFromSamples(samples []int16) ([]float64, bool) {
@@ -55,15 +60,27 @@ func peaksFromSamples(samples []int16) ([]float64, bool) {
 	return peaks, true
 }
 
-func wavSamples(data []byte, channels int) []int16 {
+// A silent mix of non-silent channels must never replace the recording.
+func wavSamples(data []byte, channels int) ([]int16, error) {
+	if channels == 1 {
+		return pcmToSamples(data), nil
+	}
+	var hasInput, hasOutput bool
 	frame := 2 * channels
 	out := make([]int16, 0, len(data)/frame)
 	for i := 0; i+frame <= len(data); i += frame {
 		sum := 0
 		for c := 0; c < channels; c++ {
-			sum += int(int16(binary.LittleEndian.Uint16(data[i+c*2:])))
+			sample := int16(binary.LittleEndian.Uint16(data[i+c*2:]))
+			hasInput = hasInput || sample != 0
+			sum += int(sample)
 		}
-		out = append(out, int16(sum/channels))
+		mixed := int16(sum / channels)
+		hasOutput = hasOutput || mixed != 0
+		out = append(out, mixed)
 	}
-	return out
+	if hasInput && !hasOutput {
+		return nil, errors.New("WAV channels cancel when mixed to mono")
+	}
+	return out, nil
 }

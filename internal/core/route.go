@@ -1,6 +1,7 @@
 package core
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
@@ -50,14 +51,37 @@ func NewRouter(rules []RouteRule, deployingPublishers []string) *Router {
 // Active reports whether any rule is in effect.
 func (r *Router) Active() bool { return r != nil && len(r.routes) > 0 }
 
+// AudioSidecarPath identifies the public checksum and waveform next to a recording.
+func AudioSidecarPath(name string) bool {
+	ext := path.Ext(name)
+	if !strings.EqualFold(ext, ".json") {
+		return false
+	}
+	switch strings.ToLower(path.Ext(strings.TrimSuffix(name, ext))) {
+	case ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac":
+		return true
+	}
+	return false
+}
+
+// The player appends .json to the playback URL. Route both files using the
+// recording's path, even when another rule handles JSON elsewhere.
+func routeMatchPath(name string) string {
+	if AudioSidecarPath(name) {
+		return strings.TrimSuffix(name, path.Ext(name))
+	}
+	return name
+}
+
 // AssetURL returns the absolute public URL for an output path routed to an object store,
 // or "" if no active rule matches (the asset stays co-located and served relatively).
 func (r *Router) AssetURL(outPath string) string {
 	if r == nil {
 		return ""
 	}
+	match := routeMatchPath(outPath)
 	for _, c := range r.routes {
-		if c.re.MatchString(outPath) {
+		if c.re.MatchString(match) {
 			return c.baseURL + "/" + outPath
 		}
 	}
@@ -84,12 +108,13 @@ func (r *Router) Keep(publisher, outPath string) bool {
 	if r == nil || len(r.routes) == 0 {
 		return true
 	}
+	match := routeMatchPath(outPath)
 	matchedAny, owns := false, false
 	for _, c := range r.routes {
 		if c.publisher == publisher {
 			owns = true
 		}
-		if c.re.MatchString(outPath) {
+		if c.re.MatchString(match) {
 			if c.publisher == publisher {
 				return true
 			}

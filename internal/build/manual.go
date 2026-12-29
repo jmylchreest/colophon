@@ -93,6 +93,10 @@ func canonicalDirectory(directory string) (string, error) {
 		if !os.IsNotExist(err) || existing == filepath.Dir(existing) {
 			return "", err
 		}
+		// A dangling symlink could start resolving when the other tree is created.
+		if info, statErr := os.Lstat(existing); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
+			return "", err
+		}
 	}
 }
 

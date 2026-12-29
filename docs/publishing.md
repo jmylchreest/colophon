@@ -46,18 +46,24 @@ Before provisioning or uploading, Colophon checks each selected destination
 in every ungated environment. A full publish reserves
 `.well-known/colophon.json` on each destination, including routed asset hosts.
 The manifest records the software `version`, publishing `format` and
-`minimum_writer`. A writer with format 2 can update a format 3 deployment
-when its minimum writer is 2. A format 1 writer stops before making changes.
+`minimum_writer`. Format 2 requires a publisher that supports at least format 2.
+Format 1 publishers can delete Ogg Opus readings and their JSON sidecars or
+publish a private WAV master in place of the Ogg.
+
+The next full publish upgrades every selected destination, including sites
+without audio. Upgrade all publishers that share a destination, including CI
+runners. Incremental publishers write a higher minimum before transferring
+files, so the new minimum still applies if the transfer fails.
 
 Upgrade Colophon if a publish stops. For an intentional rollback, first back
 up the destination and check which files and metadata the older writer might
 delete. Then run `colophon publish --env production --force-downgrade` for
-that environment. Incremental publishers keep the previous minimum until
-file transfer, orphan cleanup and any public asset checks succeed. A failed
-downgrade still requires an explicit override on retry. This overrides only the format check. Unreadable or malformed
-manifests still stop publication. Missing manifests and legacy Colophon
-provenance files are accepted. Upgrade CI runners too, since binaries released
-before this check cannot enforce it.
+that environment. During a forced downgrade, incremental publishers keep the
+previous minimum until file transfer, orphan cleanup and any public asset
+checks succeed. A failed downgrade still requires an explicit override on
+retry. This overrides only the format check. Unreadable or malformed manifests
+still stop publication. Missing manifests and legacy Colophon provenance files
+are accepted. Binaries released before the compatibility check cannot enforce it.
 
 Local and Git publishers inspect the directory or branch directly. Object
 stores require read access to the manifest. Cloudflare Pages uses the latest
@@ -579,7 +585,9 @@ store configured.
 
 After uploading to a remote route target, `colophon publish` checks every routed file at its public URL before deploying the pages. It includes unchanged files. Look for `verified_public_assets` in the publish log. A storage upload count alone only confirms that the store accepted the files.
 
-The check requests the first 512 bytes without storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
+Generated readings and `audio_file` recordings have a public JSON sidecar beside the recording, even when the routing rule only matches the audio extension. It contains the SHA-256 checksum of the published bytes and optional waveform peaks. S3, R2 and Tigris read back a sidecar before accepting an unchanged listing on republish. Colophon compares up to four sidecars at a time before uploading missing or different copies. Read errors stop publication. Local publishers compare files on disk. Use regular files in the destination. A symbolic link can redirect a repair to another file, so Colophon stops if it finds one.
+
+The public check requests the entire audio sidecar and compares it with the build. It requests only the first 512 bytes of other assets, including the audio itself. These requests use no storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
 
 For R2, check that the hostname is connected to the bucket under **Custom Domains**. Use the [R2 custom domain setup](https://developers.cloudflare.com/r2/buckets/public-buckets/#custom-domains) to connect the hostname. A CNAME pointing to the account’s S3 API endpoint (`<account-id>.r2.cloudflarestorage.com`) does not select a bucket.
 

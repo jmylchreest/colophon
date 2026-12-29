@@ -55,6 +55,7 @@ type Result struct {
 
 // Options control a single build. They come from an Environment (or defaults).
 type Options struct {
+	inspectAudio    bool // Collect live speech files without changing the cache.
 	PruneLog        *clog.Logger
 	PruneImages     bool            // Remove obsolete generated images after a complete preview.
 	PublishedRoutes map[string]bool // last successful full publish of this environment
@@ -214,6 +215,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if opts.OutDir == "" {
 		return Result{}, fmt.Errorf("build: OutDir is required")
 	}
+	if err := CheckAudioPrivacy(cfg, opts.OutDir); err != nil {
+		return Result{}, err
+	}
 	site := cfg.Sites[0]
 	if opts.Title != "" {
 		site.Title = opts.Title
@@ -305,6 +309,12 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	gr := newGenResolver(imageSettings, opts.ImageProfile, cfg.Root, resolveSystemDefault(cfg, eng.Meta()), opts.Regenerate, opts.Log)
 	gr.themeAsset = eng.Asset
 	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate || opts.RegenerateAudio, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
+	ar.inspectAudio = opts.inspectAudio
+	if opts.inspectAudio && ar.configured {
+		if err := ar.inspectEnvironmentProfiles(cfg.Environments); err != nil {
+			return Result{}, err
+		}
+	}
 	// Rate-limit backoff for provider calls: retry by default (a TPM blip self-heals), disabled
 	// by --no-backoff so a rate limit then fails fast and warns. Set before any profile resolves.
 	if !opts.NoBackoff {
@@ -319,21 +329,20 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// written records every output path so a post-build sweep can remove stale files
 	// (deleted posts, renamed slugs) that no longer belong in the tree.
 	written := make(map[string]struct{})
-	// A manual writes release pages and immutable objects beneath the site output. Keep
-	// the filesystem boundary in force even if a previous build left a symlink there.
-	var outputRoot *os.Root
-	if manuals != nil {
-		outputRoot, err = os.OpenRoot(outDir)
-		if err != nil {
-			return Result{}, err
-		}
-		defer func() { _ = outputRoot.Close() }()
+	// A stale link in the output tree must not redirect a write into the
+	// private cache, including builds without a documentation collection.
+	outputRoot, err := os.OpenRoot(outDir)
+	if err != nil {
+		return Result{}, err
 	}
+	defer func() { _ = outputRoot.Close() }()
 	// Track actual HTML references, including slide decks. A versioned
 	// manual renders later and can use any of the three browser libraries.
 	trimVendor := eng.Meta().TrimVendor && manuals == nil
 	bundles := map[string]bool{"vendor/mermaid/": false, "vendor/highlight/": false, "vendor/katex/": false}
 	attachmentOutputs := map[string]bool{}
+	audioOutputs := map[string]bool{}
+	outputDirs := map[string]bool{".": true}
 	links := linked.Bases{}
 	if opts.Env != "" {
 		for _, site := range cfg.LinkedSites {
@@ -347,14 +356,35 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		if attachmentOutputs[full] {
 			return fmt.Errorf("output %q conflicts with an attachment", rel)
 		}
-		if outputRoot != nil {
-			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+		if audioOutputs[full] {
+			// A post can embed its attached reading inline as well.
+			if existing, err := outputRoot.ReadFile(rel); err == nil && bytes.Equal(existing, b) {
+				return nil
+			}
+			return fmt.Errorf("output %q conflicts with a published audio recording or its sidecar", rel)
+		}
+		// A link that stays inside the root can still redirect a different
+		// asset onto a recording whose checksum we have already emitted.
+		if dir := filepath.Dir(rel); !outputDirs[dir] {
+			if err := outputRoot.MkdirAll(dir, 0755); err != nil {
 				return err
 			}
-			if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
-				return err
+			for !outputDirs[dir] {
+				info, err := outputRoot.Lstat(dir)
+				if err != nil {
+					return err
+				}
+				if !info.IsDir() {
+					return fmt.Errorf("expected a directory at output path %q", dir)
+				}
+				outputDirs[dir] = true
+				dir = filepath.Dir(dir)
 			}
-		} else if err := writeFile(full, b); err != nil {
+		}
+		if info, err := outputRoot.Lstat(rel); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to write output through symbolic link %q", rel)
+		}
+		if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
 			return err
 		}
 		written[full] = struct{}{}
@@ -400,7 +430,16 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 	write := outsideManual(writeOutput)
 	copyAsset := outsideManual(writeRaw)
-	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: write})
+	// Reserve both files as they are emitted. A later theme or asset write
+	// would invalidate the checksum even if the recording still played.
+	writeAudio := func(rel string, data []byte) error {
+		if err := copyAsset(rel, data); err != nil {
+			return err
+		}
+		audioOutputs[filepath.Join(outDir, rel)] = true
+		return nil
+	}
+	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: writeAudio})
 	if err != nil {
 		return Result{}, err
 	}
@@ -414,6 +453,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			pages[i].AudioBytes = sz
 			if selected := ar.jobs[pages[i].AudioOut].publishedPath; selected != "" {
 				pages[i].AudioOut = selected
+				pages[i].AudioType = audioMIMEByExt(selected)
 				pages[i].Audio, pages[i].AudioAbs = ar.urlFor(selected)
 			}
 		} else {
@@ -917,6 +957,9 @@ assetsLoop:
 				}
 			}
 		}
+		if err := checkAudioSidecarCopy(nil, name); err != nil {
+			return Result{}, err
+		}
 		b, err := eng.Asset(name)
 		if err != nil {
 			return Result{}, err
@@ -964,6 +1007,12 @@ assetsLoop:
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
+		if core.AudioSidecarPath(a.outPath) {
+			return Result{}, fmt.Errorf("asset conflicts with public audio sidecar %q", a.outPath)
+		}
+		if err := checkAudioSidecarCopy(a.src, a.srcPath); err != nil {
+			return Result{}, err
+		}
 		source := attachmentSources[a.outPath]
 		h, isAttachment := headers[a.outPath]
 		full := filepath.Join(outDir, a.outPath)
@@ -1041,6 +1090,23 @@ assetsLoop:
 		}
 	}
 	generated := referencedStems(gr, ar)
+	if opts.inspectAudio {
+		// Select the inputs other environments would play, including legacy
+		// and earlier timing keys, without rebuilding pages or writing audio.
+		for _, other := range ar.inspectProfiles {
+			for _, job := range other.jobs {
+				job.cachedFallback()
+			}
+			generated = append(generated, referencedStems(nil, other)...)
+		}
+		attached, err := attachedAudioFiles(docs)
+		if err != nil {
+			return Result{}, err
+		}
+		for name := range attached {
+			generated = append(generated, strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+		}
+	}
 	if opts.PruneImages && gr.active() {
 		if err := prunePreviewImages(cfg, opts, gr, generated, assets, docs, started); err != nil {
 			opts.PruneLog.Step("IMAGE", "", "prune_warning", err.Error())
@@ -1067,6 +1133,7 @@ func referencedStems(gr *genResolver, ar *audioResolver) []string {
 		for _, j := range ar.jobs {
 			if j.kind == "tts" {
 				out = append(out, strings.TrimSuffix(path.Base(j.outPath), path.Ext(j.outPath)))
+				out = append(out, j.referencedAudioStems()...)
 				if j.publishedPath != "" && j.publishedPath != j.outPath {
 					out = append(out, strings.TrimSuffix(path.Base(j.publishedPath), path.Ext(j.publishedPath)))
 				}
@@ -1344,8 +1411,16 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 				// it.lang, not fm.Lang: a translation's language usually comes from the filename infix
 				// (foo.es.md), which resolveLangSlug folds into it.lang; fm.Lang alone would voice the
 				// Spanish reading's cues in the site default language.
-				if rel, abs, mime, out, ok := ar.registerTTS(it.slug, html, it.lang, fm.AudioVoice, fm.Author, resolvePersona(fm), fm.SpeechProfile); ok {
+				register := func(r *audioResolver) (string, string, string, string, bool) {
+					return r.registerTTS(it.slug, html, it.lang, fm.AudioVoice, fm.Author, resolvePersona(fm), fm.SpeechProfile)
+				}
+				if rel, abs, mime, out, ok := register(ar); ok {
 					p.Audio, p.AudioAbs, p.AudioType, p.AudioOut, p.HasAudio = rel, abs, mime, out, true
+				}
+				if strings.TrimSpace(fm.SpeechProfile) == "" {
+					for _, other := range ar.inspectProfiles {
+						register(other)
+					}
 				}
 			}
 		}
@@ -1771,12 +1846,45 @@ func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome l
 	return nil
 }
 
+// A recording's source JSON is private even when an ordinary asset reference
+// or a symlink names it. Only audioResolver may create its public counterpart.
+func checkAudioSidecarCopy(src core.Source, ref string) error {
+	name := ref
+	if src != nil && !core.AudioSidecarPath(ref) {
+		resolved, ok := src.Resolve(context.Background(), ref)
+		if !ok || !filepath.IsAbs(resolved) {
+			return nil
+		}
+		info, err := os.Lstat(resolved)
+		if err != nil {
+			return err
+		}
+		name = resolved
+		if info.Mode()&os.ModeSymlink != 0 {
+			name, err = filepath.EvalSymlinks(resolved)
+			if err != nil {
+				return err
+			}
+			if strings.EqualFold(filepath.Ext(name), ".wav") && !strings.EqualFold(filepath.Ext(ref), ".wav") {
+				return fmt.Errorf("cannot copy a WAV audio file through alias %q", ref)
+			}
+		}
+	}
+	if core.AudioSidecarPath(name) {
+		return fmt.Errorf("cannot copy private audio sidecar %q, reference the recording instead", ref)
+	}
+	return nil
+}
+
 // writeFavicon copies the site icon into the output and returns its filename for the theme
 // to link, or "" if none is available. A project-root favicon (site.Favicon) wins; else the
 // theme's favicon.svg is used. The output keeps the source extension so the browser can
 // infer the type.
 func writeFavicon(write func(string, []byte) error, eng render.Engine, root string, site core.Site) (string, error) {
 	if site.Favicon != "" {
+		if err := checkAudioSidecarCopy(rootSource{root}, site.Favicon); err != nil {
+			return "", err
+		}
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(site.Favicon)))
 		if err != nil {
 			return "", fmt.Errorf("favicon %s: %w", site.Favicon, err)
@@ -1836,13 +1944,6 @@ func formatDate(t time.Time) string {
 		return ""
 	}
 	return t.Format("2006-01-02")
-}
-
-func writeFile(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o644)
 }
 
 // sweep deletes every file under root that this build did not write, then removes any
