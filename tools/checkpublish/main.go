@@ -104,7 +104,8 @@ func sensitive(file string) bool {
 		file == "tools/docversions/main.go" || file == "internal/cli/compatibility.go" || file == "internal/cli/routing.go" || file == "internal/cli/webmention.go" ||
 		file == "internal/core/route.go" || file == "internal/core/publisher.go" || file == "internal/core/attachment_headers.go" ||
 		strings.HasPrefix(file, "internal/build/attachment") || strings.HasPrefix(file, "internal/build/image_variant") ||
-		file == "internal/build/audio.go" || file == "internal/build/audio_master.go" ||
+		strings.HasPrefix(file, "internal/build/audio") || file == "internal/build/migrate.go" ||
+		file == "internal/build/orphan.go" || file == "internal/build/opus.go" || file == "internal/build/waveform.go" ||
 		file == "internal/build/preview_images.go" || file == "internal/build/build.go" || file == "internal/build/imagegen.go"
 }
 

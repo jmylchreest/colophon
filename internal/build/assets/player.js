@@ -46,12 +46,15 @@
 
     // A refreshed reading can keep its URL. Revalidate the small sidecar
     // and use the recording digest when present, even if it has no peaks.
-    var peakKey = src;
+    var peakKey = src, digest = '';
     var waveformReady = fetch(src + '.json', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (d) {
-        if (d && typeof d.sha256 === 'string' && /^[a-f0-9]{64}$/.test(d.sha256)) peakKey = 'sha256.' + d.sha256;
+        if (d && typeof d.sha256 === 'string' && /^[a-f0-9]{64}$/.test(d.sha256)) {
+          digest = d.sha256;
+          peakKey = 'sha256.' + digest;
+        }
         adoptPeaks(d && d.peaks && d.peaks.length ? d.peaks : cachedPeaks(peakKey));
       });
 
@@ -179,15 +182,28 @@
       computed = true;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !window.fetch) return;
-      fetch(src, { cache: peakKey === src ? 'force-cache' : 'no-cache' })
-        .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
-        .then(function (buf) { return buf ? decode(new AC(), buf) : null; })
+      var cacheable = !digest;
+      fetch(src, { cache: digest ? 'no-cache' : 'force-cache' })
+        .then(function (r) { return r.status === 200 ? r.arrayBuffer() : null; })
+        .then(function (buf) {
+          if (!buf) return null;
+          // A CDN can serve the old recording after the new sidecar arrives.
+          // Hash before decodeAudioData takes ownership of the buffer.
+          if (!digest || !window.crypto?.subtle) return decode(new AC(), buf);
+          return window.crypto.subtle.digest('SHA-256', buf).then(function (sum) {
+            var hex = Array.from(new Uint8Array(sum), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+            if (hex !== digest) return null;
+            cacheable = true;
+            return decode(new AC(), buf);
+          });
+        })
         .then(function (audioBuffer) {
           if (!audioBuffer) return;
           var pk = reduce(audioBuffer);
           if (!pk) return;
           peaks = pk; mode = 'static'; cancelAnimationFrame(raf);
-          cachePeaks(peakKey, pk); draw();
+          if (cacheable) cachePeaks(peakKey, pk);
+          draw();
         })
         .catch(function () {});
     }

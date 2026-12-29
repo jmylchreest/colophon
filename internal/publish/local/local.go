@@ -52,7 +52,15 @@ func (p *Publisher) Driver() string { return "local" }
 // deploy) yields an empty state, not an error.
 func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
 	state := core.State{}
-	err := filepath.WalkDir(p.dest, func(path string, d os.DirEntry, err error) error {
+	root, err := os.OpenRoot(p.dest)
+	if os.IsNotExist(err) {
+		return state, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = root.Close() }()
+	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil
@@ -65,7 +73,12 @@ func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		f, err := os.Open(path)
+		// Even a link within the destination can send a sidecar repair
+		// to the recording itself. Refuse aliases before planning writes.
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("local publish target %q is not a regular file", name)
+		}
+		f, err := root.Open(filepath.FromSlash(name))
 		if err != nil {
 			return err
 		}
@@ -79,11 +92,7 @@ func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
 		if closeErr != nil {
 			return closeErr
 		}
-		rel, err := filepath.Rel(p.dest, path)
-		if err != nil {
-			return err
-		}
-		state[filepath.ToSlash(rel)] = hex.EncodeToString(h.Sum(nil))
+		state[name] = hex.EncodeToString(h.Sum(nil))
 		return nil
 	})
 	return state, true, err
@@ -100,11 +109,19 @@ func (p *Publisher) Protected(name string) bool {
 
 // Put writes a file under dest, creating parent directories.
 func (p *Publisher) Put(ctx context.Context, name string, b []byte) error {
-	out := filepath.Join(p.dest, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+	if err := os.MkdirAll(p.dest, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(out, b, 0o644)
+	root, err := os.OpenRoot(p.dest)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	out := filepath.FromSlash(name)
+	if err := root.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	return root.WriteFile(out, b, 0o644)
 }
 
 // Delete removes a file from dest and prunes directories it leaves empty (up to dest).

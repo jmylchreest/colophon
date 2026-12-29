@@ -36,3 +36,14 @@ func TestReleasedFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAudioContractFilesRequireAssessment(t *testing.T) {
+	for _, name := range []string{"audio.go", "audio_cache.go", "audio_master.go", "audio_encode.go", "migrate.go", "orphan.go", "opus.go", "waveform.go"} {
+		if !sensitive("internal/build/" + name) {
+			t.Errorf("a change to %s bypasses the publishing compatibility assessment", name)
+		}
+	}
+	if sensitive("internal/build/audio_public_test.go") {
+		t.Fatal("a test-only change requires an assessment")
+	}
+}
