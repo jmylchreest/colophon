@@ -345,7 +345,7 @@ func checkGeneratedOrphans(cfg *config.Config, prune, removeWAV bool, r *report)
 		if strings.EqualFold(filepath.Ext(p), ".wav") {
 			r.warn("unreferenced WAV recording %s is retained by default. Use `doctor --prune --remove-wav` to include generated masters", filepath.Base(p))
 		} else {
-			r.warn("orphaned generated asset (no content references it): %s — run `doctor --prune` to delete", filepath.Base(p))
+			r.warn("no content references %s. Use `doctor --prune` to remove this generated asset", filepath.Base(p))
 		}
 	}
 }

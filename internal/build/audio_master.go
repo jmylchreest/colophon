@@ -55,7 +55,10 @@ type audioMetadata struct {
 
 func readAudioMetadata(candidate string) (audioMetadata, bool) {
 	var fields audioMetadata
-	meta, err := os.ReadFile(candidate + ".json")
+	if candidate == "" {
+		return fields, false
+	}
+	meta, err := readRegularCacheFile(candidate + ".json")
 	if err != nil || json.Unmarshal(meta, &fields) != nil {
 		return audioMetadata{}, false
 	}
@@ -111,13 +114,37 @@ func wavPath(ogg string) string {
 	return strings.TrimSuffix(ogg, ".ogg") + ".wav"
 }
 
-// Never use a filesystem path supplied by a sidecar. Older names are computed
-// from the request and are the only alternative to the sibling WAV.
+// The original renderer determines the older cache name.
+// Never accept a path from the sidecar.
 func (j *audioJob) masterFor(ogg string, m audioMetadata) string {
-	if ogg == j.cache && m.LegacyMaster {
-		return j.legacy
+	if m.LegacyMaster {
+		text := j.priorText[ogg]
+		if ogg == j.cache {
+			text = j.req.Text
+		}
+		if text != "" && m.Provider != "" && j.label != "" {
+			stem := generate.SpeechStem(m.Provider, m.Model, m.Voice, j.label, text, j.req.Pronunciation)
+			return filepath.Join(j.rs.cacheDir, stem+".wav")
+		}
+		if ogg == j.cache {
+			return j.legacy
+		}
 	}
 	return wavPath(ogg)
+}
+
+func (j *audioJob) rendererOutput() string {
+	switch filepath.Ext(j.cache) {
+	case ".ogg":
+		return j.legacyOgg
+	case ".mp3":
+		if j.legacy == "" {
+			return ""
+		}
+		return strings.TrimSuffix(j.legacy, ".wav") + ".mp3"
+	default:
+		return j.legacy
+	}
 }
 
 // A WAV is an editable master. Replacing its samples invalidates the Ogg.
@@ -128,44 +155,73 @@ func (j *audioJob) currentOutput(candidate string, b []byte) bool {
 	// prefer a fresh in-memory conversion to trusting an untraceable Ogg.
 	if filepath.Ext(candidate) == ".ogg" && (m.Source != "ogg" || m.derived()) {
 		path := j.masterFor(candidate, m)
-		if master, err := os.ReadFile(path); err == nil && j.matchesCache(path) && generate.ValidateSpeechAudio("wav", master) == nil {
+		if master, err := readRegularCacheFile(path); err == nil && j.matchesCache(path) && generate.ValidateSpeechAudio("wav", master) == nil {
 			return m.current(master, b)
 		}
 	}
 	return m.SHA256 == "" || m.SHA256 == audioDigest(b)
 }
 
-// Prefer the content name. A different voice or an untracked WAV may already
-// own it, so keep that file and use the renderer-specific name in that case.
-func (j *audioJob) newMasterPath() (string, error) {
-	for _, name := range []string{wavPath(j.cache), j.legacy} {
-		if name == "" {
+// Reuse policy only governs reads. A refresh cannot take a different
+// renderer's slot or replace a hand-placed recording with no provenance.
+func (m audioMetadata) sameRenderer(other audioMetadata) bool {
+	return m.Provider != "" && m.Provider == other.Provider && m.Model == other.Model && m.Voice == other.Voice
+}
+
+func availableAudioPath(name string, owner audioMetadata) bool {
+	if name == "" {
+		return false
+	}
+	_, audioErr := os.Lstat(name)
+	_, metaErr := os.Lstat(name + ".json")
+	if errors.Is(audioErr, os.ErrNotExist) && errors.Is(metaErr, os.ErrNotExist) {
+		return true
+	}
+	m, ok := readAudioMetadata(name)
+	// A native Opus recording is irreplaceable by a local transcode,
+	// including when two profiles use the same provider, model and voice.
+	if filepath.Ext(name) == ".ogg" && (m.Source == "ogg") != (owner.Source == "ogg") {
+		return false
+	}
+	return ok && m.sameRenderer(owner)
+}
+
+func (j *audioJob) renderer() audioMetadata {
+	return audioMetadata{Provider: j.rs.provider, Model: j.req.Model, Voice: j.req.Voice}
+}
+
+func (j *audioJob) generatedPaths(source string) (string, string, error) {
+	owner := j.renderer()
+	owner.Source = source
+	for _, dst := range []string{j.cache, j.rendererOutput()} {
+		if !availableAudioPath(dst, owner) {
 			continue
 		}
-		_, audioErr := os.Lstat(name)
-		_, metaErr := os.Lstat(name + ".json")
-		if errors.Is(audioErr, os.ErrNotExist) && errors.Is(metaErr, os.ErrNotExist) {
-			return name, nil
+		if j.rs.settings.DeliveryFormat() != "ogg" || source == "ogg" {
+			return dst, "", nil
 		}
-		m, ok := readAudioMetadata(name)
-		if ok && m.Provider != "" && m.Provider == j.rs.provider && m.Model == j.req.Model && m.Voice == j.req.Voice {
-			return name, nil
+		if name := wavPath(dst); availableAudioPath(name, owner) {
+			return dst, name, nil
+		}
+		if dst == j.cache && availableAudioPath(j.legacy, owner) {
+			return dst, j.legacy, nil
 		}
 	}
-	return "", fmt.Errorf("cannot save master for %s without replacing an unrelated WAV", filepath.Base(j.cache))
+	return "", "", fmt.Errorf("cannot save reading for %s without replacing an unrelated recording", filepath.Base(j.cache))
 }
 
 func (j *audioJob) saveGenerated(res generate.SpeechResult, audio []byte, peaks []float64, now time.Time) error {
-	if j.rs.settings.DeliveryFormat() != "ogg" || res.Source == "ogg" {
+	dst, name, err := j.generatedPaths(res.Source)
+	if err != nil {
+		return err
+	}
+	j.selectedCache = dst
+	if name == "" {
 		meta, err := audioSidecar(j.rs.provider, res.Source, j.req, audio, peaks, now)
 		if err != nil {
 			return err
 		}
-		return replaceAudioCache(audioCachePair{j.cache, audio, meta})
-	}
-	name, err := j.newMasterPath()
-	if err != nil {
-		return err
+		return j.replaceAudioCache(audioCachePair{dst, audio, meta})
 	}
 	var master []byte
 	if res.Source == "raw" {
@@ -180,18 +236,18 @@ func (j *audioJob) saveGenerated(res generate.SpeechResult, audio []byte, peaks 
 	if err != nil {
 		return err
 	}
-	output := audioCachePair{name: j.cache, data: audio}
+	output := audioCachePair{name: dst, data: audio}
 	output.meta, err = derivedAudioMetadata(sourceMeta, master, audio, peaks)
 	if err != nil {
 		return err
 	}
-	if name == j.legacy {
+	if dst == j.cache && name == j.legacy {
 		output.meta, err = markLegacyMaster(output.meta)
 		if err != nil {
 			return err
 		}
 	}
-	return replaceAudioCache(output, audioCachePair{name, master, sourceMeta})
+	return j.replaceAudioCache(output, audioCachePair{name, master, sourceMeta})
 }
 
 func markLegacyMaster(meta []byte) ([]byte, error) {

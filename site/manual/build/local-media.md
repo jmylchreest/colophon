@@ -30,14 +30,17 @@ post you want to skip. Run the following command from the site directory.
 colophon build --generate-ai
 ```
 
-Look for an Ogg Opus file in `content/assets/generated/`. Piper supplies a
-temporary WAV. Colophon reads its sample rate, encodes the recording and
-removes the temporary file. Set `output: wav` under `generation.speech` to
-keep the original WAV instead. If a parent profile requests compressed
-audio from a hosted provider, set `source: wav` on the Piper profile.
+By default, Colophon publishes an Ogg Opus recording and a JSON file with
+the recording's checksum and optional waveform peaks. It removes Piper's
+temporary file and keeps a lossless WAV master in the local cache at
+`content/assets/generated/`. Set `output: wav` only if you want to publish
+the WAV. If a parent profile requests compressed audio, set `source: wav`
+on the Piper profile.
 
-Run the command again with `-v` to see cache hits. Commit the generated files and
-their JSON sidecars so an ordinary build can reuse them without installing Piper.
+Run the command again with `-v` to see cache hits. Keep the recordings and
+their local JSON files together in a private cache or private CI storage.
+The local files include the model path and voice settings. Exclude them
+from public repositories. Restore the cache before building without Piper.
 
 If a parent speech profile sets a hosted voice, override it with `voice: "0"`
 to select the first Piper speaker.

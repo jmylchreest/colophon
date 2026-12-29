@@ -155,7 +155,7 @@ generation:
 The model selects the voice pack. Any post, author or persona voice override
 must also be a numeric speaker ID. Use named speech profiles to switch packs.
 Set `voice: "0"` to override an inherited hosted voice ID.
-The cache sidecar records the model path, so choose a path you can commit.
+The local JSON file records the model path. Keep the speech cache private.
 
 ### Other speech and image tools
 
@@ -828,7 +828,7 @@ The cues use fixed text.
 
 Three nested switches, all defaulting **on**, all behaving the same way: when off, no new
 assets of that kind are generated (no provider/API calls) even with `--generate-ai`, while
-everything already generated and committed keeps being served.
+cached assets remain available.
 
 ```yaml
 generation:
@@ -887,7 +887,7 @@ parameters and date. Set `concurrency` to limit simultaneous jobs. The default i
 
 You can also generate media while deploying with `colophon publish --env production --generate-ai`. This applies to readings as well as images.
 
-Commit `content/assets/generated/` with your posts so ordinary builds in CI can reuse the results without credentials. If an image or reading is missing and generation is unavailable, Colophon warns you and builds the page without it. The doctor command ignores unresolved `gen:` references.
+Restore `content/assets/generated/` from private CI storage so ordinary builds can reuse the results without credentials. The speech cache can contain WAV masters, voice settings and local paths. If an image or reading is missing and generation is unavailable, Colophon warns you and builds the page without it. The doctor command ignores unresolved `gen:` references.
 
 ## Good to know
 

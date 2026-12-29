@@ -1,6 +1,8 @@
 package build
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -16,12 +18,15 @@ type audioCachePair struct {
 	data, meta []byte
 }
 
+// All renderers for one content key share the lock, even when a conflict
+// sends one of the recordings to a renderer-specific filename.
+func (j *audioJob) stagingDir() string {
+	return filepath.Join(filepath.Dir(j.cache), "."+strings.TrimSuffix(filepath.Base(j.cache), filepath.Ext(j.cache))+".refresh")
+}
+
 // A delivery and its new master must both succeed or both be restored.
-func replaceAudioCache(output audioCachePair, masters ...audioCachePair) (err error) {
-	dst := output.name
-	// Stage on the same filesystem. An exclusive directory keeps two refreshes
-	// of the same clip from interleaving their renames.
-	dir := filepath.Join(filepath.Dir(dst), "."+strings.TrimSuffix(filepath.Base(dst), filepath.Ext(dst))+".refresh")
+func (j *audioJob) replaceAudioCache(output audioCachePair, masters ...audioCachePair) (err error) {
+	dir := j.stagingDir()
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return err
 	}
@@ -49,6 +54,11 @@ func replaceAudioCache(output audioCachePair, masters ...audioCachePair) (err er
 	}()
 
 	for _, pair := range append(masters, output) {
+		// The files may have changed between path selection and lock acquisition.
+		var owner audioMetadata
+		if json.Unmarshal(pair.meta, &owner) != nil || !availableAudioPath(pair.name, owner) {
+			return fmt.Errorf("audio cache file %s belongs to another renderer", pair.name)
+		}
 		next := filepath.Join(dir, "next-"+filepath.Base(pair.name))
 		if err := writeNewCachePair(next, pair.data, pair.meta); err != nil {
 			return err
@@ -119,4 +129,31 @@ func writeNewCacheFile(path string, data []byte) error {
 		return errors.Join(err, os.Remove(path))
 	}
 	return nil
+}
+
+// Waveform backfill is optional. Never follow links, truncate an existing
+// sidecar or race a refresh that just wrote new metadata.
+func (j *audioJob) backfillPeaks(previous, meta []byte) {
+	dir := j.stagingDir()
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	name := j.cache + ".json"
+	info, err := os.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) && previous == nil {
+		_ = writeNewCacheFile(name, meta)
+		return
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o222 == 0 {
+		return
+	}
+	current, err := readRegularCacheFile(name)
+	if err != nil || !bytes.Equal(current, previous) {
+		return
+	}
+	next := filepath.Join(dir, "peaks")
+	if writeNewCacheFile(next, meta) == nil && os.Chmod(next, info.Mode().Perm()) == nil {
+		_ = os.Rename(next, name)
+	}
 }

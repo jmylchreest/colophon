@@ -176,7 +176,7 @@ func TestCorruptAudioNeverPublished(t *testing.T) {
 	j.untimedCache = filepath.Join(j.rs.cacheDir, "earlier.ogg")
 	earlier := filepath.Join(j.rs.cacheDir, "earlier.wav")
 	mustWrite(t, earlier, string(wavBytes()))
-	if out := ar.produce(j, time.Now()); !bytes.Equal(out.bytes, wavBytes()) || filepath.Base(j.publishedPath) != "earlier.wav" {
+	if out := ar.produce(j, time.Now()); len(decodeOpus(out.bytes)) == 0 || filepath.Base(j.publishedPath) != "earlier.ogg" {
 		t.Fatal("failed to select earlier WAV")
 	}
 	if b, err := os.ReadFile(j.cache); err != nil || string(b) != "OggS" {

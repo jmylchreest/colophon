@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/jmylchreest/colophon/internal/core"
 )
 
 //go:embed themes
@@ -167,7 +169,19 @@ var manualContent []byte
 
 func (t *themeSource) read(name string) ([]byte, error) {
 	if t.diskDir != "" {
-		if b, err := os.ReadFile(filepath.Join(t.diskDir, filepath.FromSlash(name))); err == nil {
+		filename := filepath.Join(t.diskDir, filepath.FromSlash(name))
+		// Theme overrides can be aliases. Check the target before reading it
+		// as a template, favicon or ordinary asset under another name.
+		if info, err := os.Lstat(filename); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			target, err := filepath.EvalSymlinks(filename)
+			if err != nil {
+				return nil, err
+			}
+			if core.AudioSidecarPath(target) || strings.EqualFold(filepath.Ext(target), ".wav") {
+				return nil, fmt.Errorf("theme file %q links to private audio or its sidecar", name)
+			}
+		}
+		if b, err := os.ReadFile(filename); err == nil {
 			return b, nil
 		}
 	}

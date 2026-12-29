@@ -562,3 +562,33 @@ func TestPruneKeepsLosslessMastersByDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationRequiresCompleteDuration(t *testing.T) {
+	for _, tc := range []string{"short WAV data", "short Ogg"} {
+		t.Run(tc, func(t *testing.T) {
+			speech, stem := migrationFixture(t)
+			original := migrationWAV()
+			if tc == "short WAV data" {
+				binary.LittleEndian.PutUint32(original[40:], 2)
+				mustWrite(t, stem+".wav", string(original))
+			} else {
+				short, err := encodeOpus([]int16{1}, 16000)
+				if err != nil {
+					t.Fatal(err)
+				}
+				meta, err := derivedAudioMetadata([]byte(migratedProvenance), original, short, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, stem+".ogg", string(short))
+				mustWrite(t, stem+".ogg.json", string(meta))
+			}
+			for _, dryRun := range []bool{true, false} {
+				lines := runMigrationCleanup(t, speech, dryRun)
+				if len(lines) != 1 || !strings.Contains(lines[0], "skipped") || read(t, stem+".wav") != string(original) || read(t, stem+".wav.json") != migratedProvenance {
+					t.Fatalf("cleanup did not preserve original: %v", lines)
+				}
+			}
+		})
+	}
+}

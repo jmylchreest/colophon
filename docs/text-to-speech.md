@@ -72,17 +72,17 @@ generation:
 
 MiniMax and ElevenLabs also support MP3. Compressed audio with `output: source` requires a single response. If the text needs several requests, Colophon skips synthesis and warns before spending speech quota. For long articles, use `source: wav` with `output: ogg` or leave both settings unset. Colophon rejects incompatible conversions, such as MP3 to WAV, and raw PCM without a playback container. An unexpected complete Ogg Opus response is usable for Ogg delivery. Other codecs in Ogg containers, such as Vorbis, are unsupported for generation.
 
-Colophon checks the response before caching it. For Ogg Opus, it checks page order and decodes the recording to catch missing or damaged audio. For streamed WAV recordings, it fills in the final lengths if the provider left placeholders. Colophon also checks for audio frames after MP3 metadata and rejects incompatible PCM rates and channel counts when joining chunks.
+Colophon checks the response before caching it. For Ogg Opus, it checks page order and decodes the recording to catch missing or damaged audio. For streamed WAV recordings, it fills in the final lengths if the provider left placeholders. Colophon decodes MP3 frames to validate the audio and rejects partial HTTP responses. When joining PCM chunks, it checks that the sample rates and channel counts match.
 
-If a provider request fails, Colophon can use a compatible cached reading, including one from an older cache layout. If none is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
+If a provider request fails, Colophon can use a compatible cached reading, including one from an older cache layout. For Ogg delivery, Colophon converts a fallback WAV to Opus before publishing. If no compatible recording is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
 
 ## Reuse and retain recordings
 
 When Colophon encodes a reading from WAV or PCM, it keeps a lossless WAV master in the local cache. Raw PCM gets a WAV header. The published site receives the Ogg Opus recording and a small JSON file. Native Ogg Opus and MP3 recordings keep their original bytes. Colophon never creates a WAV by decoding a compressed recording.
 
-The cache name depends on the post label, spoken text and relevant pronunciation rules. The default `reuse: exact` also checks the recorded provider, model and voice when known. Choose `reuse: content` to allow reuse across voices. Native-only Opus delivery requires metadata identifying an original Ogg response.
+The cache name depends on the post label, spoken text and relevant pronunciation rules. The default `reuse: exact` also checks the recorded provider, model and voice when known. Choose `reuse: content` to allow reuse across voices. When different voices share the same cache, Colophon uses separate local filenames and keeps the public URL stable. Native-only Opus delivery requires metadata identifying an original Ogg response.
 
-Keep the audio and its private JSON files together between builds, including in CI. For example, a cached reading can have four files.
+Keep the audio and its private JSON files together in private storage between builds, including in CI. Keep the speech cache separate from build outputs and local publish destinations. Colophon skips cache entries with linked audio or metadata. For example, a cached reading can have four files.
 
 | Local cache file | Purpose |
 | --- | --- |
@@ -93,7 +93,7 @@ Keep the audio and its private JSON files together between builds, including in 
 
 An ordinary build can convert an existing WAV offline. If you replace the WAV, change encoder settings or damage the Ogg, the next build can re-encode from the matching master without spending speech quota. Colophon also decodes cached Opus to check the recording. If the cache is read-only or another voice owns the destination, it can publish the conversion from memory. A playable recording can still be reused after explicit master removal.
 
-**Only the checksum of the published recording and optional waveform peaks go into the public JSON.** Colophon builds this file separately. Provider details, model and voice identifiers, master checksums, local paths, transcription text and arbitrary fields in author metadata stay out of it. The public sidecar cannot restore the private cache. See [publishing checks](publishing.md#verify-public-asset-delivery) for how Colophon verifies it.
+**Only the checksum of the published recording and optional waveform peaks go into the public JSON.** Colophon builds this file separately. Provider details, model and voice identifiers, master checksums, local paths, transcription text and arbitrary fields in author metadata stay out of it. The public sidecar cannot restore the private cache. When a sidecar includes a checksum but no peaks, the browser verifies the audio bytes before saving a computed waveform under that checksum. See [publishing checks](publishing.md#verify-public-asset-delivery) for how Colophon verifies it.
 
 ### Convert or remove older WAVs
 

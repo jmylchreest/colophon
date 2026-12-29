@@ -499,6 +499,9 @@ func (gr *genResolver) produce(j *genJob, generateAI bool, now time.Time) (out g
 	if err := os.MkdirAll(ri.cacheDir, 0o755); err != nil {
 		return genResult{fatal: err}
 	}
+	if err := checkImageCachePaths(imagePath); err != nil {
+		return genResult{fatal: err}
+	}
 	if err := os.WriteFile(imagePath, data, 0o644); err != nil {
 		return genResult{fatal: err}
 	}
@@ -531,8 +534,8 @@ func publishGeneratedImages(write func(string, []byte) error, gr *genResolver, l
 			continue // never produced (skipped/failed) — nothing to publish
 		}
 		for _, filename := range j.publicFiles() {
-			b, err := os.ReadFile(filepath.Join(j.ri.cacheDir, filename))
-			if err != nil {
+			b, err := readRegularCacheFile(filepath.Join(j.ri.cacheDir, filename))
+			if err != nil || b == nil {
 				log.Step("IMAGE", j.ri.settings.Provider, "warn", "cached image vanished: "+filename)
 				continue
 			}
@@ -554,26 +557,44 @@ func (gr *genResolver) sortedStems() []string {
 	return stems
 }
 
-// findCached returns the cached image file for a stem (any extension, excluding the
-// .json sidecar) and its size, if one exists.
+// Images and readings share a cache by default. Neither a master WAV nor
+// a link to its private metadata is a publishable image.
 func findCached(cacheDir, stem string) (string, int64, bool) {
 	matches, _ := filepath.Glob(filepath.Join(cacheDir, stem+".*"))
 	for _, m := range matches {
-		if strings.HasSuffix(m, ".json") {
+		if !imageExtension(strings.ToLower(filepath.Ext(m))) {
 			continue
 		}
-		if fi, err := os.Stat(m); err == nil && !fi.IsDir() {
+		if fi, err := os.Lstat(m); err == nil && fi.Mode().IsRegular() {
 			return filepath.Base(m), fi.Size(), true
 		}
 	}
 	return "", 0, false
 }
 
+// Treating links as cache misses is safe only if a refresh cannot then
+// overwrite another recording through either half of the image pair.
+func checkImageCachePaths(image string) error {
+	for _, file := range []string{image, generate.SidecarPath(image)} {
+		info, err := os.Lstat(file)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected a regular image cache file at %q", file)
+		}
+	}
+	return nil
+}
+
 // sidecarRenderMatches reports whether the cached image was produced by the current
 // provider/model. A missing/unreadable sidecar, or one without a provider, matches (reuse) so
 // images without provenance aren't churned.
 func (gr *genResolver) sidecarRenderMatches(j *genJob, filename string) bool {
-	b, err := os.ReadFile(generate.SidecarPath(filepath.Join(j.ri.cacheDir, filename)))
+	b, err := readRegularCacheFile(generate.SidecarPath(filepath.Join(j.ri.cacheDir, filename)))
 	if err != nil {
 		return true
 	}
@@ -593,11 +614,15 @@ func (gr *genResolver) adoptLegacy(j *genJob, legacyFile string) (string, error)
 		return "", err
 	}
 	dst := j.stem + filepath.Ext(legacyFile)
-	if err := os.WriteFile(filepath.Join(j.ri.cacheDir, dst), b, 0o644); err != nil {
+	image := filepath.Join(j.ri.cacheDir, dst)
+	if err := checkImageCachePaths(image); err != nil {
 		return "", err
 	}
-	if sc, err := os.ReadFile(generate.SidecarPath(src)); err == nil {
-		_ = os.WriteFile(generate.SidecarPath(filepath.Join(j.ri.cacheDir, dst)), sc, 0o644)
+	if err := os.WriteFile(image, b, 0o644); err != nil {
+		return "", err
+	}
+	if sc, err := readRegularCacheFile(generate.SidecarPath(src)); err == nil && sc != nil {
+		_ = os.WriteFile(generate.SidecarPath(image), sc, 0o644)
 	}
 	return dst, nil
 }

@@ -93,6 +93,9 @@ type AudioMigrationOptions struct {
 // MigrateAudio converts generated WAV caches to Ogg Opus. Both naming
 // schemes keep their original stems, so no provider call is needed for adoption.
 func MigrateAudio(cfg *config.Config, opts AudioMigrationOptions) ([]string, error) {
+	if err := CheckAudioPrivacy(cfg, ""); err != nil {
+		return nil, err
+	}
 	// Resolve every profile before deleting anything. WAV and Ogg profiles
 	// often share a directory, and either may need the same content key.
 	caches := make(map[string]*migrationCache)
@@ -264,20 +267,21 @@ func (c *migrationCache) migrate(src string, opts AudioMigrationOptions) (string
 	if err != nil {
 		return "skipped, " + err.Error(), nil
 	}
+	expected := opusSampleCount(len(samples), rate)
 	remove := opts.RemoveWAV && !c.keepWAV && m.Provider != ""
 	if existing {
 		if !remove {
 			return "skipped, retaining legacy WAV", nil
 		}
-		return m.removeConverted(src, dst, opts.DryRun)
+		return m.removeConverted(src, dst, expected, opts.DryRun)
 	}
 	ogg, err := encodeOpus(samples, rate)
 	if err != nil {
 		return "skipped, " + err.Error(), nil
 	}
 	decoded := decodeOpus(ogg)
-	if len(decoded) == 0 {
-		return "", errors.New("converted Ogg failed to decode")
+	if len(decoded) != expected {
+		return "", fmt.Errorf("converted Ogg decoded to %d samples, expected %d", len(decoded), expected)
 	}
 	// A very short or silent clip can be valid without a waveform.
 	peaks, _ := peaksFromSamples(decoded)
@@ -297,14 +301,14 @@ func (c *migrationCache) migrate(src string, opts AudioMigrationOptions) (string
 	}
 	cleanup := "retaining WAV"
 	if remove {
-		cleanup, err = m.removeConverted(src, dst, false)
+		cleanup, err = m.removeConverted(src, dst, expected, false)
 	}
 	return "converted" + result + ", " + cleanup, err
 }
 
 // Recheck the files on disk even when this invocation wrote the Ogg.
 // A playable file with the same name may belong to another renderer.
-func (m *wavMaster) removeConverted(src, dst string, dryRun bool) (string, error) {
+func (m *wavMaster) removeConverted(src, dst string, expected int, dryRun bool) (string, error) {
 	ogg, err := readRegularCacheFile(dst)
 	if err != nil {
 		return "", err
@@ -316,8 +320,12 @@ func (m *wavMaster) removeConverted(src, dst string, dryRun bool) (string, error
 	var derived wavMaster
 	if json.Unmarshal(meta, &derived) != nil || derived.LegacyMaster || derived.Provider != m.Provider || derived.Model != m.Model ||
 		derived.Voice == nil || *derived.Voice != *m.Voice ||
-		!matchesDerivedAudio(meta, m.audio, ogg) || generate.ValidateSpeechAudio("ogg", ogg) != nil {
+		!matchesDerivedAudio(meta, m.audio, ogg) {
 		return "skipped, no verified matching Ogg", nil
+	}
+	skip, end, ok := generate.ReadOggOpus(ogg, nil)
+	if !ok || end-uint64(skip) != uint64(expected) {
+		return "skipped, no complete recording of the expected duration", nil
 	}
 	if dryRun {
 		return "would remove WAV after verifying " + filepath.Base(dst), nil

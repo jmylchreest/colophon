@@ -3,7 +3,7 @@ package build
 import (
 	"bytes"
 	"fmt"
-	"os"
+	"path/filepath"
 
 	"github.com/yuin/goldmark/parser"
 
@@ -30,6 +30,7 @@ func renderPostBody(it included, links linkResolver, basePath, baseURL string, r
 // a missing inline image can change the final spoken transcript when it is generated.
 func mediaGroups(items []included, links linkResolver, basePath, baseURL string, router *core.Router, gr *genResolver, ar *audioResolver, imageGen bool, published map[string]bool) ([][]included, error) {
 	defer func() { gr.jobs = map[string]*genJob{}; ar.jobs = map[string]*audioJob{} }()
+	ar.validated = make(map[string]string)
 	var groups [8][]included
 	for _, it := range items {
 		missing, err := missingGeneratedMedia(it, links, basePath, baseURL, router, gr, ar, imageGen)
@@ -86,11 +87,12 @@ func missingGeneratedMedia(it included, links linkResolver, basePath, baseURL st
 		return false, nil
 	}
 	j := ar.jobs[out]
-	for _, p := range j.fallbackCandidates() {
-		if p == "" {
-			continue
-		}
-		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() > 0 && j.matchesCache(p) {
+	for _, candidate := range j.fallbackCandidates() {
+		p := candidate.file
+		if b, ok := j.reusableAudio(p); ok {
+			if ar.validated != nil && filepath.Ext(p) != ".wav" {
+				ar.validated[p] = audioDigest(b)
+			}
 			return false, nil
 		}
 	}

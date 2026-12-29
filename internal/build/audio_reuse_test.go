@@ -54,6 +54,7 @@ func TestProduceReusePolicy(t *testing.T) {
 	// reuse:exact (default) — a recorded renderer change re-renders the content file.
 	ar, j := newTTSResolver(t, true)
 	j.rs.provider = "minimax"
+	j.legacy = filepath.Join(j.rs.cacheDir, "renderer.wav")
 	mustWrite(t, j.cache, "OLD")
 	mustWrite(t, j.cache+".json", `{"provider":"minimax","model":"m1","voice":"OTHER"}`)
 	fake := &fakeSpeech{audio: []byte("\x01\x02\x03\x04")}
@@ -153,7 +154,7 @@ func TestCachedStreamingWAV(t *testing.T) {
 }
 
 func TestRefreshPreservesNativePairOnSidecarFailure(t *testing.T) {
-	ar, j := speechJob(t, "wav", "ogg")
+	ar, j := speechJob(t, "ogg", "source")
 	native, err := encodeOpus(make([]int16, 4000), 16000)
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +167,11 @@ func TestRefreshPreservesNativePairOnSidecarFailure(t *testing.T) {
 	}
 	defer os.Chmod(j.cache+".json", 0o644)
 	j.force = true
-	withSpeechGen(j.rs, &nativeSpeech{result: generate.SpeechResult{Source: "wav", Bytes: wavBytes()}})
+	replacement, err := encodeOpus(pcmToSamples(wavBytes()[44:]), 16000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withSpeechGen(j.rs, &nativeSpeech{result: generate.SpeechResult{Source: "ogg", Bytes: replacement}})
 	if got := ar.produce(j, time.Now()); got.fatal == nil {
 		t.Fatal("replaced a read-only sidecar")
 	}
@@ -174,7 +179,6 @@ func TestRefreshPreservesNativePairOnSidecarFailure(t *testing.T) {
 		t.Fatal("failed refresh changed the original cache pair")
 	}
 	ar.generateAI, j.force = false, false
-	j.rs.settings.Source, j.rs.settings.Output = "ogg", "source"
 	if got := ar.produce(j, time.Now()); string(got.bytes) != string(native) {
 		t.Fatal("strict native playback lost the original recording")
 	}
@@ -183,15 +187,13 @@ func TestRefreshPreservesNativePairOnSidecarFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	ar.generateAI, j.force = true, true
-	j.rs.settings.Source, j.rs.settings.Output = "wav", "ogg"
 	if got := ar.produce(j, time.Now()); got.fatal != nil || len(decodeOpus(got.bytes)) == 0 ||
 		string(got.bytes) == string(native) || string(got.bytes) != read(t, j.cache) || read(t, j.cache+".json") == meta {
 		t.Fatalf("refresh retry did not replace both files: %v", got.fatal)
 	}
 	ar.generateAI, j.force = false, false
-	j.rs.settings.Source, j.rs.settings.Output = "ogg", "source"
-	if got := ar.produce(j, time.Now()); got.bytes != nil {
-		t.Fatal("native-only playback mistook the new transcode for a provider recording")
+	if got := ar.produce(j, time.Now()); string(got.bytes) != string(replacement) {
+		t.Fatal("native-only playback missed the new provider recording")
 	}
 }
 
@@ -204,7 +206,7 @@ func TestFailedRefreshUsesMigratedLegacyOgg(t *testing.T) {
 	j.force = true
 	withSpeechGen(j.rs, &nativeSpeech{result: generate.SpeechResult{Source: "ogg", Bytes: []byte("broken")}})
 	got := ar.produce(j, time.Now())
-	if string(got.bytes) != original || filepath.Base(j.publishedPath) != filepath.Base(j.legacyOgg) ||
+	if string(got.bytes) != original || j.publishedPath != j.outPath ||
 		j.size != int64(len(original)) || len(j.peaks) == 0 || fileExists(j.cache) {
 		t.Fatalf("expected a temporary fallback to the migrated recording: %v", got.logArgs)
 	}

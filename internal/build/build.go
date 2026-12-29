@@ -215,6 +215,9 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	if opts.OutDir == "" {
 		return Result{}, fmt.Errorf("build: OutDir is required")
 	}
+	if err := CheckAudioPrivacy(cfg, opts.OutDir); err != nil {
+		return Result{}, err
+	}
 	site := cfg.Sites[0]
 	if opts.Title != "" {
 		site.Title = opts.Title
@@ -326,21 +329,20 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	// written records every output path so a post-build sweep can remove stale files
 	// (deleted posts, renamed slugs) that no longer belong in the tree.
 	written := make(map[string]struct{})
-	// A manual writes release pages and immutable objects beneath the site output. Keep
-	// the filesystem boundary in force even if a previous build left a symlink there.
-	var outputRoot *os.Root
-	if manuals != nil {
-		outputRoot, err = os.OpenRoot(outDir)
-		if err != nil {
-			return Result{}, err
-		}
-		defer func() { _ = outputRoot.Close() }()
+	// A stale link in the output tree must not redirect a write into the
+	// private cache, including builds without a documentation collection.
+	outputRoot, err := os.OpenRoot(outDir)
+	if err != nil {
+		return Result{}, err
 	}
+	defer func() { _ = outputRoot.Close() }()
 	// Track actual HTML references, including slide decks. A versioned
 	// manual renders later and can use any of the three browser libraries.
 	trimVendor := eng.Meta().TrimVendor && manuals == nil
 	bundles := map[string]bool{"vendor/mermaid/": false, "vendor/highlight/": false, "vendor/katex/": false}
 	attachmentOutputs := map[string]bool{}
+	audioOutputs := map[string]bool{}
+	outputDirs := map[string]bool{".": true}
 	links := linked.Bases{}
 	if opts.Env != "" {
 		for _, site := range cfg.LinkedSites {
@@ -354,14 +356,35 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 		if attachmentOutputs[full] {
 			return fmt.Errorf("output %q conflicts with an attachment", rel)
 		}
-		if outputRoot != nil {
-			if err := outputRoot.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+		if audioOutputs[full] {
+			// A post can embed its attached reading inline as well.
+			if existing, err := outputRoot.ReadFile(rel); err == nil && bytes.Equal(existing, b) {
+				return nil
+			}
+			return fmt.Errorf("output %q conflicts with a published audio recording or its sidecar", rel)
+		}
+		// A link that stays inside the root can still redirect a different
+		// asset onto a recording whose checksum we have already emitted.
+		if dir := filepath.Dir(rel); !outputDirs[dir] {
+			if err := outputRoot.MkdirAll(dir, 0755); err != nil {
 				return err
 			}
-			if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
-				return err
+			for !outputDirs[dir] {
+				info, err := outputRoot.Lstat(dir)
+				if err != nil {
+					return err
+				}
+				if !info.IsDir() {
+					return fmt.Errorf("expected a directory at output path %q", dir)
+				}
+				outputDirs[dir] = true
+				dir = filepath.Dir(dir)
 			}
-		} else if err := writeFile(full, b); err != nil {
+		}
+		if info, err := outputRoot.Lstat(rel); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to write output through symbolic link %q", rel)
+		}
+		if err := outputRoot.WriteFile(rel, b, 0644); err != nil {
 			return err
 		}
 		written[full] = struct{}{}
@@ -407,7 +430,16 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	}
 	write := outsideManual(writeOutput)
 	copyAsset := outsideManual(writeRaw)
-	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: write})
+	// Reserve both files as they are emitted. A later theme or asset write
+	// would invalidate the checksum even if the recording still played.
+	writeAudio := func(rel string, data []byte) error {
+		if err := copyAsset(rel, data); err != nil {
+			return err
+		}
+		audioOutputs[filepath.Join(outDir, rel)] = true
+		return nil
+	}
+	pages, assets, nextEmbargo, err := buildPages(docs, opts.IncludeDrafts, now, basePath, site.BaseURL, site.Slides, site.Languages, defaultLang(site.Lang), router, gr, ar, imageGen, opts.Log, &mediaSchedule{published: opts.PublishedRoutes, write: writeAudio})
 	if err != nil {
 		return Result{}, err
 	}
@@ -1101,9 +1133,7 @@ func referencedStems(gr *genResolver, ar *audioResolver) []string {
 		for _, j := range ar.jobs {
 			if j.kind == "tts" {
 				out = append(out, strings.TrimSuffix(path.Base(j.outPath), path.Ext(j.outPath)))
-				if m, ok := readAudioMetadata(j.cache); ok && m.LegacyMaster && j.legacy != "" {
-					out = append(out, strings.TrimSuffix(path.Base(j.legacy), ".wav"))
-				}
+				out = append(out, j.referencedAudioStems()...)
 				if j.publishedPath != "" && j.publishedPath != j.outPath {
 					out = append(out, strings.TrimSuffix(path.Base(j.publishedPath), path.Ext(j.publishedPath)))
 				}
@@ -1835,6 +1865,9 @@ func checkAudioSidecarCopy(src core.Source, ref string) error {
 			if err != nil {
 				return err
 			}
+			if strings.EqualFold(filepath.Ext(name), ".wav") && !strings.EqualFold(filepath.Ext(ref), ".wav") {
+				return fmt.Errorf("cannot copy a WAV audio file through alias %q", ref)
+			}
 		}
 	}
 	if core.AudioSidecarPath(name) {
@@ -1911,13 +1944,6 @@ func formatDate(t time.Time) string {
 		return ""
 	}
 	return t.Format("2006-01-02")
-}
-
-func writeFile(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o644)
 }
 
 // sweep deletes every file under root that this build did not write, then removes any
