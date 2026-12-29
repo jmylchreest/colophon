@@ -10,6 +10,12 @@ import (
 	"github.com/jmylchreest/colophon/internal/core"
 )
 
+// Object stores may list a stale ETag. A publisher that lists objects
+// without reading them can confirm small public sidecars before skipping.
+type objectChecker interface {
+	ObjectMatches(context.Context, string, []byte) (bool, error)
+}
+
 // Run is the generic incremental planner shared by every publisher. It reads the target's
 // current state (p.Deployed), walks the build tree hashing each file (p.Hash) into a Plan —
 // uploading new or changed files and deleting orphaned managed paths (those the publisher does
@@ -20,6 +26,7 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 	if err != nil {
 		return core.Result{}, err
 	}
+	checker, _ := p.(objectChecker)
 	plan := &core.Plan{Existing: have, Desired: core.State{}}
 	if err := fs.WalkDir(tree, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -31,7 +38,14 @@ func Run(ctx context.Context, tree fs.FS, p core.Publisher) (core.Result, error)
 		}
 		h := p.Hash(name, b)
 		plan.Desired[name] = h
-		if !enumerable || have[name] != h {
+		unchanged := enumerable && have[name] == h
+		if unchanged && checker != nil && core.AudioSidecarPath(name) {
+			unchanged, err = checker.ObjectMatches(ctx, name, b)
+			if err != nil {
+				return err
+			}
+		}
+		if !unchanged {
 			plan.Upload = append(plan.Upload, core.Change{Path: name, Op: core.OpUpload, Hash: h})
 		}
 		return nil

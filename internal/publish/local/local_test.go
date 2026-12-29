@@ -131,3 +131,29 @@ func TestLocalHeaderConflictLeavesDestinationIntact(t *testing.T) {
 		t.Fatalf("expected no attachment upload, got %v", err)
 	}
 }
+
+func TestRepublishAudioSidecar(t *testing.T) {
+	p, dest := newLocal(t, true)
+	const name = "reading.ogg.json"
+	const want = `{"sha256":"digest"}`
+	tree := fstest.MapFS{"reading.ogg": {Data: []byte("recording")}, name: {Data: []byte(want)}}
+	file := filepath.Join(dest, name)
+	check := func(uploads int) {
+		t.Helper()
+		res, err := publish.Run(t.Context(), tree, p)
+		b, readErr := os.ReadFile(file)
+		if err != nil || res.Uploaded != uploads || readErr != nil || string(b) != want {
+			t.Fatalf("uploaded=%d want=%d, error=%v read=%v correct=%t", res.Uploaded, uploads, err, readErr, string(b) == want)
+		}
+	}
+	check(2)
+	check(0)
+	if err := os.WriteFile(file, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+}

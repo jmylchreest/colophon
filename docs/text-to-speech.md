@@ -76,22 +76,37 @@ Colophon checks the response before caching it. For Ogg Opus, it checks page ord
 
 If a provider request fails, Colophon can use a compatible cached reading, including one from an older cache layout. If none is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
 
-## Reuse existing WAV readings
+## Reuse and retain recordings
 
-Ordinary builds can encode matching cached WAV readings as Ogg Opus without calling a provider. They leave the original WAV in the cache. If the cache is read-only or another voice already occupies the Ogg path, Colophon publishes the conversion from memory. Keep the generated clips and their JSON sidecars together.
+When Colophon encodes a reading from WAV or PCM, it keeps a lossless WAV master in the local cache. Raw PCM gets a WAV header. The published site receives the Ogg Opus recording and a small JSON file. Native Ogg Opus and MP3 recordings keep their original bytes. Colophon never creates a WAV by decoding a compressed recording.
 
-To convert an existing cache in place, preview the operation **before** the first Ogg build.
+The cache name depends on the post label, spoken text and relevant pronunciation rules. The default `reuse: exact` also checks the recorded provider, model and voice when known. Choose `reuse: content` to allow reuse across voices. Native-only Opus delivery requires metadata identifying an original Ogg response.
+
+Keep the audio and its private JSON files together between builds, including in CI. For example, a cached reading can have four files.
+
+| Local cache file | Purpose |
+| --- | --- |
+| `reading-….wav` | Lossless master for future conversions. |
+| `reading-….wav.json` | Original renderer, format, generation time, checksum and available waveform peaks. |
+| `reading-….ogg` | Encoded playback file. |
+| `reading-….ogg.json` | Local record of the source and output SHA-256 checksums, codec, bitrate, encoder version and renderer. |
+
+An ordinary build can convert an existing WAV offline. If you replace the WAV, change encoder settings or damage the Ogg, the next build can re-encode from the matching master without spending speech quota. Colophon also decodes cached Opus to check the recording. If the cache is read-only or another voice owns the destination, it can publish the conversion from memory. A playable recording can still be reused after explicit master removal.
+
+**Only the checksum of the published recording and optional waveform peaks go into the public JSON.** Colophon builds this file separately. Provider details, model and voice identifiers, master checksums, local paths, transcription text and arbitrary fields in author metadata stay out of it. The public sidecar cannot restore the private cache. See [publishing checks](publishing.md#verify-public-asset-delivery) for how Colophon verifies it.
+
+### Convert or remove older WAVs
+
+To convert an existing cache in bulk, preview the operation and then run it. Both ordinary builds and migration keep the original WAV by default.
 
 ```sh
 colophon migrate-audio --dry-run
 colophon migrate-audio
 ```
 
-The command checks generated filenames and matching speech metadata, then writes the Ogg file and sidecar under the same stem. It removes the original pair after verifying conversion unless a WAV profile shares the directory.
+Migration checks generated names and speech metadata, skips existing destinations and verifies each conversion. It preserves recordings used by `audio_file`, downloads and inline audio, including those on drafts and scheduled posts. It skips unsupported WAVs and recordings where mixing stereo to mono would cancel the audio.
 
-Colophon keeps recordings used by `audio_file`, downloads and inline audio embeds, including those on drafts and scheduled posts. The `doctor --prune` command also checks the speech profiles selected by other environments.
-
-Migration skips files without matching provenance, unsupported WAVs and existing destinations. If mixing the two channels of a stereo recording would cancel the audio, migration keeps the WAV. Use `output: wav` to preserve stereo playback. Keep a backup if you may need the lossless originals.
+Back up the lossless originals before opting into deletion. To remove eligible masters after checking the Ogg and its metadata, first preview with `colophon migrate-audio --dry-run --remove-wav`, then run `colophon migrate-audio --remove-wav`. A profile that delivers WAV from the same directory protects those masters. For unreferenced recordings left by deleted posts, `colophon doctor --prune` also retains WAV files unless you add `--remove-wav`. This last command can delete an orphaned master without a replacement.
 
 ## Run Piper locally
 

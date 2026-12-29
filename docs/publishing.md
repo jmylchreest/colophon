@@ -579,7 +579,9 @@ store configured.
 
 After uploading to a remote route target, `colophon publish` checks every routed file at its public URL before deploying the pages. It includes unchanged files. Look for `verified_public_assets` in the publish log. A storage upload count alone only confirms that the store accepted the files.
 
-The check requests the first 512 bytes without storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
+Generated readings and `audio_file` recordings have a public JSON sidecar beside the recording, even when the routing rule only matches the audio extension. It contains the SHA-256 checksum of the published bytes and optional waveform peaks. S3, R2 and Tigris read back a sidecar before accepting an unchanged listing on republish. Missing or different copies are uploaded again. Read errors stop publication. Local publishers compare the files on disk.
+
+The public check requests the entire audio sidecar and compares it with the build. It requests only the first 512 bytes of other assets, including the audio itself. These requests use no storage credentials, with up to four requests in flight. It retries transient errors and missing objects up to twice. A failed check stops the publish. Files already delivered to storage stay there. Fix the public URL or permissions and rerun the same command. Local directory publishers and ordinary builds do not perform these requests.
 
 For R2, check that the hostname is connected to the bucket under **Custom Domains**. Use the [R2 custom domain setup](https://developers.cloudflare.com/r2/buckets/public-buckets/#custom-domains) to connect the hostname. A CNAME pointing to the account’s S3 API endpoint (`<account-id>.r2.cloudflarestorage.com`) does not select a bucket.
 

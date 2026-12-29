@@ -864,7 +864,7 @@ leave the cache alone.
 
 `colophon doctor` reports cached generated assets that no content references any more (after
 an edited prompt, a changed style/model/voice, or a deleted post). `colophon doctor --prune`
-deletes them (and their sidecars).
+deletes unreferenced assets and their sidecars, keeping WAV masters by default. See [retaining recordings](text-to-speech.md#reuse-and-retain-recordings) before using `--remove-wav`.
 
 ## Image post-processing
 

@@ -83,3 +83,41 @@ func TestGlobDoubleStarMatchesRoot(t *testing.T) {
 		t.Error("index.html should not match **/assets/**")
 	}
 }
+
+func TestRouterKeepsRecordingAndSidecarTogether(t *testing.T) {
+	r := NewRouter([]RouteRule{
+		{Match: "**/*.json", Publisher: "metadata", BaseURL: "https://metadata.example"},
+		{Match: "**/*.ogg", Publisher: "audio", BaseURL: "https://audio.example"},
+	}, []string{"audio", "metadata", "pages"})
+	for _, audio := range []string{
+		"assets/generated/example.ogg", "post/reading.wav", "chapter.MP3", "x.m4a", "y.oga", "z.aac", "a.opus", "b.flac",
+	} {
+		meta := audio + ".json"
+		if !AudioSidecarPath(meta) {
+			t.Errorf("unrecognised sidecar %s", meta)
+		}
+		want := ""
+		if url := r.AssetURL(audio); url != "" {
+			want = url + ".json"
+		}
+		if got := r.AssetURL(meta); got != want {
+			t.Errorf("AssetURL(%q) = %q, want %q", meta, got, want)
+		}
+		for _, pub := range []string{"audio", "metadata", "pages"} {
+			if r.Keep(pub, audio) != r.Keep(pub, meta) {
+				t.Errorf("routing split %s and its sidecar on %s", audio, pub)
+			}
+		}
+	}
+	if !AudioSidecarPath("Reading.WAV.JSON") {
+		t.Error("case-insensitive filesystems can expose a sidecar through another spelling")
+	}
+	for _, file := range []string{"feed.json", "nested/b.mp3/articles.json", "x.ogg.json.json", "foo.wav", "icon.png.json"} {
+		if AudioSidecarPath(file) {
+			t.Errorf("unrelated file marked as an audio sidecar: %s", file)
+		}
+	}
+	if !r.Keep("metadata", "feed.json") || r.Keep("pages", "feed.json") || r.AssetURL("feed.json") != "https://metadata.example/feed.json" {
+		t.Error("unrelated JSON lost its normal routing")
+	}
+}

@@ -925,6 +925,9 @@ assetsLoop:
 				}
 			}
 		}
+		if err := checkAudioSidecarCopy(nil, name); err != nil {
+			return Result{}, err
+		}
 		b, err := eng.Asset(name)
 		if err != nil {
 			return Result{}, err
@@ -972,6 +975,12 @@ assetsLoop:
 	// broken link) rather than failing the whole build.
 	ctx := context.Background()
 	for _, a := range assets {
+		if core.AudioSidecarPath(a.outPath) {
+			return Result{}, fmt.Errorf("asset conflicts with public audio sidecar %q", a.outPath)
+		}
+		if err := checkAudioSidecarCopy(a.src, a.srcPath); err != nil {
+			return Result{}, err
+		}
 		source := attachmentSources[a.outPath]
 		h, isAttachment := headers[a.outPath]
 		full := filepath.Join(outDir, a.outPath)
@@ -1092,6 +1101,9 @@ func referencedStems(gr *genResolver, ar *audioResolver) []string {
 		for _, j := range ar.jobs {
 			if j.kind == "tts" {
 				out = append(out, strings.TrimSuffix(path.Base(j.outPath), path.Ext(j.outPath)))
+				if m, ok := readAudioMetadata(j.cache); ok && m.LegacyMaster && j.legacy != "" {
+					out = append(out, strings.TrimSuffix(path.Base(j.legacy), ".wav"))
+				}
 				if j.publishedPath != "" && j.publishedPath != j.outPath {
 					out = append(out, strings.TrimSuffix(path.Base(j.publishedPath), path.Ext(j.publishedPath)))
 				}
@@ -1804,12 +1816,42 @@ func writeTagPages(write func(string, []byte) error, eng render.Engine, chrome l
 	return nil
 }
 
+// A recording's source JSON is private even when an ordinary asset reference
+// or a symlink names it. Only audioResolver may create its public counterpart.
+func checkAudioSidecarCopy(src core.Source, ref string) error {
+	name := ref
+	if src != nil && !core.AudioSidecarPath(ref) {
+		resolved, ok := src.Resolve(context.Background(), ref)
+		if !ok || !filepath.IsAbs(resolved) {
+			return nil
+		}
+		info, err := os.Lstat(resolved)
+		if err != nil {
+			return err
+		}
+		name = resolved
+		if info.Mode()&os.ModeSymlink != 0 {
+			name, err = filepath.EvalSymlinks(resolved)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if core.AudioSidecarPath(name) {
+		return fmt.Errorf("cannot copy private audio sidecar %q, reference the recording instead", ref)
+	}
+	return nil
+}
+
 // writeFavicon copies the site icon into the output and returns its filename for the theme
 // to link, or "" if none is available. A project-root favicon (site.Favicon) wins; else the
 // theme's favicon.svg is used. The output keeps the source extension so the browser can
 // infer the type.
 func writeFavicon(write func(string, []byte) error, eng render.Engine, root string, site core.Site) (string, error) {
 	if site.Favicon != "" {
+		if err := checkAudioSidecarCopy(rootSource{root}, site.Favicon); err != nil {
+			return "", err
+		}
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(site.Favicon)))
 		if err != nil {
 			return "", fmt.Errorf("favicon %s: %w", site.Favicon, err)

@@ -4,3 +4,7 @@ formats:
     minimum_writer: 1
     introduced: v0.0.50
     reason: Record publishing compatibility in the site manifest.
+  - format: 2
+    minimum_writer: 1
+    introduced: v0.0.54
+    reason: Route public waveform metadata with the recording and include an optional audio checksum.

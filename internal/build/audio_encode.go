@@ -80,7 +80,11 @@ func encodePCM(settings generate.SpeechSettings, samples []int16, sampleRate int
 	}
 	switch settings.DeliveryFormat() {
 	case "ogg":
-		return encodeOpus(samples, sampleRate)
+		ogg, err := encodeOpus(samples, sampleRate)
+		if err != nil {
+			return nil, err
+		}
+		return ogg, generate.ValidateSpeechAudio("ogg", ogg)
 	case "wav":
 		return encodeWAV(samples, sampleRate), nil
 	default:

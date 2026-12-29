@@ -157,6 +157,10 @@ func (p *Publisher) Deployed(ctx context.Context) (core.State, bool, error) {
 	return state, true, err
 }
 
+func (p *Publisher) ObjectMatches(ctx context.Context, name string, want []byte) (bool, error) {
+	return p.s3.ObjectMatches(ctx, name, want)
+}
+
 // Hash fingerprints an object for incremental upload. MD5 matches the S3 ETag for
 // non-multipart PUTs, so unchanged objects skip re-upload (see publish.MD5Hex).
 func (p *Publisher) Hash(name string, b []byte) string { return publish.MD5Hex(b) }

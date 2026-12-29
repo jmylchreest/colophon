@@ -228,3 +228,75 @@ func TestProvisionLeavesExistingBucketAlone(t *testing.T) {
 		t.Fatalf("created %v, error %v", created, err)
 	}
 }
+
+func TestRepublishAudioSidecar(t *testing.T) {
+	const audio = "assets/reading.ogg"
+	const sidecar = audio + ".json"
+	const want = `{"sha256":"digest","peaks":[0,1]}`
+	tree := fstest.MapFS{
+		audio:       {Data: []byte("recording")},
+		sidecar:     {Data: []byte(want)},
+		"data.json": {Data: []byte("other")},
+	}
+	// Keep reporting the original ETag even when the object goes missing
+	// or a stale copy is returned after the listing.
+	store := &fakeStore{objects: map[string]string{}}
+	listOrStore := store.handler("b")
+	var remote string
+	var denied bool
+	var reads int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path != "/b":
+			if r.URL.Path != "/b/"+sidecar || r.Header.Get("Authorization") == "" {
+				t.Errorf("unexpected or unsigned read of %s", r.URL.Path)
+			}
+			reads++
+			if denied {
+				http.Error(w, "private error response", http.StatusForbidden)
+			} else if remote == "" {
+				w.WriteHeader(http.StatusNotFound)
+			} else {
+				_, _ = io.WriteString(w, remote)
+			}
+		case r.Method == http.MethodPut && r.URL.Path == "/b/"+sidecar:
+			data, err := io.ReadAll(r.Body)
+			if err != nil || string(data) != want {
+				t.Errorf("wrong public sidecar, read error %v", err)
+			}
+			store.objects[r.URL.Path] = publish.MD5Hex(data)
+			remote = string(data)
+		default:
+			listOrStore(w, r)
+		}
+	}))
+	defer server.Close()
+	p := &Publisher{s3: s3common.New(server.URL, "b", "auto", "id", "secret"), deleteOrphaned: true}
+	check := func(wantReads, wantUploads int) {
+		t.Helper()
+		reads = 0
+		res, err := publish.Run(t.Context(), tree, p)
+		if err != nil || reads != wantReads || res.Uploaded != wantUploads || remote != want {
+			t.Fatalf("reads=%d uploaded=%d, want %d and %d, public copy correct=%t, error=%v",
+				reads, res.Uploaded, wantReads, wantUploads, remote == want, err)
+		}
+	}
+	check(0, 3)
+	check(1, 0)
+	remote = want + "trailing data"
+	check(1, 1)
+	remote = ""
+	check(1, 1)
+	delete(store.objects, "/b/"+sidecar)
+	check(0, 1)
+	denied = true
+	if _, err := publish.Run(t.Context(), tree, p); err == nil || !strings.Contains(err.Error(), "403") || strings.Contains(err.Error(), "private") {
+		t.Errorf("expected safe access diagnostic, got %v", err)
+	}
+	// A partial publish should never inspect or remove sidecars out of scope.
+	reads = 0
+	partial := core.DeliveryTree{FS: fstest.MapFS{"data.json": tree["data.json"]}, Scope: func(p string) bool { return p == "data.json" }}
+	if res, err := publish.Run(t.Context(), partial, p); err != nil || reads != 0 || res.Deleted != 0 {
+		t.Errorf("partial deploy: %+v, reads=%d, error=%v", res, reads, err)
+	}
+}

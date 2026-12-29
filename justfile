@@ -23,7 +23,7 @@ test:
 # run JavaScript search parity and browser rendering tests
 test-js:
     node --test internal/build/assets/search*.test.mjs
-    node --test internal/build/assets/mentions.test.mjs internal/render/mermaid.test.mjs internal/docref/client.test.mjs
+    node --test internal/build/assets/mentions.test.mjs internal/build/assets/player.test.mjs internal/render/mermaid.test.mjs internal/docref/client.test.mjs
 
 # vet + golangci-lint
 lint:

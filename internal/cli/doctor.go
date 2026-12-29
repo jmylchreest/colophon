@@ -24,7 +24,8 @@ type DoctorCmd struct {
 	CheckCredentials bool   `help:"Inspect remote destination access for --env without writing"`
 	CheckDNS         bool   `help:"Also check DNS for --env and its public URLs (implies --check-credentials)"`
 	SEO              bool   `name:"seo" help:"Audit public/ after building the site"`
-	Prune            bool   `help:"Delete orphaned generated assets (AI images/audio no content references)"`
+	Prune            bool   `help:"Delete orphaned generated assets, retaining lossless WAV recordings"`
+	RemoveWAV        bool   `name:"remove-wav" help:"Also delete orphaned generated WAV masters with --prune"`
 }
 
 // report accumulates findings. Errors are problems that will break a build/publish; warnings are
@@ -49,6 +50,9 @@ func (c *DoctorCmd) Run() error {
 		return fmt.Errorf("config invalid")
 	}
 
+	if c.RemoveWAV && !c.Prune {
+		return fmt.Errorf("--remove-wav requires --prune")
+	}
 	if c.DryRun && !c.Fix {
 		return fmt.Errorf("--dry-run requires --fix")
 	}
@@ -94,7 +98,7 @@ func (c *DoctorCmd) Run() error {
 	checkContent(cfg, r)
 	checkAssets(cfg, r)
 	checkAliases(cfg, r)
-	checkGeneratedOrphans(cfg, c.Prune, r)
+	checkGeneratedOrphans(cfg, c.Prune, c.RemoveWAV, r)
 	if c.SEO {
 		checkSEO(filepath.Join(root, "public"), r)
 	}
@@ -312,7 +316,7 @@ func checkAliases(cfg *config.Config, r *report) {
 
 // checkGeneratedOrphans reports cached generated assets (AI images/audio) that no content
 // references — and deletes them when --prune is set. A scan failure is a warning, not fatal.
-func checkGeneratedOrphans(cfg *config.Config, prune bool, r *report) {
+func checkGeneratedOrphans(cfg *config.Config, prune, removeWAV bool, r *report) {
 	orphans, err := build.OrphanedGenerated(cfg)
 	if err != nil {
 		r.warn("generated-asset orphan check skipped: %v", err)
@@ -322,15 +326,27 @@ func checkGeneratedOrphans(cfg *config.Config, prune bool, r *report) {
 		return
 	}
 	if prune {
-		if err := build.PruneGenerated(orphans); err != nil {
+		pruned, err := build.PruneGeneratedWithOptions(orphans, removeWAV)
+		if err != nil {
 			r.warn("pruning generated orphans failed: %v", err)
 			return
 		}
-		fmt.Printf("  ✓ pruned %d orphaned generated asset(s)\n", len(orphans))
+		fmt.Printf("  ✓ pruned %d orphaned generated asset(s)\n", pruned)
+		if kept := len(orphans) - pruned; kept > 0 {
+			if removeWAV {
+				r.warn("retained %d WAV recording(s) without verifiable ownership", kept)
+			} else {
+				r.warn("retained %d WAV recording(s). Use --prune --remove-wav to include orphaned generated masters", kept)
+			}
+		}
 		return
 	}
 	for _, p := range orphans {
-		r.warn("orphaned generated asset (no content references it): %s — run `doctor --prune` to delete", filepath.Base(p))
+		if strings.EqualFold(filepath.Ext(p), ".wav") {
+			r.warn("unreferenced WAV recording %s is retained by default. Use `doctor --prune --remove-wav` to include generated masters", filepath.Base(p))
+		} else {
+			r.warn("orphaned generated asset (no content references it): %s — run `doctor --prune` to delete", filepath.Base(p))
+		}
 	}
 }
 

@@ -461,17 +461,25 @@ func (ar *audioResolver) run(write func(string, []byte) error, now time.Time) er
 			if published := ar.jobs[k].publishedPath; published != "" {
 				output = published
 			}
+			if job := ar.jobs[k]; job.kind == "file" {
+				if err := checkAudioSidecarCopy(job.src, job.srcPath); err != nil {
+					return err
+				}
+			}
+			// Only these fields are public. Cache and author metadata may include
+			// private provider details, voice identifiers or arbitrary extra fields.
+			sidecar, err := json.Marshal(struct {
+				SHA256 string    `json:"sha256"`
+				Peaks  []float64 `json:"peaks,omitempty"`
+			}{SHA256: audioDigest(r.bytes), Peaks: ar.jobs[k].peaks})
+			if err != nil {
+				return err
+			}
 			if err := write(output, r.bytes); err != nil {
 				return err
 			}
-			// Publish the waveform peaks beside the audio so the player can fetch <audio>.json;
-			// absent → the player falls back to the live Web Audio visualiser.
-			if pk := ar.jobs[k].peaks; len(pk) > 0 {
-				if pj, err := json.Marshal(map[string]any{"peaks": pk}); err == nil {
-					if err := write(output+".json", pj); err != nil {
-						return err
-					}
-				}
+			if err := write(output+".json", sidecar); err != nil {
+				return err
 			}
 		}
 	}
@@ -485,7 +493,7 @@ func (ar *audioResolver) filePeaks(src core.Source, srcPath string, audio []byte
 	if rc, err := src.Open(context.Background(), srcPath+".json"); err == nil {
 		data, _ := io.ReadAll(rc)
 		_ = rc.Close()
-		if pk := parsePeaks(data); pk != nil {
+		if pk := matchingPeaks(data, audio); pk != nil {
 			return pk
 		}
 	}
@@ -497,15 +505,33 @@ func (ar *audioResolver) filePeaks(src core.Source, srcPath string, audio []byte
 	return nil
 }
 
+// An author can replace the recording without replacing its waveform.
+// Older and hand-written sidecars may have just the peaks.
+func matchingPeaks(meta, audio []byte) []float64 {
+	var m struct{ SHA256 string }
+	if json.Unmarshal(meta, &m) != nil || (m.SHA256 != "" && m.SHA256 != audioDigest(audio)) {
+		return nil
+	}
+	return parsePeaks(meta)
+}
+
 // parsePeaks reads a {"peaks":[…]} sidecar (author-provided or our cache metadata).
 func parsePeaks(data []byte) []float64 {
 	var s struct {
-		Peaks []float64 `json:"peaks"`
+		Peaks []*float64 `json:"peaks"`
 	}
 	if json.Unmarshal(data, &s) != nil || len(s.Peaks) == 0 {
 		return nil
 	}
-	return s.Peaks
+	// JSON null would silently decode as zero in a []float64.
+	peaks := make([]float64, len(s.Peaks))
+	for i, v := range s.Peaks {
+		if v == nil || *v < 0 || *v > 1 {
+			return nil
+		}
+		peaks[i] = *v
+	}
+	return peaks
 }
 
 // audioOutcome is one job's result from the parallel phase, replayed serially for
@@ -543,7 +569,6 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			return hit
 		}
 		rs := j.rs
-		provider := rs.provider
 		if !j.force {
 			if hit, ok := j.cachedReading(now); ok {
 				return hit
@@ -581,11 +606,7 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
 			return audioOutcome{fatal: err}
 		}
-		meta, err := audioSidecar(provider, res.Source, j.req, peaks, now)
-		if err != nil {
-			return audioOutcome{fatal: err}
-		}
-		if err := replaceAudioCache(j.cache, audio, meta); err != nil {
+		if err := j.saveGenerated(res, audio, peaks, now); err != nil {
 			return audioOutcome{fatal: err}
 		}
 		j.size, j.peaks = int64(len(audio)), peaks
@@ -594,14 +615,18 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 }
 
 // Keep the original WAV available for other profiles and older builds.
-// Only the explicit migration command can remove a source recording.
+// Rebuild a stale derivative from its recorded master first, even when a
+// shared content cache also holds a WAV from a different renderer.
 func (j *audioJob) adoptionCandidates() []string {
 	s := j.rs.settings
 	if s.Output == "source" && s.Source != "wav" {
 		return nil
 	}
 	if s.DeliveryFormat() == "ogg" {
-		return []string{strings.TrimSuffix(j.cache, ".ogg") + ".wav", j.legacyOgg, j.legacy}
+		if m, ok := readAudioMetadata(j.cache); ok && m.LegacyMaster {
+			return []string{j.legacy, wavPath(j.cache), j.legacyOgg}
+		}
+		return []string{wavPath(j.cache), j.legacyOgg, j.legacy}
 	}
 	return []string{j.legacy}
 }
@@ -610,9 +635,8 @@ func (j *audioJob) adoptionCandidates() []string {
 // Both have the same URL, so only the cache metadata can distinguish them.
 func (j *audioJob) matchesCache(candidate string) bool {
 	if j.rs.settings.Source == "ogg" && j.rs.settings.Output == "source" {
-		var sc struct{ Source string }
-		meta, err := os.ReadFile(candidate + ".json")
-		if err != nil || json.Unmarshal(meta, &sc) != nil || sc.Source != "ogg" {
+		sc, ok := readAudioMetadata(candidate)
+		if !ok || sc.Source != "ogg" || sc.derived() {
 			return false
 		}
 	}
@@ -628,7 +652,11 @@ func (j *audioJob) reusableAudio(candidate string) ([]byte, bool) {
 	if err != nil || !j.matchesCache(candidate) || generate.ValidateSpeechAudio(format, b) != nil {
 		return nil, false
 	}
-	if format == "wav" {
+	if format != "wav" {
+		if !j.currentOutput(candidate, b) {
+			return nil, false
+		}
+	} else if j.rs.settings.DeliveryFormat() != "ogg" {
 		// Earlier builds cached unseekable WAV headers. Fix the published
 		// copy in memory so a read-only cache works too.
 		b, err = wav.FinalizePCM16(b)
@@ -639,7 +667,7 @@ func (j *audioJob) reusableAudio(candidate string) ([]byte, bool) {
 
 func (j *audioJob) cachedPeaks(candidate string, b []byte, backfill time.Time) []float64 {
 	meta, _ := os.ReadFile(candidate + ".json")
-	if peaks := parsePeaks(meta); len(peaks) > 0 {
+	if peaks := matchingPeaks(meta, b); len(peaks) > 0 {
 		return peaks
 	}
 	var peaks []float64
@@ -650,7 +678,7 @@ func (j *audioJob) cachedPeaks(candidate string, b []byte, backfill time.Time) [
 		peaks, _ = peaksFromOgg(b)
 	}
 	if !backfill.IsZero() && len(peaks) > 0 {
-		if meta, err := j.adoptionMetadata(candidate, peaks, backfill); err == nil {
+		if meta, err := j.adoptionMetadata(candidate, b, peaks, backfill); err == nil {
 			_ = os.WriteFile(candidate+".json", meta, 0o644)
 		}
 	}
@@ -669,7 +697,9 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 			continue
 		}
 		var peaks []float64
+		var master []byte
 		if filepath.Ext(candidate) != filepath.Ext(j.cache) {
+			master = b
 			var err error
 			b, peaks, err = prepareSpeech(j.rs.settings, generate.SpeechResult{Source: "wav", Bytes: b})
 			if err != nil {
@@ -681,9 +711,20 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 		j.size, j.peaks = int64(len(b)), peaks
 		// Profiles can share the same content path. Publish from memory if
 		// another renderer owns the destination or the cache is read-only.
-		meta, err := j.adoptionMetadata(candidate, peaks, now)
+		meta, err := j.adoptionMetadata(candidate, b, peaks, now)
+		if err == nil && master != nil {
+			meta, err = derivedAudioMetadata(meta, master, b, peaks)
+		}
+		if err == nil && (candidate == j.legacy || candidate == j.legacyOgg) && filepath.Ext(j.cache) == ".ogg" {
+			meta, err = markLegacyMaster(meta)
+		}
 		if err == nil {
-			err = writeNewCachePair(j.cache, b, meta)
+			existing, ok := readAudioMetadata(j.cache)
+			if master != nil && ok && existing.derived() && existing.Source != "ogg" && j.matchesCache(j.cache) {
+				err = replaceAudioCache(audioCachePair{j.cache, b, meta})
+			} else {
+				err = writeNewCachePair(j.cache, b, meta)
+			}
 		}
 		if err != nil {
 			return audioOutcome{bytes: b, detail: errors.Is(err, os.ErrExist), logArgs: []any{"uncached", path.Base(j.outPath), "reason", err.Error()}}, true
@@ -695,11 +736,11 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 
 // A content-only cache hit can have a different voice. Preserve the original
 // renderer and any extra metadata when changing the clip's name or format.
-func (j *audioJob) adoptionMetadata(candidate string, peaks []float64, now time.Time) ([]byte, error) {
+func (j *audioJob) adoptionMetadata(candidate string, audio []byte, peaks []float64, now time.Time) ([]byte, error) {
 	data, err := os.ReadFile(candidate + ".json")
 	var sc map[string]json.RawMessage
 	if err != nil || json.Unmarshal(data, &sc) != nil || sc == nil {
-		return audioSidecar(j.rs.provider, "", j.req, peaks, now)
+		return audioSidecar(j.rs.provider, "", j.req, audio, peaks, now)
 	}
 	if candidate == j.legacy || candidate == j.legacyOgg {
 		// The legacy filename includes all three renderer fields. Recover
@@ -711,14 +752,15 @@ func (j *audioJob) adoptionMetadata(candidate string, peaks []float64, now time.
 			sc["voice"], _ = json.Marshal(j.req.Voice)
 		}
 	}
+	sc["sha256"], _ = json.Marshal(audioDigest(audio))
+	delete(sc, "peaks")
 	if len(peaks) > 0 {
 		sc["peaks"], err = json.Marshal(peaks)
 		if err != nil {
 			return nil, err
 		}
 	}
-	data, err = json.MarshalIndent(sc, "", "  ")
-	return append(data, '\n'), err
+	return marshalAudioMetadata(sc)
 }
 
 func (j *audioJob) fallbackCandidates() []string {
@@ -745,6 +787,13 @@ func (j *audioJob) cachedFallback() (audioOutcome, bool) {
 		if !ok {
 			continue
 		}
+		if filepath.Ext(candidate) == ".wav" {
+			var err error
+			b, err = wav.FinalizePCM16(b)
+			if err != nil {
+				continue
+			}
+		}
 		j.size = int64(len(b))
 		j.publishedPath = path.Join(path.Dir(j.outPath), filepath.Base(candidate))
 		j.peaks = j.cachedPeaks(candidate, b, time.Time{})
@@ -755,11 +804,10 @@ func (j *audioJob) cachedFallback() (audioOutcome, bool) {
 
 // audioSidecar records cache metadata next to a generated clip: provenance, the renderer
 // identity (provider/model/voice) that reuse:exact compares against, and the precomputed waveform
-// peaks (when available) so a cache hit reuses them without re-analysing the audio. The same peaks
-// are published beside the clip as <audio>.json; the player falls back to an in-browser waveform
-// only when that sidecar is absent.
-func audioSidecar(provider, source string, req generate.SpeechRequest, peaks []float64, now time.Time) ([]byte, error) {
+// peaks (when available). The public player gets a separate checksum and optional peaks.
+func audioSidecar(provider, source string, req generate.SpeechRequest, audio []byte, peaks []float64, now time.Time) ([]byte, error) {
 	sc := map[string]any{
+		"sha256":     audioDigest(audio),
 		"text_chars": len(req.Text),
 		"provider":   provider,
 		"source":     source,

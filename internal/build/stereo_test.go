@@ -41,7 +41,7 @@ func TestStereoCancellation(t *testing.T) {
 	speech, stem := migrationFixture(t)
 	mustWrite(t, stem+".wav", string(res.Bytes))
 	for _, dryRun := range []bool{true, false} {
-		lines := runMigration(t, speech, dryRun)
+		lines := runMigrationCleanup(t, speech, dryRun)
 		if len(lines) != 1 || !strings.Contains(lines[0], "skipped") || !strings.Contains(lines[0], "cancel") {
 			t.Fatalf("expected a skipped conversion, got %v", lines)
 		}
@@ -62,7 +62,11 @@ func TestSilentStereoReading(t *testing.T) {
 	speech, stem := migrationFixture(t)
 	mustWrite(t, stem+".wav", string(res.Bytes))
 	runMigration(t, speech, false)
-	if len(decodeOpus([]byte(read(t, stem+".ogg")))) != 4800 || fileExists(stem+".wav") {
-		t.Fatal("failed to migrate a silent stereo WAV")
+	if len(decodeOpus([]byte(read(t, stem+".ogg")))) != 4800 || read(t, stem+".wav") != string(res.Bytes) {
+		t.Fatal("expected the converted silence and original stereo WAV")
+	}
+	runMigrationCleanup(t, speech, false)
+	if fileExists(stem+".wav") || fileExists(stem+".wav.json") {
+		t.Fatal("a silent recording without waveform peaks should still verify")
 	}
 }

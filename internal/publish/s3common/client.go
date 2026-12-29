@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmylchreest/colophon/internal/publish/compat"
-
 	"github.com/jmylchreest/colophon/internal/core"
+	"github.com/jmylchreest/colophon/internal/publish"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
 // Logger is the optional diagnostic sink a driver passes in (satisfied by *clog.Logger via a
@@ -220,6 +220,28 @@ func corsConfig(origins []string) []byte {
 	}
 	b.WriteString(`</CORSConfiguration>`)
 	return []byte(b.String())
+}
+
+// ObjectMatches reads the object from storage. Only a missing or different
+// object calls for a replacement. Permission and transport errors stop the plan.
+func (c *Client) ObjectMatches(ctx context.Context, name string, want []byte) (bool, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.objectPath(name), nil)
+	if err != nil {
+		return false, fmt.Errorf("s3 get %q: %w", name, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusNotFound:
+		return false, nil
+	case http.StatusOK:
+		match, err := publish.MatchesBody(resp.Body, want)
+		if err != nil {
+			return false, fmt.Errorf("s3 get %q: %w", name, err)
+		}
+		return match, nil
+	default:
+		return false, fmt.Errorf("s3 get %q: HTTP %d", name, resp.StatusCode)
+	}
 }
 
 // Put uploads an object with a content type inferred from its extension. It satisfies

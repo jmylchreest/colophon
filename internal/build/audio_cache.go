@@ -6,14 +6,22 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // A sidecar identifies the renderer and whether the Ogg came directly from
 // the provider. Never truncate a working recording while writing its replacement.
-func replaceAudioCache(dst string, audio, metadata []byte) (err error) {
+type audioCachePair struct {
+	name       string
+	data, meta []byte
+}
+
+// A delivery and its new master must both succeed or both be restored.
+func replaceAudioCache(output audioCachePair, masters ...audioCachePair) (err error) {
+	dst := output.name
 	// Stage on the same filesystem. An exclusive directory keeps two refreshes
 	// of the same clip from interleaving their renames.
-	dir := filepath.Join(filepath.Dir(dst), "."+filepath.Base(dst)+".refresh")
+	dir := filepath.Join(filepath.Dir(dst), "."+strings.TrimSuffix(filepath.Base(dst), filepath.Ext(dst))+".refresh")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return err
 	}
@@ -40,44 +48,50 @@ func replaceAudioCache(dst string, audio, metadata []byte) (err error) {
 		err = errors.Join(err, os.RemoveAll(dir))
 	}()
 
-	next := filepath.Join(dir, "next")
-	if err := writeNewCachePair(next, audio, metadata); err != nil {
-		return err
+	for _, pair := range append(masters, output) {
+		next := filepath.Join(dir, "next-"+filepath.Base(pair.name))
+		if err := writeNewCachePair(next, pair.data, pair.meta); err != nil {
+			return err
+		}
+		// Take the old audio out of circulation before changing its metadata,
+		// and make the new audio visible only after its sidecar is in place.
+		for _, suffix := range []string{"", ".json"} {
+			current := pair.name + suffix
+			info, err := os.Lstat(current)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !info.Mode().IsRegular() || info.Mode().Perm()&0o222 == 0 {
+				return fmt.Errorf("cannot replace read-only or non-regular audio cache file %s", current)
+			}
+			// A rename only checks directory permissions. Respect the file's
+			// own access policy too, without truncating it.
+			f, err := os.OpenFile(current, os.O_WRONLY, 0)
+			if err != nil {
+				return err
+			}
+			if err := f.Close(); err != nil {
+				return err
+			}
+			if err := os.Chmod(next+suffix, info.Mode().Perm()); err != nil {
+				return err
+			}
+			if err := rename(current, filepath.Join(dir, "previous-"+filepath.Base(pair.name)+suffix)); err != nil {
+				return err
+			}
+		}
+
+		if err := rename(next+".json", pair.name+".json"); err != nil {
+			return err
+		}
+		if err := rename(next, pair.name); err != nil {
+			return err
+		}
 	}
-	// Take the old audio out of circulation before changing its metadata,
-	// and make the new audio visible only after its sidecar is in place.
-	for _, suffix := range []string{"", ".json"} {
-		current := dst + suffix
-		info, err := os.Lstat(current)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0o222 == 0 {
-			return fmt.Errorf("cannot replace read-only or non-regular audio cache file %s", current)
-		}
-		// A rename only checks directory permissions. Respect the file's
-		// own access policy too, without truncating it.
-		f, err := os.OpenFile(current, os.O_WRONLY, 0)
-		if err != nil {
-			return err
-		}
-		if err := f.Close(); err != nil {
-			return err
-		}
-		if err := os.Chmod(next+suffix, info.Mode().Perm()); err != nil {
-			return err
-		}
-		if err := rename(current, filepath.Join(dir, "previous"+suffix)); err != nil {
-			return err
-		}
-	}
-	if err := rename(next+".json", dst+".json"); err != nil {
-		return err
-	}
-	return rename(next, dst)
+	return nil
 }
 
 // Create the metadata first so the build cannot adopt an incomplete pair.

@@ -87,17 +87,42 @@ func OrphanedGenerated(cfg *config.Config) ([]string, error) {
 	return orphans, nil
 }
 
-// PruneGenerated deletes each orphan file and its sidecar. Missing files are ignored.
+// PruneGenerated keeps lossless masters even for deleted posts and old cache names.
 func PruneGenerated(orphans []string) error {
+	_, err := PruneGeneratedWithOptions(orphans, false)
+	return err
+}
+
+// PruneGeneratedWithOptions returns the number of pruned assets. Only an
+// explicit opt-in allows deletion of unreferenced, identifiable WAV masters.
+func PruneGeneratedWithOptions(orphans []string, removeWAV bool) (int, error) {
+	pruned := 0
 	for _, p := range orphans {
+		if strings.EqualFold(filepath.Ext(p), ".wav") {
+			if !removeWAV {
+				continue
+			}
+			dir := filepath.Dir(p)
+			if real, err := filepath.EvalSymlinks(dir); err != nil || real != dir {
+				continue
+			}
+			m, err := readWAVMaster(p)
+			if err != nil {
+				return pruned, err
+			}
+			if m == nil || m.Provider == "" || generate.ValidateSpeechAudio("wav", m.audio) != nil {
+				continue
+			}
+		}
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-			return err
+			return pruned, err
 		}
 		if err := os.Remove(p + ".json"); err != nil && !os.IsNotExist(err) {
-			return err
+			return pruned, err
 		}
+		pruned++
 	}
-	return nil
+	return pruned, nil
 }
 
 // generatedCacheDirs is the set of cache directories generation writes to (image and/or

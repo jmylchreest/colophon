@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -79,9 +80,19 @@ func attachedAudioFiles(docs []sourceDoc) (map[string]string, error) {
 	return attached, nil
 }
 
-// MigrateAudioLegacy converts generated WAV caches to Ogg Opus. Both naming
-// schemes keep their original stems, so no provider call is needed for adoption.
+// MigrateAudioLegacy keeps the original lossless recordings.
 func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
+	return MigrateAudio(cfg, AudioMigrationOptions{DryRun: dryRun})
+}
+
+type AudioMigrationOptions struct {
+	DryRun    bool
+	RemoveWAV bool
+}
+
+// MigrateAudio converts generated WAV caches to Ogg Opus. Both naming
+// schemes keep their original stems, so no provider call is needed for adoption.
+func MigrateAudio(cfg *config.Config, opts AudioMigrationOptions) ([]string, error) {
 	// Resolve every profile before deleting anything. WAV and Ogg profiles
 	// often share a directory, and either may need the same content key.
 	caches := make(map[string]*migrationCache)
@@ -98,6 +109,7 @@ func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		configured := dir
 		dir, err = filepath.EvalSymlinks(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -109,6 +121,10 @@ func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 		if cache == nil {
 			cache = &migrationCache{}
 			caches[dir] = cache
+		}
+		// A symlinked cache can share masters with another project.
+		if configured != dir {
+			cache.keepWAV = true
 		}
 		switch s.DeliveryFormat() {
 		case "wav":
@@ -147,7 +163,7 @@ func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 				lines = append(lines, path+": skipped, referenced by "+kind)
 				continue
 			}
-			result, err := cache.migrate(path, dryRun)
+			result, err := cache.migrate(path, opts)
 			if err != nil {
 				return lines, fmt.Errorf("migrate %s: %w", path, err)
 			}
@@ -159,64 +175,101 @@ func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 	return lines, nil
 }
 
-// Early sidecars predate the provider field. Require their speech-specific
-// metadata as well as a matching model. A post can override the profile voice.
-func (c *migrationCache) owns(data []byte) bool {
-	var sc struct {
-		Provider  string
-		Model     string
-		Voice     *string
-		TextChars int `json:"text_chars"`
-		Generated string
+type wavMaster struct {
+	Provider     string
+	Model        string
+	Voice        *string
+	TextChars    int `json:"text_chars"`
+	Generated    string
+	Source       string
+	SHA256       string
+	LegacyMaster bool `json:"legacy_master"`
+	audio, meta  []byte
+}
+
+// A cache directory can also contain author recordings. Require a generated
+// name, regular files and speech metadata before treating a WAV as a master.
+func readWAVMaster(src string) (*wavMaster, error) {
+	if !readingWAV.MatchString(filepath.Base(src)) {
+		return nil, nil
 	}
-	if json.Unmarshal(data, &sc) != nil || sc.Voice == nil || sc.Model == "" {
-		return false
+	meta, err := readRegularCacheFile(src + ".json")
+	if err != nil {
+		return nil, err
 	}
-	if sc.Provider == "" && (sc.TextChars <= 0 || sc.Generated == "") {
-		return false
+	var m wavMaster
+	if json.Unmarshal(meta, &m) != nil || m.Voice == nil || m.Model == "" ||
+		(m.Source != "" && m.Source != "wav" && m.Source != "raw") {
+		return nil, nil
 	}
+	// Early sidecars predate the provider field. They can still be
+	// converted, but cannot establish ownership for destructive cleanup.
+	if m.Provider == "" && (m.TextChars <= 0 || m.Generated == "") {
+		return nil, nil
+	}
+	audio, err := readRegularCacheFile(src)
+	if err != nil || len(audio) == 0 || (m.SHA256 != "" && m.SHA256 != audioDigest(audio)) {
+		return nil, err
+	}
+	m.audio, m.meta = audio, meta
+	return &m, nil
+}
+
+func readRegularCacheFile(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
+}
+
+func (c *migrationCache) owns(m *wavMaster) bool {
+	// A post can override the profile voice.
 	for _, s := range c.encoders {
-		if s.Model == sc.Model && (sc.Provider == "" || s.Provider == sc.Provider) {
+		if s.Model == m.Model && (m.Provider == "" || s.Provider == m.Provider) {
 			return true
 		}
 	}
 	return false
 }
 
-func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
+func (c *migrationCache) migrate(src string, opts AudioMigrationOptions) (string, error) {
 	dst := strings.TrimSuffix(src, ".wav") + ".ogg"
+	existing := false
 	for _, p := range []string{dst, dst + ".json"} {
 		if _, err := os.Lstat(p); err == nil {
-			return "", nil
+			if !opts.RemoveWAV || c.keepWAV {
+				return "", nil
+			}
+			existing = true
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
 	}
-	info, err := os.Lstat(src + ".json")
-	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
-		return "skipped, no regular speech sidecar", nil
-	}
+	m, err := readWAVMaster(src)
 	if err != nil {
 		return "", err
 	}
-	meta, err := os.ReadFile(src + ".json")
-	if err != nil {
-		return "", err
-	}
-	if !c.owns(meta) {
+	if m == nil || !c.owns(m) {
 		return "skipped, no matching speech provenance", nil
 	}
-	b, err := os.ReadFile(src)
-	if err != nil {
-		return "", err
-	}
-	pcm, rate, channels, ok := wav.PCM16(b)
-	if !ok || channels > 2 {
+	pcm, rate, channels, ok := wav.PCM16(m.audio)
+	if !ok || channels > 2 || rate < 8000 || rate > 192000 {
 		return "skipped, invalid or unsupported WAV", nil
 	}
 	samples, err := wavSamples(pcm, channels)
 	if err != nil {
 		return "skipped, " + err.Error(), nil
+	}
+	remove := opts.RemoveWAV && !c.keepWAV && m.Provider != ""
+	if existing {
+		if !remove {
+			return "skipped, retaining legacy WAV", nil
+		}
+		return m.removeConverted(src, dst, opts.DryRun)
 	}
 	ogg, err := encodeOpus(samples, rate)
 	if err != nil {
@@ -227,40 +280,60 @@ func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
 		return "", errors.New("converted Ogg failed to decode")
 	}
 	// A very short or silent clip can be valid without a waveform.
-	var sc map[string]json.RawMessage
-	if err := json.Unmarshal(meta, &sc); err != nil {
-		return "", err
-	}
-	delete(sc, "peaks")
-	sc["source"] = json.RawMessage(`"wav"`)
-	if peaks, ok := peaksFromSamples(decoded); ok {
-		sc["peaks"], err = json.Marshal(peaks)
-		if err != nil {
-			return "", err
-		}
-	}
-	sidecar, err := json.MarshalIndent(sc, "", "  ")
+	peaks, _ := peaksFromSamples(decoded)
+	sidecar, err := derivedAudioMetadata(m.meta, m.audio, ogg, peaks)
 	if err != nil {
 		return "", err
 	}
-
 	result := fmt.Sprintf(" to %s (%d bytes)", filepath.Base(dst), len(ogg))
-	if c.keepWAV {
-		result += ", retaining shared WAV"
+	if opts.DryRun {
+		if remove {
+			return "would convert" + result + " and remove WAV after verification", nil
+		}
+		return "would convert" + result + ", retaining WAV", nil
 	}
-	if dryRun {
-		return "would convert" + result, nil
-	}
-	if err := writeNewCachePair(dst, ogg, append(sidecar, '\n')); err != nil {
+	if err := writeNewCachePair(dst, ogg, sidecar); err != nil {
 		return "", err
 	}
-	if !c.keepWAV {
-		if err := os.Remove(src); err != nil {
-			return "", err
-		}
-		if err := os.Remove(src + ".json"); err != nil {
-			return "", err
-		}
+	cleanup := "retaining WAV"
+	if remove {
+		cleanup, err = m.removeConverted(src, dst, false)
 	}
-	return "converted" + result, nil
+	return "converted" + result + ", " + cleanup, err
+}
+
+// Recheck the files on disk even when this invocation wrote the Ogg.
+// A playable file with the same name may belong to another renderer.
+func (m *wavMaster) removeConverted(src, dst string, dryRun bool) (string, error) {
+	ogg, err := readRegularCacheFile(dst)
+	if err != nil {
+		return "", err
+	}
+	meta, err := readRegularCacheFile(dst + ".json")
+	if err != nil {
+		return "", err
+	}
+	var derived wavMaster
+	if json.Unmarshal(meta, &derived) != nil || derived.LegacyMaster || derived.Provider != m.Provider || derived.Model != m.Model ||
+		derived.Voice == nil || *derived.Voice != *m.Voice ||
+		!matchesDerivedAudio(meta, m.audio, ogg) || generate.ValidateSpeechAudio("ogg", ogg) != nil {
+		return "skipped, no verified matching Ogg", nil
+	}
+	if dryRun {
+		return "would remove WAV after verifying " + filepath.Base(dst), nil
+	}
+	current, err := readWAVMaster(src)
+	if err != nil {
+		return "", err
+	}
+	if current == nil || !bytes.Equal(current.audio, m.audio) || !bytes.Equal(current.meta, m.meta) {
+		return "skipped, WAV changed during migration", nil
+	}
+	if err := os.Remove(src); err != nil {
+		return "", err
+	}
+	if err := os.Remove(src + ".json"); err != nil {
+		return "", err
+	}
+	return "removed WAV after verifying " + filepath.Base(dst), nil
 }

@@ -43,8 +43,8 @@ func TestMigrateAudioLegacy(t *testing.T) {
 		t.Fatalf("unexpected dry run: %v", lines)
 	}
 	lines = runMigration(t, speech, false)
-	if len(lines) != 1 || fileExists(stem+".wav") || fileExists(stem+".wav.json") {
-		t.Fatalf("expected one conversion with WAV cleanup: %v", lines)
+	if len(lines) != 1 || read(t, stem+".wav") != string(migrationWAV()) || read(t, stem+".wav.json") != migratedProvenance {
+		t.Fatalf("expected conversion with original WAV and metadata intact: %v", lines)
 	}
 	ogg := read(t, stem+".ogg")
 	peaks, ok := peaksFromOgg([]byte(ogg))
@@ -59,6 +59,9 @@ func TestMigrateAudioLegacy(t *testing.T) {
 		Extra    int64
 	}
 	sidecar := read(t, stem+".ogg.json")
+	if !matchesDerivedAudio([]byte(sidecar), migrationWAV(), []byte(ogg)) {
+		t.Fatalf("migration omitted the source or encoder identity: %s", sidecar)
+	}
 	if err := json.Unmarshal([]byte(sidecar), &metadata); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +105,8 @@ func TestMigrateAudioLegacyKeepsSharedWAV(t *testing.T) {
 	if len(lines) != 1 {
 		t.Fatalf("expected one conversion despite duplicate profiles, got %v", lines)
 	}
-	runMigration(t, speech, false)
+	runMigrationCleanup(t, speech, false)
+	runMigrationCleanup(t, speech, false)
 	if !fileExists(stem+".ogg") || !fileExists(stem+".wav") || !fileExists(stem+".wav.json") {
 		t.Fatal("a shared WAV profile must retain the original")
 	}
@@ -136,7 +140,10 @@ func TestMigrateAudioLegacyStereo(t *testing.T) {
 	binary.LittleEndian.PutUint32(wav[28:], 64000)
 	binary.LittleEndian.PutUint16(wav[32:], 4)
 	mustWrite(t, stem+".wav", string(wav))
-	runMigration(t, speech, false)
+	runMigrationCleanup(t, speech, false)
+	if read(t, stem+".wav") != string(wav) {
+		t.Fatal("missing renderer identity should prevent destructive cleanup")
+	}
 	converted := []byte(read(t, stem+".ogg"))
 	got := decodeOpus(converted)
 	if len(got) != 4800 {
@@ -267,7 +274,7 @@ func TestMigrateAudioLegacyProtectsAttachedReadings(t *testing.T) {
 		t.Errorf("doctor should keep attached audio: %v, %v", orphans, err)
 	}
 	for _, dryRun := range []bool{true, false} {
-		lines, err := MigrateAudioLegacy(cfg, dryRun)
+		lines, err := MigrateAudio(cfg, AudioMigrationOptions{DryRun: dryRun, RemoveWAV: true})
 		if err != nil || len(lines) != len(names) {
 			t.Fatalf("dry run %t: %v, %v", dryRun, lines, err)
 		}
@@ -337,7 +344,7 @@ func TestMigrateAudioLegacyProtectsDownloadsAndEmbeds(t *testing.T) {
 	if err != nil || !slices.Equal(orphans, []string{filepath.Join(cache, remote)}) {
 		t.Fatalf("expected only the unreferenced local copy: %v, %v", orphans, err)
 	}
-	lines, err := MigrateAudioLegacy(cfg, false)
+	lines, err := MigrateAudio(cfg, AudioMigrationOptions{RemoveWAV: true})
 	if err != nil || fileExists(filepath.Join(cache, remote)) {
 		t.Fatalf("migration failed to convert the unreferenced copy: %v, %v", lines, err)
 	}
@@ -404,8 +411,8 @@ func TestOrphanedGeneratedKeepsEnvironmentReadings(t *testing.T) {
 	if err != nil || !slices.Equal(orphans, []string{filepath.Join(cache, pinned+".ogg"), filepath.Join(cache, pinned+".wav")}) {
 		t.Fatalf("expected only the overridden profile's obsolete clips: %v, %v", orphans, err)
 	}
-	if err := PruneGenerated(orphans); err != nil {
-		t.Fatal(err)
+	if n, err := PruneGeneratedWithOptions(orphans, true); err != nil || n != 2 {
+		t.Fatalf("pruned %d obsolete clips: %v", n, err)
 	}
 	if fileExists(filepath.Join(cache, generate.SpeechContentStem("legacy", current, nil)+".wav")) {
 		t.Fatal("doctor adopted the legacy WAV during inspection")
@@ -418,6 +425,140 @@ func TestOrphanedGeneratedKeepsEnvironmentReadings(t *testing.T) {
 	for _, name := range []string{generate.SpeechContentStem("legacy", current, nil) + ".wav", previous + ".wav"} {
 		if !strings.Contains(feed, name) || read(t, filepath.Join(out, genOutDir, name)) != string(migrationWAV()) {
 			t.Errorf("pruning broke offline delivery of %s", name)
+		}
+	}
+}
+
+func runMigrationCleanup(t *testing.T, speech core.SpeechGen, dryRun bool) []string {
+	t.Helper()
+	cfg := &config.Config{Root: t.TempDir()}
+	cfg.Generation.Speech = speech
+	lines, err := MigrateAudio(cfg, AudioMigrationOptions{DryRun: dryRun, RemoveWAV: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+func TestRemoveWAVRequiresVerifiedConversion(t *testing.T) {
+	for _, tc := range []string{"new", "existing"} {
+		t.Run(tc, func(t *testing.T) {
+			speech, stem := migrationFixture(t)
+			if tc == "existing" {
+				runMigration(t, speech, false)
+			}
+			if lines := runMigrationCleanup(t, speech, true); len(lines) != 1 || !strings.Contains(lines[0], "remove WAV") || !fileExists(stem+".wav") || fileExists(stem+".ogg") != (tc == "existing") {
+				t.Fatalf("incorrect cleanup preview: %v", lines)
+			}
+			if lines := runMigrationCleanup(t, speech, false); len(lines) != 1 || !strings.Contains(lines[0], "removed WAV") || fileExists(stem+".wav") || fileExists(stem+".wav.json") {
+				t.Fatalf("failed to remove verified source: %v", lines)
+			}
+			ogg := []byte(read(t, stem+".ogg"))
+			if !matchesDerivedAudio([]byte(read(t, stem+".ogg.json")), migrationWAV(), ogg) || generate.ValidateSpeechAudio("ogg", ogg) != nil {
+				t.Fatal("missing verified recording after cleanup")
+			}
+		})
+	}
+}
+
+func TestRemoveWAVPreservesUnverifiedMasters(t *testing.T) {
+	for _, tc := range []string{
+		"changed WAV", "different voice", "stale encoder", "wrong WAV digest", "wrong Ogg digest",
+		"linked cache", "linked Ogg", "linked metadata", "native", "damaged", "missing Ogg",
+		"missing metadata", "legacy master",
+	} {
+		t.Run(tc, func(t *testing.T) {
+			speech, stem := migrationFixture(t)
+			runMigration(t, speech, false)
+			ogg, sidecar := stem+".ogg", stem+".ogg.json"
+			meta := read(t, sidecar)
+			switch tc {
+			case "changed WAV":
+				mustWrite(t, stem+".wav", string(wavBytes()))
+			case "different voice":
+				mustWrite(t, sidecar, strings.Replace(meta, `"v1"`, `"v2"`, 1))
+			case "stale encoder":
+				mustWrite(t, sidecar, strings.Replace(meta, opusEncoderVersion, "old", 1))
+			case "wrong WAV digest":
+				mustWrite(t, stem+".wav.json", strings.Replace(migratedProvenance, "{", `{"sha256":"bad",`, 1))
+			case "wrong Ogg digest":
+				mustWrite(t, sidecar, strings.Replace(meta, audioDigest([]byte(read(t, ogg))), "wrong", 1))
+			case "linked cache":
+				link := filepath.Join(t.TempDir(), "cache")
+				if err := os.Symlink(speech.OutputDir, link); err != nil {
+					t.Skip(err)
+				}
+				speech.OutputDir = link
+			case "linked Ogg", "linked metadata":
+				p := ogg
+				if tc == "linked metadata" {
+					p = sidecar
+				}
+				if err := os.Rename(p, p+".backup"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(p+".backup", p); err != nil {
+					t.Skip(err)
+				}
+			case "native":
+				mustWrite(t, sidecar, strings.Replace(meta, `"wav"`, `"ogg"`, 1))
+			case "damaged":
+				// A checksum alone cannot establish that the recording plays.
+				mustWrite(t, ogg, "broken")
+				bad, err := derivedAudioMetadata([]byte(migratedProvenance), migrationWAV(), []byte("broken"), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, sidecar, string(bad))
+			case "missing Ogg", "missing metadata":
+				p := ogg
+				if tc == "missing metadata" {
+					p = sidecar
+				}
+				if err := os.Remove(p); err != nil {
+					t.Fatal(err)
+				}
+			case "legacy master":
+				mustWrite(t, sidecar, strings.Replace(meta, "{", `{"legacy_master":true,`, 1))
+			}
+			wav, original := read(t, stem+".wav"), read(t, stem+".wav.json")
+			lines := runMigrationCleanup(t, speech, false)
+			if read(t, stem+".wav") != wav || read(t, stem+".wav.json") != original {
+				t.Fatalf("unexpected loss of master or metadata: %v", lines)
+			}
+		})
+	}
+}
+
+func TestPruneKeepsLosslessMastersByDefault(t *testing.T) {
+	speech, stem := migrationFixture(t)
+	runMigration(t, speech, false)
+	old := filepath.Join(speech.OutputDir, generate.SpeechStem("minimax", "m1", "v1", "Old", "Old text", nil)+".wav")
+	author := filepath.Join(speech.OutputDir, "author.wav")
+	damaged := filepath.Join(speech.OutputDir, generate.SpeechContentStem("damaged", "text", nil)+".wav")
+	for _, p := range []string{old, author, damaged} {
+		mustWrite(t, p, string(migrationWAV()))
+		mustWrite(t, p+".json", migratedProvenance)
+	}
+	mustWrite(t, damaged, "broken")
+	masters := []string{stem + ".wav", old, author, damaged}
+	if err := PruneGenerated(append(masters, stem+".ogg")); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(stem+".ogg") || fileExists(stem+".ogg.json") {
+		t.Fatal("ordinary prune retained orphaned Ogg")
+	}
+	for _, p := range masters {
+		if !fileExists(p) || !fileExists(p+".json") {
+			t.Fatalf("ordinary prune removed %s", p)
+		}
+	}
+	if n, err := PruneGeneratedWithOptions(masters, true); err != nil || n != 2 {
+		t.Fatalf("pruned %d, %v", n, err)
+	}
+	for i, p := range masters {
+		if fileExists(p) != (i >= 2) || fileExists(p+".json") != (i >= 2) {
+			t.Fatalf("unexpected removal status for %s", p)
 		}
 	}
 }
