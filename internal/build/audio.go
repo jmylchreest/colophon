@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -95,6 +96,8 @@ type audioJob struct {
 	publishedPath     string            // selected fallback URL, when different from the requested clip
 	legacy            string            // tts: pre-split single-hash cache path (legacy WAV), adopted on migration if present
 	legacyOgg         string            // tts: pre-split single-hash cache path (legacy Ogg, if already converted)
+	nativeOgg         string            // private path for the original provider recording
+	derivedOgg        string            // private path for a conversion by the same renderer
 	rs                *resolvedSpeech   // tts: the resolved speech profile that renders this clip
 	dict              string            // tts: pronunciation dict ref for this post's language ("" = none)
 	force             bool              // tts: re-render even if cache exists (--regenerate)
@@ -341,6 +344,14 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 			legacy:    legacy + ".wav",
 			legacyOgg: legacy + ".ogg",
 			force:     ar.regenerate,
+		}
+		if ext == ".ogg" || ext == ".wav" {
+			job := ar.jobs[outPath]
+			sourcePath := func(source string) string {
+				stem := generate.SpeechSourceStem(rs.provider, rs.settings.Model, voice, label, text, pron, source)
+				return filepath.Join(rs.cacheDir, stem+".ogg")
+			}
+			job.nativeOgg, job.derivedOgg = sourcePath("ogg"), sourcePath("wav")
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
 			job := ar.jobs[outPath]
@@ -599,6 +610,11 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.logArgs = []any{"skip", path.Base(j.outPath)}
 			return out
 		}
+		// Reject known ownership conflicts before spending speech quota. The
+		// provider may deliver another format, so recheck the actual result too.
+		if _, _, err := j.generatedPaths(rs.settings.Source); err != nil {
+			return audioOutcome{fatal: err}
+		}
 		res, err := gen.Generate(context.Background(), j.req)
 		var audio []byte
 		var peaks []float64
@@ -627,6 +643,21 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 // Use the same order for builds, provider fallback, scheduling and pruning.
 // A native and a derived Ogg can share the renderer but require distinct files.
 func (j *audioJob) currentCandidates() []string {
+	s := j.rs.settings
+	var fallback []string
+	// Flexible Ogg delivery can use either source. Strict passthrough
+	// must never pick up a converted recording.
+	if s.Output == "ogg" {
+		if s.Source == "ogg" {
+			fallback = j.sourcePaths("wav")
+		} else {
+			fallback = j.sourcePaths("ogg")
+		}
+	}
+	return slices.Concat(j.sourcePaths(s.Source), j.sharedCandidates(), fallback)
+}
+
+func (j *audioJob) sharedCandidates() []string {
 	s := j.rs.settings
 	alt := j.rendererOutput()
 	m, _ := readAudioMetadata(j.cache)
@@ -744,7 +775,7 @@ func (j *audioJob) cachedPeaks(candidate string, b []byte, backfill time.Time) [
 	case ".ogg":
 		peaks, _ = peaksFromOgg(b)
 	}
-	if !backfill.IsZero() && len(peaks) > 0 {
+	if candidate == j.cache && !backfill.IsZero() && len(peaks) > 0 {
 		if next, err := j.adoptionMetadata(candidate, b, peaks); err == nil {
 			j.backfillPeaks(meta, next)
 		}
@@ -758,10 +789,12 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 		if !ok {
 			continue
 		}
-		if candidate == j.cache {
-			j.selectedCache = j.cache
+		// Only legacy recordings need adoption. A source-specific file is
+		// already in its final location, even when the shared path is free.
+		if filepath.Ext(candidate) == filepath.Ext(j.cache) && candidate != j.rendererOutput() {
+			j.selectedCache = candidate
 			j.size = int64(len(b))
-			j.peaks = j.cachedPeaks(j.cache, b, now)
+			j.peaks = j.cachedPeaks(candidate, b, now)
 			return audioOutcome{bytes: b, detail: true, logArgs: []any{"cached", path.Base(j.outPath), "bytes", len(b)}}, true
 		}
 		var peaks []float64
@@ -785,7 +818,9 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 			meta, err = derivedAudioMetadata(meta, master, b, peaks)
 		}
 		dst := j.cache
-		if candidate == j.legacy && master != nil && j.legacyOgg != "" && !availableAudioPath(j.cache, j.renderer()) {
+		if j.derivedOgg != "" && candidate == wavPath(j.derivedOgg) {
+			dst = j.derivedOgg
+		} else if candidate == j.legacy && master != nil && j.legacyOgg != "" && !availableAudioPath(j.cache, j.renderer()) {
 			dst = j.legacyOgg
 		}
 		if err == nil && dst == j.cache && filepath.Ext(j.cache) == ".ogg" && candidate != wavPath(j.cache) {

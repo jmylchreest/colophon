@@ -78,6 +78,9 @@ If a provider request fails, Colophon can use a compatible cached reading, inclu
 
 ## Reuse and retain recordings
 
+> [!warning] Back up your speech cache before upgrading to v0.0.54
+> Upgrade every copy of Colophon that uses the cache, including CI runners and scheduled cleanup jobs, before the first build or migration. Running `colophon doctor --prune` with v0.0.53 can delete a second voice's WAV master, Ogg and private JSON files while a profile still uses them. If you must keep an older version, give it a separate cache.
+
 When Colophon encodes a reading from WAV or PCM, it keeps a lossless WAV master in the local cache. Raw PCM gets a WAV header. The published site receives the Ogg Opus recording and a small JSON file. Native Ogg Opus and MP3 recordings keep their original bytes. Colophon never creates a WAV by decoding a compressed recording.
 
 The cache name depends on the post label, spoken text and relevant pronunciation rules. The default `reuse: exact` also checks the recorded provider, model and voice when known. Choose `reuse: content` to allow reuse across voices. When different voices share the same cache, Colophon uses separate local filenames and keeps the public URL stable. Native-only Opus delivery requires metadata identifying an original Ogg response.

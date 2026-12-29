@@ -190,10 +190,38 @@ func (j *audioJob) renderer() audioMetadata {
 	return audioMetadata{Provider: j.rs.provider, Model: j.req.Model, Voice: j.req.Voice}
 }
 
+// sourcePaths returns the private delivery and (when converting) its master.
+// Raw PCM gets the same lossless WAV container and cache identity as WAV input.
+func (j *audioJob) sourcePaths(source string) []string {
+	if j.derivedOgg == "" {
+		return nil
+	}
+	if source == "ogg" {
+		return []string{j.nativeOgg}
+	}
+	master := wavPath(j.derivedOgg)
+	if j.rs.settings.DeliveryFormat() == "wav" {
+		return []string{master}
+	}
+	return []string{j.derivedOgg, master}
+}
+
 func (j *audioJob) generatedPaths(source string) (string, string, error) {
 	owner := j.renderer()
 	owner.Source = source
-	for _, dst := range []string{j.cache, j.rendererOutput()} {
+	paths := []string{j.cache, j.rendererOutput()}
+	if specific := j.sourcePaths(source); len(specific) > 0 {
+		paths = append(paths, specific[0])
+		// Pruning can leave just the master. Refresh it in place or a later
+		// build will find it before the new recording and undo the refresh.
+		for _, path := range specific {
+			if m, ok := readAudioMetadata(path); ok && m.sameRenderer(owner) {
+				paths = specific[:1]
+				break
+			}
+		}
+	}
+	for _, dst := range paths {
 		if !availableAudioPath(dst, owner) {
 			continue
 		}

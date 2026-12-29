@@ -118,6 +118,12 @@ func hashContent(s string) string {
 
 // --- harnesses ---------------------------------------------------------------
 
+const (
+	sharedSkills       = ".agents/skills"
+	legacyGeminiSkills = ".gemini/skills"
+	antigravitySkills  = ".gemini/config/skills"
+)
+
 // Harness is a supported agent tool: how to detect it, and where its user-level skills live.
 type Harness struct {
 	ID, Name        string
@@ -137,14 +143,14 @@ func Harnesses() []Harness {
 	return []Harness{
 		{ID: "claude", Name: "Claude Code", configRel: ".claude", bin: "claude", skillsRel: ".claude/skills",
 			Note: "alternatively: /plugin marketplace add jmylchreest/colophon && /plugin install colophon-skills@colophon (self-updating)"},
-		{ID: "codex", Name: "Codex CLI", configRel: ".codex", bin: "codex", skillsRel: ".agents/skills"},
-		{ID: "opencode", Name: "opencode", configRel: ".config/opencode", bin: "opencode", skillsRel: ".agents/skills"},
-		{ID: "cursor", Name: "Cursor", configRel: ".cursor", skillsRel: ".agents/skills"},
-		{ID: "copilot", Name: "GitHub Copilot", configRel: ".copilot", bin: "copilot", skillsRel: ".agents/skills"},
-		{ID: "antigravity", Name: "Antigravity", configRel: ".gemini/antigravity", bin: "agy", skillsRel: ".agents/skills",
-			extraSkillsRel: []string{".gemini/config/skills"}},
-		{ID: "gemini", Name: "Gemini CLI", configRel: ".gemini/skills", bin: "gemini", skillsRel: ".agents/skills",
-			legacySkillsRel: []string{".gemini/skills"}},
+		{ID: "codex", Name: "Codex CLI", configRel: ".codex", bin: "codex", skillsRel: sharedSkills},
+		{ID: "opencode", Name: "opencode", configRel: ".config/opencode", bin: "opencode", skillsRel: sharedSkills},
+		{ID: "cursor", Name: "Cursor", configRel: ".cursor", skillsRel: sharedSkills},
+		{ID: "copilot", Name: "GitHub Copilot", configRel: ".copilot", bin: "copilot", skillsRel: sharedSkills},
+		{ID: "antigravity", Name: "Antigravity", configRel: ".gemini/antigravity", bin: "agy", skillsRel: sharedSkills,
+			extraSkillsRel: []string{antigravitySkills}},
+		{ID: "gemini", Name: "Gemini CLI", configRel: legacyGeminiSkills, bin: "gemini", skillsRel: sharedSkills,
+			legacySkillsRel: []string{legacyGeminiSkills}},
 	}
 }
 
@@ -200,8 +206,34 @@ func hasManagedSkills(dir string) bool {
 // Target is one install directory plus the detected harnesses that read it (several tools share
 // ~/.agents/skills, so one Target can serve more than one harness).
 type Target struct {
-	Dir       string
-	Harnesses []Harness
+	Dir           string
+	Harnesses     []Harness
+	Shared        bool
+	lowerPriority []string
+}
+
+// Directory precedence applies even when another tool selected the target.
+// Gemini prefers shared skills to legacy copies. Antigravity prefers its own
+// config directory to both, regardless of the order of --harness arguments.
+func harnessTarget(home, dir string) Target {
+	t := Target{Dir: dir}
+	shared := filepath.Join(home, sharedSkills)
+	legacy := filepath.Join(home, legacyGeminiSkills)
+	switch dir {
+	case shared:
+		t.Shared = true
+		t.lowerPriority = []string{legacy}
+	case filepath.Join(home, antigravitySkills):
+		t.lowerPriority = []string{shared, legacy}
+	}
+	// Removing children through a directory symlink would affect every user
+	// of the shared installation too.
+	if !t.Shared {
+		a, errA := os.Stat(dir)
+		b, errB := os.Stat(shared)
+		t.Shared = errA == nil && errB == nil && os.SameFile(a, b)
+	}
+	return t
 }
 
 // Targets groups the given harnesses by their install directory, preserving first-seen order.
@@ -215,7 +247,9 @@ func Targets(home string, harnesses []Harness) []Target {
 				continue
 			}
 			idx[dir] = len(out)
-			out = append(out, Target{Dir: dir, Harnesses: []Harness{h}})
+			t := harnessTarget(home, dir)
+			t.Harnesses = []Harness{h}
+			out = append(out, t)
 		}
 	}
 	return out
@@ -309,14 +343,35 @@ type Action struct {
 	Result string // installed | updated | unchanged | skipped (reason) | removed
 }
 
-// Install writes (or updates) the embedded skills into dir, injecting the version marker. An
-// up-to-date skill is left untouched; a locally-modified or unmanaged file is skipped unless force.
-// dryRun reports the actions without touching disk.
+// Install writes directly to a directory explicitly selected by the caller.
 func Install(dir, version string, skills []Skill, force, dryRun bool) ([]Action, error) {
+	return Target{Dir: dir}.Install(version, skills, force, dryRun)
+}
+
+func (t Target) hiddenCopy(s Skill) string {
+	for _, dir := range t.lowerPriority {
+		st := statusOf(dir, s)
+		if st.Status == StatusModified || st.Status == StatusUnmanaged {
+			return fmt.Sprintf("%s copy in %s", st.Status, dir)
+		}
+	}
+	return ""
+}
+
+// Install updates the target and skips any new copy that would hide a
+// customisation. A dry run makes the same decisions without writing files.
+func (t Target) Install(version string, skills []Skill, force, dryRun bool) ([]Action, error) {
 	var actions []Action
-	for _, st := range StatusFor(dir, skills) {
+	for _, st := range StatusFor(t.Dir, skills) {
 		s := st.Skill
 		switch st.Status {
+		case StatusMissing:
+			if !force {
+				if hidden := t.hiddenCopy(s); hidden != "" {
+					actions = append(actions, Action{s.Name, "skipped (would hide " + hidden + ")"})
+					continue
+				}
+			}
 		case StatusUpToDate:
 			actions = append(actions, Action{s.Name, "unchanged"})
 			continue
@@ -331,7 +386,7 @@ func Install(dir, version string, skills []Skill, force, dryRun bool) ([]Action,
 			result = "updated"
 		}
 		if !dryRun {
-			d := filepath.Join(dir, s.Name)
+			d := filepath.Join(t.Dir, s.Name)
 			if err := os.MkdirAll(d, 0o755); err != nil {
 				return actions, err
 			}

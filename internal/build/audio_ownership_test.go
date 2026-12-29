@@ -344,3 +344,120 @@ func TestEarlierTimingKeepsOriginalMaster(t *testing.T) {
 		t.Fatal("timing fallback reused an outdated reading")
 	}
 }
+
+// A v0.0.53 master may occupy the content name while the second voice
+// needs both its provider's original Opus and a local conversion.
+func TestSharedCacheKeepsThreeReadings(t *testing.T) {
+	opus, err := encodeOpus(make([]int16, 2100), 16000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, first := range []string{"native", "derived"} {
+		t.Run(first+" first", func(t *testing.T) {
+			cfg, _, original, out := sharedReadingSite(t)
+			s := &cfg.Generation.Speech
+			s.Reuse = "exact"
+			s.Profiles = map[string]core.SpeechGen{
+				"native":  {Voice: "two", Source: "ogg", Output: "source"},
+				"derived": {Voice: "two", Source: "wav", Output: "ogg"},
+			}
+			cfg.Environments = []config.Environment{{Name: "prod", SpeechProfile: "native"}, {Name: "preview", SpeechProfile: "derived"}}
+			mustWrite(t, wavPath(original), string(wavBytes()))
+			mustWrite(t, wavPath(original)+".json", legacyRendererMeta)
+			if _, err := Run(cfg, Options{OutDir: out}); err != nil {
+				t.Fatal(err)
+			}
+			before := read(t, original)
+			gen := map[string]*nativeSpeech{
+				"native":  {result: generate.SpeechResult{Source: "ogg", Bytes: opus}},
+				"derived": {result: generate.SpeechResult{Source: "wav", Bytes: encodeWAV(make([]int16, 1200), 16000)}},
+			}
+			order := []string{"derived", "native"}
+			if first == "native" {
+				slices.Reverse(order)
+			}
+			want := map[string][]byte{}
+			var master string
+			for i, profile := range order {
+				ar := newAudioResolver(*s, profile, cfg.Root, "/", "", nil, true, i == 1 && profile == "derived", func(string, string, string) string { return "" }, "en", nil, true, nil)
+				withSpeechGen(ar.resolved(""), gen[profile])
+				_, _, _, name, ok := ar.registerTTS("clip", "<p>Hello</p>", "en", "", "", "", "")
+				if !ok || filepath.Base(name) != filepath.Base(original) {
+					t.Fatalf("unexpected public name %q", name)
+				}
+				j := ar.jobs[name]
+				got := ar.produce(j, time.Now())
+				if got.fatal != nil || len(got.bytes) == 0 || gen[profile].calls != 1 {
+					t.Fatalf("%s: %v %v", profile, got.fatal, got.logArgs)
+				}
+				if profile == "derived" {
+					master = wavPath(j.selectedCache)
+				}
+				want[profile] = got.bytes
+			}
+			if !bytes.Equal(want["native"], opus) || bytes.Equal(want["derived"], opus) || read(t, master) != string(gen["derived"].result.Bytes) {
+				t.Fatal("expected independent native, derived and master recordings")
+			}
+			check := func() {
+				t.Helper()
+				for profile, data := range want {
+					if _, err := Run(cfg, Options{OutDir: out, SpeechProfile: profile}); err != nil {
+						t.Fatal(err)
+					}
+					if read(t, filepath.Join(out, genOutDir, filepath.Base(original))) != string(data) {
+						t.Fatalf("wrong recording for %s", profile)
+					}
+				}
+				if read(t, original) != before || read(t, wavPath(original)) != string(wavBytes()) {
+					t.Fatal("changed the first voice")
+				}
+				if orphans, err := OrphanedGenerated(cfg); err != nil || len(orphans) > 0 {
+					t.Fatalf("pruning would remove active audio: %v %v", orphans, err)
+				}
+			}
+			check()
+			edited := encodeWAV(make([]int16, 1800), 16000)
+			mustWrite(t, master, string(edited))
+			if _, err := Run(cfg, Options{OutDir: out, SpeechProfile: "derived"}); err != nil {
+				t.Fatal(err)
+			}
+			encoded := strings.TrimSuffix(master, ".wav") + ".ogg"
+			want["derived"] = []byte(read(t, encoded))
+			if !matchesDerivedAudio([]byte(read(t, encoded+".json")), edited, want["derived"]) {
+				t.Fatal("edited master did not refresh the matching Ogg")
+			}
+			check()
+		})
+	}
+}
+
+func TestRefreshAfterPruneReplacesSurvivingMaster(t *testing.T) {
+	ar, j := speechJob(t, "wav", "ogg")
+	// The Ogg was pruned while this profile was inactive. Its master
+	// survived, and both shared names have since become available.
+	master := wavPath(j.derivedOgg)
+	mustWrite(t, master, string(wavBytes()))
+	mustWrite(t, master+".json", `{"provider":"command","model":"local","voice":"","source":"wav"}`)
+	replacement := encodeWAV(make([]int16, 2200), 16000)
+	gen := &nativeSpeech{result: generate.SpeechResult{Source: "wav", Bytes: replacement}}
+	withSpeechGen(j.rs, gen)
+	j.force = true
+	first := ar.produce(j, time.Now())
+	j.force = false
+	next := ar.produce(j, time.Now())
+	if first.fatal != nil || len(first.bytes) == 0 || !bytes.Equal(first.bytes, next.bytes) || gen.calls != 1 || read(t, master) != string(replacement) {
+		t.Fatalf("refresh lost after pruning: %v %v", first.fatal, next.logArgs)
+	}
+}
+
+func TestSpeechCacheConflictBeforeSynthesis(t *testing.T) {
+	ar, j := speechJob(t, "ogg", "source")
+	for _, p := range []string{j.cache, j.legacyOgg, j.nativeOgg} {
+		mustWrite(t, p, "unowned")
+	}
+	gen := &nativeSpeech{}
+	withSpeechGen(j.rs, gen)
+	if got := ar.produce(j, time.Now()); got.fatal == nil || gen.calls != 0 {
+		t.Fatalf("expected conflict before synthesis, got %v and %d calls", got.fatal, gen.calls)
+	}
+}
