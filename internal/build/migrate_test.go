@@ -314,3 +314,110 @@ func TestMigrateAudioLegacyChecksSourcesBeforeWriting(t *testing.T) {
 		t.Fatalf("migration should preserve the symlink target: %v", err)
 	}
 }
+
+func TestMigrateAudioLegacyProtectsDownloadsAndEmbeds(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	cache := filepath.Join(root, "content", "assets")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Root: root, Sites: []core.Site{{Title: "Demo", BaseURL: "https://test.invalid/"}}}
+	cfg.Generation.Speech = core.SpeechGen{Provider: "minimax", Model: "m1", OutputDir: cache}
+	download := generate.SpeechContentStem("download", "Hello", nil) + ".wav"
+	embed := generate.SpeechContentStem("inline", "Hello", nil) + ".wav"
+	remote := generate.SpeechContentStem("remote", "Hello", nil) + ".wav"
+	for _, name := range []string{download, embed, remote} {
+		mustWrite(t, filepath.Join(cache, name), string(migrationWAV()))
+		mustWrite(t, filepath.Join(cache, name+".json"), migratedProvenance)
+	}
+	mustWrite(t, filepath.Join(root, "content", "post.md"), "---\ntitle: Post\ndate: 2026-06-01\naudio: false\n"+
+		"attachments:\n  - path: assets/"+download+"\n    feed: true\n  - https://test.invalid/"+remote+"\n---\n"+
+		"![Recording](assets/"+embed+")\n")
+	orphans, err := OrphanedGenerated(cfg)
+	if err != nil || !slices.Equal(orphans, []string{filepath.Join(cache, remote)}) {
+		t.Fatalf("expected only the unreferenced local copy: %v, %v", orphans, err)
+	}
+	lines, err := MigrateAudioLegacy(cfg, false)
+	if err != nil || fileExists(filepath.Join(cache, remote)) {
+		t.Fatalf("migration failed to convert the unreferenced copy: %v, %v", lines, err)
+	}
+	if _, err := Run(cfg, Options{OutDir: out}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{download, embed} {
+		if read(t, filepath.Join(cache, name+".json")) != migratedProvenance ||
+			read(t, filepath.Join(out, "post", "assets", name)) != string(migrationWAV()) ||
+			!strings.Contains(read(t, filepath.Join(out, "post/index.html")), name) {
+			t.Errorf("migration broke %s", name)
+		}
+	}
+	if !strings.Contains(read(t, filepath.Join(out, "feed.json")), download) {
+		t.Fatal("missing download in feed")
+	}
+}
+
+func TestOrphanedGeneratedKeepsEnvironmentReadings(t *testing.T) {
+	cache := t.TempDir()
+	cfg := &config.Config{
+		Root:         t.TempDir(),
+		Sites:        []core.Site{{Title: "Demo", BaseURL: "https://test.invalid/"}},
+		Environments: []config.Environment{{Name: "archive", SpeechProfile: "wav"}},
+	}
+	cfg.Generation.Speech = core.SpeechGen{
+		Provider: "minimax", Model: "speech-2.8-hd", Voice: "v1", OutputDir: cache,
+		Profiles: map[string]core.SpeechGen{"wav": {Output: "wav"}},
+	}
+	content := filepath.Join(cfg.Root, "content")
+	if err := os.Mkdir(content, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	current := "Before." + generate.PauseToken(850) + "Title."
+	prior := "Before." + generate.PauseToken(700) + "Title."
+	legacy := generate.SpeechStem("minimax", "speech-2.8-hd", "v1", "legacy", current, nil)
+	previous := generate.SpeechContentStem("previous", prior, nil)
+	pinned := generate.SpeechContentStem("pinned", prior, nil)
+	for _, slug := range []string{"legacy", "previous", "pinned"} {
+		profile := ""
+		if slug == "pinned" {
+			profile = "speech_profile: default\n"
+		}
+		mustWrite(t, filepath.Join(content, slug+".md"), "---\ntitle: "+slug+"\ndate: 2026-06-01\n"+profile+"---\nBefore.\n\n## Title\n")
+	}
+	meta := strings.Replace(migratedProvenance, "m1", "speech-2.8-hd", 1)
+	for _, stem := range []string{legacy, previous, pinned} {
+		mustWrite(t, filepath.Join(cache, stem+".wav"), string(migrationWAV()))
+		mustWrite(t, filepath.Join(cache, stem+".wav.json"), meta)
+	}
+	if _, err := MigrateAudioLegacy(cfg, false); err != nil {
+		t.Fatal(err)
+	}
+	// The default build has current Ogg readings. Only the WAV environment
+	// still needs the old timing and the renderer-specific WAV.
+	for _, slug := range []string{"previous", "pinned"} {
+		name := generate.SpeechContentStem(slug, current, nil) + ".ogg"
+		mustWrite(t, filepath.Join(cache, name), read(t, filepath.Join(cache, previous+".ogg")))
+	}
+	if _, err := Run(cfg, Options{OutDir: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	orphans, err := OrphanedGenerated(cfg)
+	if err != nil || !slices.Equal(orphans, []string{filepath.Join(cache, pinned+".ogg"), filepath.Join(cache, pinned+".wav")}) {
+		t.Fatalf("expected only the overridden profile's obsolete clips: %v, %v", orphans, err)
+	}
+	if err := PruneGenerated(orphans); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(filepath.Join(cache, generate.SpeechContentStem("legacy", current, nil)+".wav")) {
+		t.Fatal("doctor adopted the legacy WAV during inspection")
+	}
+	out := t.TempDir()
+	if _, err := Run(cfg, Options{OutDir: out, SpeechProfile: "wav"}); err != nil {
+		t.Fatal(err)
+	}
+	feed := read(t, filepath.Join(out, "feed.json"))
+	for _, name := range []string{generate.SpeechContentStem("legacy", current, nil) + ".wav", previous + ".wav"} {
+		if !strings.Contains(feed, name) || read(t, filepath.Join(out, genOutDir, name)) != string(migrationWAV()) {
+			t.Errorf("pruning broke offline delivery of %s", name)
+		}
+	}
+}

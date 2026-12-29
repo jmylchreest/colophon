@@ -46,6 +46,7 @@ func TestPCM16StreamLengths(t *testing.T) {
 	} {
 		b := []byte("RIFF....WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00" +
 			"\x22\x56\x00\x00\x44\xac\x00\x00\x02\x00\x10\x00data....\x42\x00")
+		binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
 		binary.LittleEndian.PutUint32(b[40:], tc.size)
 		samples, rate, ch, ok := PCM16(b)
 		if ok != tc.valid || ok && (len(samples) != 2 || samples[0] != 66 || rate != 22050 || ch != 1) {
@@ -61,11 +62,26 @@ func TestExtensiblePCM(t *testing.T) {
 		"\x16\x00\x10\x00\x03\x00\x00\x00" +
 		"\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71" +
 		"data\x04\x00\x00\x00\x42\x00\x24\x00")
+	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
 	if samples, _, ch, ok := PCM16(b); !ok || ch != 2 || len(samples) != 4 {
 		t.Fatal("rejected extensible stereo PCM")
 	}
 	b[44] = 3
 	if _, _, _, ok := PCM16(b); ok {
 		t.Fatal("accepted floating-point subformat")
+	}
+}
+
+func TestPCM16RejectsInvalidRIFFBounds(t *testing.T) {
+	b := []byte("RIFF....WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00" +
+		"\x22\x56\x00\x00\x44\xac\x00\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x42\x00")
+	for _, size := range []uint32{0, 4, uint32(len(b) - 10), uint32(len(b) - 6)} {
+		binary.LittleEndian.PutUint32(b[4:], size)
+		if _, _, _, ok := PCM16(b); ok {
+			t.Errorf("accepted incorrect RIFF size %d", size)
+		}
+		if _, err := FinalizePCM16(b); err == nil {
+			t.Errorf("passed through incorrect RIFF size %d", size)
+		}
 	}
 }

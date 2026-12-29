@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"mime"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -62,13 +64,67 @@ func (d *elevenLabsSpeech) synth(ctx context.Context, req SpeechRequest, text st
 	}
 	// A success status can still carry a proxy error page or an unexpected
 	// codec. Only assume raw samples when the response type permits them.
-	mediaType, _, _ := strings.Cut(strings.ToLower(contentType), ";")
 	if d.source == "raw" && !bytes.HasPrefix(data, []byte("OggS")) && !bytes.HasPrefix(data, []byte("RIFF")) {
-		switch strings.TrimSpace(mediaType) {
-		case "", "application/octet-stream", "audio/l16", "audio/pcm", "audio/x-pcm", "audio/raw":
-		default:
-			return nil, fmt.Errorf("expected PCM from ElevenLabs, received %s", mediaType)
+		if err := normalizeElevenLabsPCM(data, contentType); err != nil {
+			return nil, err
 		}
 	}
 	return data, nil
+}
+
+// The cloud joiner expects signed 16-bit little-endian mono. RFC 2586 L16
+// carries the same samples in network byte order, unlike pcm_16000.
+func normalizeElevenLabsPCM(data []byte, contentType string) error {
+	if contentType == "" {
+		return nil
+	}
+	mediaType, params, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return fmt.Errorf("invalid ElevenLabs content type: %w", err)
+	}
+	switch mediaType {
+	case "application/octet-stream", "audio/l16", "audio/pcm", "audio/x-pcm", "audio/raw":
+	default:
+		return fmt.Errorf("expected PCM from ElevenLabs, received %s", mediaType)
+	}
+
+	networkOrder := mediaType == "audio/l16"
+	for name, value := range params {
+		value = strings.ToLower(value)
+		var compatible bool
+		switch strings.ReplaceAll(name, "-", "_") {
+		case "rate", "sample_rate", "samplerate":
+			compatible = value == strconv.Itoa(cloudPCMRate)
+		case "channels", "channel", "channel_count":
+			compatible = value == "1"
+		case "bits", "bit_depth", "bits_per_sample":
+			compatible = value == "16"
+		case "format", "sample_format", "encoding", "codec", "codecs":
+			switch value {
+			case "pcm", "s16":
+				compatible = true
+			case "s16le", "pcm_s16le":
+				compatible = !networkOrder
+			case "l16", "s16be", "pcm_s16be":
+				compatible = networkOrder
+			}
+		case "endian", "endianness", "byte_order":
+			if networkOrder {
+				compatible = value == "big" || value == "be"
+			} else {
+				compatible = value == "little" || value == "le"
+			}
+		default:
+			continue
+		}
+		if !compatible {
+			return fmt.Errorf("incompatible ElevenLabs PCM parameter %s=%q", name, value)
+		}
+	}
+	if networkOrder {
+		for i := 1; i < len(data); i += 2 {
+			data[i-1], data[i] = data[i], data[i-1]
+		}
+	}
+	return nil
 }

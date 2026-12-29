@@ -11,6 +11,27 @@ import (
 	"github.com/jmylchreest/colophon/internal/generate"
 )
 
+// Each environment can select a different transcript, voice or format for
+// the same post. Keep their jobs separate because output URLs can coincide.
+func (ar *audioResolver) inspectEnvironmentProfiles(envs []config.Environment) error {
+	seen := map[string]bool{"": true, "default": true}
+	for _, env := range envs {
+		name := strings.TrimSpace(env.SpeechProfile)
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		other := newAudioResolver(ar.speechGen, name, ar.root, ar.basePath, ar.baseURL, ar.router,
+			false, false, ar.voiceFor, ar.defaultLang, ar.acronyms, ar.defaultAudioOn, ar.log)
+		other.inspectAudio = true
+		if err := other.resolved("").resolveErr; err != nil {
+			return err
+		}
+		ar.inspectProfiles = append(ar.inspectProfiles, other)
+	}
+	return nil
+}
+
 // OrphanedGenerated returns files in the generated-asset cache (AI images, TTS audio, and
 // their sidecars) that no current content references — left behind by an edited prompt, a
 // changed style/model/voice, or a deleted post. It computes the live set by running the

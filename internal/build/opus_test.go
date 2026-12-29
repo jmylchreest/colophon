@@ -153,7 +153,8 @@ func TestRejectIncompleteOggReadings(t *testing.T) {
 		{"changed serial", [][]byte{first, oggPage(serial+1, 3, 4, 1920, silence)}},
 		{"missing EOS", [][]byte{first}},
 		{"invalid packet", [][]byte{oggPage(serial, 2, 4, 960, [][]byte{{0x03}})}},
-		{"end past audio", [][]byte{oggPage(serial, 2, 4, 961, silence)}},
+		{"end past audio", [][]byte{first, oggPage(serial, 3, 4, 1921, silence)}},
+		{"missing granule on completed page", [][]byte{oggPage(serial, 2, 4, math.MaxUint64, silence)}},
 		{"end before previous page", [][]byte{first, oggPage(serial, 3, 4, 959, silence)}},
 		{"short intermediate page", [][]byte{oggPage(serial, 2, 0, 959, silence), oggPage(serial, 3, 4, 1920, silence)}},
 	} {
@@ -212,5 +213,19 @@ func TestOggCroppedStartGranule(t *testing.T) {
 	}, nil)
 	if got := len(decodeOpus(clip)); got != 2400-opusPreSkip {
 		t.Fatalf("cropped recording has %d samples, want %d", got, 2400-opusPreSkip)
+	}
+}
+
+func TestOpusSinglePageCroppedStart(t *testing.T) {
+	// A short clip cut with FFmpeg's -copyts can retain its original clock
+	// even when the first audio page is also the last.
+	const offset = 2 * opusSampleRate
+	silence := []byte{0xf8, 0xff, 0xfe}
+	clip := muxOggOpus([][]byte{silence, silence}, opusSampleRate, offset+2*opusFrameSamples)
+	if err := generate.ValidateSpeechAudio("ogg", clip); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(decodeOpus(clip)), 2*opusFrameSamples-opusPreSkip; got != want {
+		t.Fatalf("cropped recording has %d samples, want %d", got, want)
 	}
 }

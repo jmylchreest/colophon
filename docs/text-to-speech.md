@@ -70,9 +70,11 @@ generation:
     output: ogg
 ```
 
-MiniMax and ElevenLabs also support MP3. Compressed audio with `output: source` requires a single response. If the text needs several requests, Colophon skips synthesis and warns before spending speech quota. Use the default settings for long articles. Colophon rejects incompatible conversions, such as MP3 to WAV, and raw PCM without a playback container. An unexpected complete Ogg Opus response is usable for Ogg delivery. Other codecs in Ogg containers, such as Vorbis, are unsupported for generation.
+MiniMax and ElevenLabs also support MP3. Compressed audio with `output: source` requires a single response. If the text needs several requests, Colophon skips synthesis and warns before spending speech quota. For long articles, use `source: wav` with `output: ogg` or leave both settings unset. Colophon rejects incompatible conversions, such as MP3 to WAV, and raw PCM without a playback container. An unexpected complete Ogg Opus response is usable for Ogg delivery. Other codecs in Ogg containers, such as Vorbis, are unsupported for generation.
 
-Colophon checks the response before caching it. For Ogg Opus, it checks page order and decodes the recording to catch missing or damaged audio. For streamed WAV recordings, it fills in the final lengths if the provider left placeholders. A failed refresh can use a compatible cached reading. If none is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
+Colophon checks the response before caching it. For Ogg Opus, it checks page order and decodes the recording to catch missing or damaged audio. For streamed WAV recordings, it fills in the final lengths if the provider left placeholders. Colophon also checks for audio frames after MP3 metadata and rejects incompatible PCM rates and channel counts when joining chunks.
+
+If a provider request fails, Colophon can use a compatible cached reading, including one from an older cache layout. If none is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
 
 ## Reuse existing WAV readings
 
@@ -85,7 +87,11 @@ colophon migrate-audio --dry-run
 colophon migrate-audio
 ```
 
-The command checks generated filenames and matching speech metadata, then writes the Ogg file and sidecar under the same stem. It removes the original pair after verifying conversion unless a WAV profile shares the directory. It skips recordings attached with `audio_file`, including those on drafts and scheduled posts. It also skips files without matching provenance, unsupported WAVs and existing destinations. Keep a backup if you may need the lossless originals.
+The command checks generated filenames and matching speech metadata, then writes the Ogg file and sidecar under the same stem. It removes the original pair after verifying conversion unless a WAV profile shares the directory.
+
+Colophon keeps recordings used by `audio_file`, downloads and inline audio embeds, including those on drafts and scheduled posts. The `doctor --prune` command also checks the speech profiles selected by other environments.
+
+Migration skips files without matching provenance, unsupported WAVs and existing destinations. If mixing the two channels of a stereo recording would cancel the audio, migration keeps the WAV. Use `output: wav` to preserve stereo playback. Keep a backup if you may need the lossless originals.
 
 ## Run Piper locally
 

@@ -86,8 +86,7 @@ func missingGeneratedMedia(it included, links linkResolver, basePath, baseURL st
 		return false, nil
 	}
 	j := ar.jobs[out]
-	candidates := append(j.fallbackCandidates(), j.adoptionCandidates()...)
-	for _, p := range candidates {
+	for _, p := range j.fallbackCandidates() {
 		if p == "" {
 			continue
 		}

@@ -307,6 +307,11 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	gr.themeAsset = eng.Asset
 	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate || opts.RegenerateAudio, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
 	ar.inspectAudio = opts.inspectAudio
+	if opts.inspectAudio && ar.configured {
+		if err := ar.inspectEnvironmentProfiles(cfg.Environments); err != nil {
+			return Result{}, err
+		}
+	}
 	// Rate-limit backoff for provider calls: retry by default (a TPM blip self-heals), disabled
 	// by --no-backoff so a rate limit then fails fast and warns. Set before any profile resolves.
 	if !opts.NoBackoff {
@@ -1045,6 +1050,14 @@ assetsLoop:
 	}
 	generated := referencedStems(gr, ar)
 	if opts.inspectAudio {
+		// Select the inputs other environments would play, including legacy
+		// and earlier timing keys, without rebuilding pages or writing audio.
+		for _, other := range ar.inspectProfiles {
+			for _, job := range other.jobs {
+				job.cachedFallback()
+			}
+			generated = append(generated, referencedStems(nil, other)...)
+		}
 		attached, err := attachedAudioFiles(docs)
 		if err != nil {
 			return Result{}, err
@@ -1356,8 +1369,16 @@ func renderMediaBatch(batch []included, pages []page, links linkResolver, siteSl
 				// it.lang, not fm.Lang: a translation's language usually comes from the filename infix
 				// (foo.es.md), which resolveLangSlug folds into it.lang; fm.Lang alone would voice the
 				// Spanish reading's cues in the site default language.
-				if rel, abs, mime, out, ok := ar.registerTTS(it.slug, html, it.lang, fm.AudioVoice, fm.Author, resolvePersona(fm), fm.SpeechProfile); ok {
+				register := func(r *audioResolver) (string, string, string, string, bool) {
+					return r.registerTTS(it.slug, html, it.lang, fm.AudioVoice, fm.Author, resolvePersona(fm), fm.SpeechProfile)
+				}
+				if rel, abs, mime, out, ok := register(ar); ok {
 					p.Audio, p.AudioAbs, p.AudioType, p.AudioOut, p.HasAudio = rel, abs, mime, out, true
+				}
+				if strings.TrimSpace(fm.SpeechProfile) == "" {
+					for _, other := range ar.inspectProfiles {
+						register(other)
+					}
 				}
 			}
 		}

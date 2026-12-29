@@ -35,8 +35,8 @@ func TestCloudSpeechFormats(t *testing.T) {
 		name, source, wantSource, mime, mini, eleven string
 		data                                         []byte
 	}{
-		{"wav", "wav", "raw", "audio/L16", "pcm", "pcm_16000", pcm},
-		{"raw", "raw", "raw", "audio/L16", "pcm", "pcm_16000", pcm},
+		{"wav", "wav", "raw", "audio/pcm", "pcm", "pcm_16000", pcm},
+		{"raw", "raw", "raw", "audio/pcm", "pcm", "pcm_16000", pcm},
 		{"mp3", "mp3", "mp3", "audio/mpeg", "mp3", "mp3_44100_128", mp3},
 		{"ogg", "ogg", "ogg", "audio/ogg", "opus", "opus_48000_128", opus},
 		{"native-wav", "wav", "wav", "audio/wav", "pcm", "pcm_16000", wav},
@@ -53,6 +53,9 @@ func TestCloudSpeechFormats(t *testing.T) {
 							t.Errorf("requested %q, want %q (%v)", body.Audio.Format, tc.mini, err)
 						}
 						format := tc.mini
+						if tc.wantSource == "wav" {
+							format = "wav"
+						}
 						if tc.wantSource == "ogg" {
 							format = "opus"
 						}
@@ -98,7 +101,7 @@ func TestCloudSpeechChunkBoundaries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := gen.Generate(t.Context(), req); err == nil || calls.Load() != 0 {
+		if _, err := gen.Generate(t.Context(), req); err == nil || !strings.Contains(err.Error(), "source: wav and output: ogg") || calls.Load() != 0 {
 			t.Errorf("expected early refusal for %s, got %v, %d calls", source, err, calls.Load())
 		}
 	}
@@ -166,5 +169,45 @@ func TestMiniMaxRejectsInconsistentAudioMetadata(t *testing.T) {
 			t.Errorf("accepted incompatible PCM metadata %s", extra)
 		}
 		srv.Close()
+	}
+}
+
+func TestElevenLabsPCMParameters(t *testing.T) {
+	for _, tc := range []struct {
+		header string
+		want   []byte
+	}{
+		{"audio/pcm; rate=24000; channels=2", nil},
+		{"audio/pcm; rate=24000", nil},
+		{"audio/L16; rate=16000; channels=2", nil},
+		{"audio/pcm; sample_rate=8000", nil},
+		{"audio/x-pcm; format=f32le", nil},
+		{"audio/x-pcm; sample_format=f32le", nil},
+		{"audio/raw; bits=24", nil},
+		{"audio/pcm; encoding=mulaw", nil},
+		{"audio/pcm; endian=big", nil},
+		{"audio/L16; rate=16000; format=s16le", nil},
+		{"audio/pcm; rate=16000; rate=24000", nil},
+		{"audio/pcm; format=s16le; rate=16000; channels=1", []byte{1, 2, 3, 4}},
+		{"audio/L16; Rate=\"16000\"; channels=1", []byte{2, 1, 4, 3}},
+	} {
+		t.Run(tc.header, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", tc.header)
+				w.Write([]byte{1, 2, 3, 4})
+			}))
+			defer server.Close()
+			gen := elevenLabsSpeech{endpoint: server.URL, source: "wav"}
+			res, err := gen.Generate(t.Context(), SpeechRequest{Text: "hello"})
+			if tc.want == nil {
+				if err == nil {
+					t.Fatal("accepted incompatible PCM")
+				}
+				return
+			}
+			if err != nil || res.MIME != "audio/pcm" || res.SampleRate != 16000 || !bytes.Equal(res.Bytes, tc.want) {
+				t.Fatalf("got %+v, %v, want little-endian %x", res, err, tc.want)
+			}
+		})
 	}
 }

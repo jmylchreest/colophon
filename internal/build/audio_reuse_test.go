@@ -151,3 +151,70 @@ func TestCachedStreamingWAV(t *testing.T) {
 		t.Fatal("expected finalised WAV lengths in published audio without rewriting the original")
 	}
 }
+
+func TestRefreshPreservesNativePairOnSidecarFailure(t *testing.T) {
+	ar, j := speechJob(t, "wav", "ogg")
+	native, err := encodeOpus(make([]int16, 4000), 16000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const meta = `{"source":"ogg","provider":"command","model":"local","voice":""}`
+	mustWrite(t, j.cache, string(native))
+	mustWrite(t, j.cache+".json", meta)
+	if err := os.Chmod(j.cache+".json", 0o444); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(j.cache+".json", 0o644)
+	j.force = true
+	withSpeechGen(j.rs, &nativeSpeech{result: generate.SpeechResult{Source: "wav", Bytes: wavBytes()}})
+	if got := ar.produce(j, time.Now()); got.fatal == nil {
+		t.Fatal("replaced a read-only sidecar")
+	}
+	if read(t, j.cache) != string(native) || read(t, j.cache+".json") != meta {
+		t.Fatal("failed refresh changed the original cache pair")
+	}
+	ar.generateAI, j.force = false, false
+	j.rs.settings.Source, j.rs.settings.Output = "ogg", "source"
+	if got := ar.produce(j, time.Now()); string(got.bytes) != string(native) {
+		t.Fatal("strict native playback lost the original recording")
+	}
+	// A failed attempt must release the staging directory for a later retry.
+	if err := os.Chmod(j.cache+".json", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ar.generateAI, j.force = true, true
+	j.rs.settings.Source, j.rs.settings.Output = "wav", "ogg"
+	if got := ar.produce(j, time.Now()); got.fatal != nil || len(decodeOpus(got.bytes)) == 0 ||
+		string(got.bytes) == string(native) || string(got.bytes) != read(t, j.cache) || read(t, j.cache+".json") == meta {
+		t.Fatalf("refresh retry did not replace both files: %v", got.fatal)
+	}
+	ar.generateAI, j.force = false, false
+	j.rs.settings.Source, j.rs.settings.Output = "ogg", "source"
+	if got := ar.produce(j, time.Now()); got.bytes != nil {
+		t.Fatal("native-only playback mistook the new transcode for a provider recording")
+	}
+}
+
+func TestFailedRefreshUsesMigratedLegacyOgg(t *testing.T) {
+	ar, j := speechJob(t, "wav", "ogg")
+	mustWrite(t, j.legacy, string(wavBytes()))
+	mustWrite(t, j.legacy+".json", `{"provider":"command","model":"local","voice":""}`)
+	runMigration(t, ar.speechGen, false)
+	original := read(t, j.legacyOgg)
+	j.force = true
+	withSpeechGen(j.rs, &nativeSpeech{result: generate.SpeechResult{Source: "ogg", Bytes: []byte("broken")}})
+	got := ar.produce(j, time.Now())
+	if string(got.bytes) != original || filepath.Base(j.publishedPath) != filepath.Base(j.legacyOgg) ||
+		j.size != int64(len(original)) || len(j.peaks) == 0 || fileExists(j.cache) {
+		t.Fatalf("expected a temporary fallback to the migrated recording: %v", got.logArgs)
+	}
+	j.rs.settings.Source, j.rs.settings.Output = "ogg", "source"
+	if got := ar.produce(j, time.Now()); len(got.bytes) != 0 {
+		t.Fatal("native-only refresh used transcoded audio")
+	}
+	j.rs.settings.Source, j.rs.settings.Output = "wav", "ogg"
+	j.req.Voice = "other"
+	if got := ar.produce(j, time.Now()); len(got.bytes) != 0 {
+		t.Fatal("exact reuse ignored the recorded voice")
+	}
+}

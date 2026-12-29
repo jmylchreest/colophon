@@ -26,7 +26,7 @@ func FinalizePCM16(b []byte) ([]byte, error) {
 	}
 	le := binary.LittleEndian
 	riffSize := le.Uint32(b[4:])
-	if !streamSize(le.Uint32(b[sizeOffset:])) && riffSize != math.MaxUint32 && riffSize != espeakDataSize+36 {
+	if !streamSize(le.Uint32(b[sizeOffset:])) && !streamRIFFSize(riffSize) {
 		return b, nil
 	}
 	if uint64(len(b)-8) > math.MaxUint32 {
@@ -43,12 +43,20 @@ func streamSize(size uint32) bool {
 	return size == math.MaxUint32 || size == espeakDataSize
 }
 
+func streamRIFFSize(size uint32) bool {
+	return size == math.MaxUint32 || size == espeakDataSize+36
+}
+
 func parsePCM16(b []byte) (samples []byte, rate, channels, sizeOffset int, ok bool) {
 	if len(b) < 12 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
 		return
 	}
 	total := len(b)
 	le := binary.LittleEndian
+	// A reader stops at the declared end of RIFF, even when samples follow it.
+	if size := le.Uint32(b[4:]); !streamRIFFSize(size) && uint64(size) != uint64(total-8) {
+		return
+	}
 	for b = b[12:]; len(b) >= 8; {
 		id := string(b[:4])
 		size := le.Uint32(b[4:])

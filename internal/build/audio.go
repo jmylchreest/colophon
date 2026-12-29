@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -125,6 +124,9 @@ type audioResolver struct {
 	pronMu         sync.Mutex                 // guards pronCache (read from produce() workers via ensureGen)
 	pronCache      map[string][]generate.Pronunciation
 	jobs           map[string]*audioJob
+
+	// During pruning, each environment's profile needs its own playback choices.
+	inspectProfiles []*audioResolver
 }
 
 func newAudioResolver(speech core.SpeechGen, envProfile, root, basePath, baseURL string, router *core.Router, generateAI, regenerate bool, voiceFor func(string, string, string) string, defaultLang string, acronyms *acronymReplacer, defaultAudioOn bool, log *clog.Logger) *audioResolver {
@@ -537,8 +539,7 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		if ar.inspectAudio {
 			// Doctor needs the stem of the actual input, including legacy names.
 			// Select it in build order without adopting files or backfilling peaks.
-			candidates := slices.Insert(j.fallbackCandidates(), 1, j.adoptionCandidates()...)
-			hit, _ := j.cachedPlayback(candidates)
+			hit, _ := j.cachedFallback()
 			return hit
 		}
 		rs := j.rs
@@ -580,14 +581,11 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
 			return audioOutcome{fatal: err}
 		}
-		if err := os.WriteFile(j.cache, audio, 0o644); err != nil {
-			return audioOutcome{fatal: err}
-		}
 		meta, err := audioSidecar(provider, res.Source, j.req, peaks, now)
 		if err != nil {
 			return audioOutcome{fatal: err}
 		}
-		if err := os.WriteFile(j.cache+".json", meta, 0o644); err != nil {
+		if err := replaceAudioCache(j.cache, audio, meta); err != nil {
 			return audioOutcome{fatal: err}
 		}
 		j.size, j.peaks = int64(len(audio)), peaks
@@ -724,10 +722,14 @@ func (j *audioJob) adoptionMetadata(candidate string, peaks []float64, now time.
 }
 
 func (j *audioJob) fallbackCandidates() []string {
-	candidates := append([]string{j.cache}, j.priorTimingCaches...)
+	// Prefer the current transcript in any compatible cache layout before
+	// trying a previous timing. Native-only delivery excludes transcodes.
+	candidates := append([]string{j.cache}, j.adoptionCandidates()...)
+	prior := len(candidates)
+	candidates = append(candidates, j.priorTimingCaches...)
 	candidates = append(candidates, j.untimedCache)
 	if j.rs.settings.Output == "ogg" {
-		for _, p := range candidates {
+		for _, p := range candidates[prior:] {
 			if p != "" {
 				candidates = append(candidates, strings.TrimSuffix(p, ".ogg")+".wav")
 			}
@@ -738,11 +740,7 @@ func (j *audioJob) fallbackCandidates() []string {
 
 // Keep the previous URL when falling back so the next build can retry.
 func (j *audioJob) cachedFallback() (audioOutcome, bool) {
-	return j.cachedPlayback(j.fallbackCandidates())
-}
-
-func (j *audioJob) cachedPlayback(candidates []string) (audioOutcome, bool) {
-	for _, candidate := range candidates {
+	for _, candidate := range j.fallbackCandidates() {
 		b, ok := j.reusableAudio(candidate)
 		if !ok {
 			continue

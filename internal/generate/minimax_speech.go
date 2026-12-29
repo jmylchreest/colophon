@@ -87,12 +87,19 @@ func (d *minimaxSpeech) synth(ctx context.Context, req SpeechRequest, text strin
 	// Headerless PCM cannot describe its rate or channels. Honour the
 	// reported metadata when present so a mismatch cannot alter playback.
 	info := out.ExtraInfo
-	nativeOpus := format == "pcm" && bytes.HasPrefix(raw, []byte("OggS"))
-	nativeWAV := format == "pcm" && bytes.HasPrefix(raw, []byte("RIFF"))
-	if info.Format != "" && info.Format != format && (!nativeOpus || info.Format != "opus") {
+	received := format
+	if format == "pcm" {
+		switch {
+		case bytes.HasPrefix(raw, []byte("OggS")):
+			received = "opus"
+		case bytes.HasPrefix(raw, []byte("RIFF")):
+			received = "wav"
+		}
+	}
+	if info.Format != "" && info.Format != format && info.Format != received {
 		return nil, fmt.Errorf("MiniMax returned %q audio, requested %q", info.Format, format)
 	}
-	if format == "pcm" && !nativeOpus && !nativeWAV {
+	if received == "pcm" {
 		if info.SampleRate != 0 && info.SampleRate != cloudPCMRate {
 			return nil, fmt.Errorf("MiniMax returned %d Hz PCM, requested %d Hz", info.SampleRate, cloudPCMRate)
 		}

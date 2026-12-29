@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"math"
 
 	"github.com/pion/opus"
 	"github.com/pion/opus/pkg/oggreader"
@@ -35,6 +36,13 @@ func ReadOggOpus(b []byte, visit func([]int16)) (preSkip uint16, end uint64, ok 
 	for {
 		remaining := in.Len()
 		packet, page, err := r.ParseNextPacket()
+		// Pion queues packets by page. Reading another page or reaching EOF
+		// gives us the full duration of the preceding one. RFC 7845 §4.5
+		// permits a cropped start even on a single audio page.
+		pageDone := in.Len() != remaining || err == io.EOF
+		if pageDone && pageStart == 0 && end > decoded {
+			offset = end - decoded
+		}
 		if err == io.EOF {
 			if remaining != 0 || end < offset {
 				return 0, 0, false
@@ -42,16 +50,11 @@ func ReadOggOpus(b []byte, visit func([]int16)) (preSkip uint16, end uint64, ok 
 			end -= offset
 			return h.PreSkip, end, end > uint64(h.PreSkip) && end >= pageStart && end <= decoded
 		}
-		if err != nil || len(packet) == 0 {
+		if err != nil || len(packet) == 0 || page.GranulePosition > math.MaxInt64 {
 			return 0, 0, false
 		}
-		// Pion queues a page's packets. When it reads the next page we
-		// know the full duration of the previous one. Cropped recordings
-		// can start at a nonzero granule, but only the last page can trim.
-		if in.Len() != remaining && decoded != 0 {
-			if pageStart == 0 && end >= decoded {
-				offset = end - decoded
-			}
+		// Only the final page can trim decoded samples.
+		if pageDone && decoded != 0 {
 			if end < offset || end-offset != decoded {
 				return 0, 0, false
 			}

@@ -34,7 +34,7 @@ func synthCloudSpeech(ctx context.Context, req SpeechRequest, chunks []speechChu
 	}
 	single := singleCloudClip(chunks)
 	if source != "raw" && !single {
-		return SpeechResult{}, fmt.Errorf("cannot join %s speech across requests, set generation.speech.source to raw", source)
+		return SpeechResult{}, fmt.Errorf("cannot join %s speech across requests, use source: wav and output: ogg under generation.speech", source)
 	}
 
 	var audio []byte

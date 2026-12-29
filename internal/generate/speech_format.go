@@ -2,6 +2,7 @@ package generate
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -66,7 +67,7 @@ func (s SpeechSettings) DeliveryFormat() string {
 func SourceMIME(source string) string {
 	switch source {
 	case "raw":
-		return "audio/L16"
+		return "audio/pcm" // Raw samples are normalized to signed little-endian PCM.
 	case "wav":
 		return "audio/wav"
 	case "mp3":
@@ -85,10 +86,14 @@ func ValidateSpeechAudio(source string, b []byte) error {
 	}
 	switch source {
 	case "raw":
+		// A frame-aligned but truncated MP3 is still encoded audio.
+		var mp3 bool
+		if b[0] == 0xff {
+			mp3, _ = inspectMP3(b)
+		}
 		if len(b)%2 != 0 || bytes.HasPrefix(b, []byte("RIFF")) || bytes.HasPrefix(b, []byte("OggS")) ||
 			bytes.HasPrefix(b, []byte("ID3")) || bytes.HasPrefix(b, []byte("fLaC")) || bytes.HasPrefix(b, []byte{0x1a, 0x45, 0xdf, 0xa3}) ||
-			(len(b) >= 8 && string(b[4:8]) == "ftyp") || validADTS(b) ||
-			(len(b) > 3 && b[0] == 0xff && validMP3(b)) {
+			(len(b) >= 8 && string(b[4:8]) == "ftyp") || validADTS(b) || mp3 {
 			return fmt.Errorf("expected mono 16-bit PCM, got an incomplete sample or encoded audio")
 		}
 		body := bytes.TrimSpace(b)
@@ -101,7 +106,7 @@ func ValidateSpeechAudio(source string, b []byte) error {
 			return fmt.Errorf("expected a complete mono or stereo 16-bit PCM WAV (8–192 kHz)")
 		}
 	case "mp3":
-		if !validMP3(b) {
+		if _, complete := inspectMP3(b); !complete {
 			return fmt.Errorf("expected complete MP3 audio frames")
 		}
 	case "ogg":
@@ -136,17 +141,17 @@ func validADTS(b []byte) bool {
 	}
 }
 
-// Walk MPEG Layer III frames so an ID3 tag or a truncated last frame cannot
-// pass as an entire recording. The bitrate can change between frames.
-func validMP3(b []byte) bool {
+// inspectMP3 distinguishes an MPEG Layer III frame sequence from a complete
+// recording. A provider can truncate a file exactly at a frame boundary.
+func inspectMP3(b []byte) (framed, complete bool) {
 	if bytes.HasPrefix(b, []byte("ID3")) {
 		if len(b) < 10 {
-			return false
+			return false, false
 		}
 		size := 10
 		for i, v := range b[6:10] {
 			if v >= 128 {
-				return false
+				return false, false
 			}
 			size += int(v) << (7 * (3 - i))
 		}
@@ -154,20 +159,19 @@ func validMP3(b []byte) bool {
 			size += 10
 		}
 		if size > len(b) {
-			return false
+			return false, false
 		}
 		b = b[size:]
 	}
-	if len(b) == 0 {
-		return false
-	}
+	var first []byte
+	var frames, size int
 	for len(b) > 0 {
 		if len(b) < 4 || b[0] != 0xff || b[1]&0xe6 != 0xe2 {
-			return false
+			return false, false
 		}
 		version, idx, rate := b[1]>>3&3, b[2]>>4, b[2]>>2&3
 		if version == 1 || idx == 0 || idx == 15 || rate == 3 {
-			return false
+			return false, false
 		}
 		hz := [...]int{44100, 48000, 32000}[rate]
 		kbps := [...]int{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}[idx]
@@ -180,12 +184,57 @@ func validMP3(b []byte) bool {
 		}
 		n := 144000*kbps/hz + int(b[2]>>1&1)
 		if n > len(b) {
-			return false
+			return false, false
 		}
+		if frames == 0 {
+			first = b[:n]
+		}
+		frames++
+		size += n
 		b = b[n:]
 		if len(b) == 128 && string(b[:3]) == "TAG" {
-			return true
+			break
 		}
+	}
+	if frames == 0 {
+		return false, false
+	}
+	return true, completeMP3(first, frames, size)
+}
+
+// Xing and Info put the stream size (including the header frame) and the
+// number of audio frames (excluding it) after the Layer III side information.
+func completeMP3(first []byte, frames, size int) bool {
+	mpeg1 := first[1]>>3&3 == 3
+	mono := first[3]>>6 == 3
+	offset := 21 // MPEG-1 mono and MPEG-2/2.5 stereo
+	switch {
+	case mpeg1 && !mono:
+		offset = 36
+	case !mpeg1 && mono:
+		offset = 13
+	}
+	be := binary.BigEndian
+	if len(first) >= offset+4 && (string(first[offset:offset+4]) == "Xing" || string(first[offset:offset+4]) == "Info") {
+		if frames == 1 || len(first) < offset+8 {
+			return false
+		}
+		flags := be.Uint32(first[offset+4:])
+		counts := first[offset+8:]
+		if flags&1 != 0 {
+			if len(counts) < 4 || uint64(be.Uint32(counts)) != uint64(frames-1) {
+				return false
+			}
+			counts = counts[4:]
+		}
+		if flags&2 != 0 && (len(counts) < 4 || uint64(be.Uint32(counts)) != uint64(size)) {
+			return false
+		}
+	}
+	if len(first) >= 40 && string(first[36:40]) == "VBRI" {
+		return frames > 1 && len(first) >= 54 &&
+			uint64(be.Uint32(first[46:])) == uint64(size) &&
+			uint64(be.Uint32(first[50:])) == uint64(frames-1)
 	}
 	return true
 }

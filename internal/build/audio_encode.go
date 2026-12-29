@@ -39,9 +39,21 @@ func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) 
 	var samples []int16
 	rate := res.SampleRate
 	if res.Source == "wav" {
+		if target == "wav" {
+			audio, err := wav.FinalizePCM16(res.Bytes)
+			if err != nil {
+				return nil, nil, err
+			}
+			peaks, _ := peaksFromWAV(audio)
+			return audio, peaks, nil
+		}
 		data, hz, channels, _ := wav.PCM16(res.Bytes)
 		rate = hz
-		samples = wavSamples(data, channels)
+		var err error
+		samples, err = wavSamples(data, channels)
+		if err != nil {
+			return nil, nil, err
+		}
 	} else {
 		if len(res.Bytes)%2 != 0 {
 			return nil, nil, fmt.Errorf("incomplete 16-bit PCM sample")
@@ -49,10 +61,6 @@ func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) 
 		samples = pcmToSamples(res.Bytes)
 	}
 	peaks, _ := peaksFromSamples(samples)
-	if res.Source == "wav" && target == "wav" {
-		audio, err := wav.FinalizePCM16(res.Bytes)
-		return audio, peaks, err
-	}
 	audio, err := encodePCM(settings, samples, rate)
 	return audio, peaks, err
 }

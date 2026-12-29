@@ -42,7 +42,7 @@ func TestSpeechFormatContract(t *testing.T) {
 			}
 		})
 	}
-	for format, want := range map[string]string{"ogg": "audio/ogg", "wav": "audio/wav", "mp3": "audio/mpeg", "raw": "audio/L16", "unknown": ""} {
+	for format, want := range map[string]string{"ogg": "audio/ogg", "wav": "audio/wav", "mp3": "audio/mpeg", "raw": "audio/pcm", "unknown": ""} {
 		if got := SourceMIME(format); got != want {
 			t.Errorf("%q: got %q, want %q", format, got, want)
 		}
@@ -109,5 +109,63 @@ func TestSpeechFraming(t *testing.T) {
 	}
 	if err := ValidateSpeechAudio("raw", []byte{0xff, 0xf0, 0, 0, 0, 0, 0, 0}); err != nil {
 		t.Errorf("rejected legitimate PCM sample: %v", err)
+	}
+}
+
+func TestMP3StreamCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name, tag    string
+		header       []byte
+		size, offset int
+	}{
+		{"mpeg1-stereo", "Xing", []byte{0xff, 0xfb, 0x90, 0}, 417, 36},
+		{"mpeg1-mono", "Info", []byte{0xff, 0xfb, 0x90, 0xc4}, 417, 21},
+		{"mpeg2-stereo", "Info", []byte{0xff, 0xf3, 0x80, 0}, 208, 21},
+		{"mpeg2-mono", "Xing", []byte{0xff, 0xf3, 0x80, 0xc4}, 208, 13},
+		{"vbri", "VBRI", []byte{0xff, 0xfb, 0x90, 0}, 417, 36},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			frame := make([]byte, tc.size)
+			copy(frame, tc.header)
+			clip := bytes.Repeat(frame, 3)
+			tag := clip[tc.offset:]
+			copy(tag, tc.tag)
+			if err := ValidateSpeechAudio("mp3", clip[:tc.size]); err == nil {
+				t.Fatal("accepted a metadata frame without audio")
+			}
+			be := binary.BigEndian
+			if tc.tag == "VBRI" {
+				be.PutUint16(tag[4:], 1)
+				be.PutUint32(tag[10:], uint32(len(clip)))
+				be.PutUint32(tag[14:], 2)
+			} else {
+				be.PutUint32(tag[4:], 3)
+				be.PutUint32(tag[8:], 2)
+				be.PutUint32(tag[12:], uint32(len(clip)))
+			}
+			withTags := append([]byte("ID3\x04\x00\x00\x00\x00\x00\x00"), clip...)
+			withTags = append(withTags, append([]byte("TAG"), make([]byte, 125)...)...)
+			if err := ValidateSpeechAudio("mp3", withTags); err != nil {
+				t.Fatalf("complete file with ID3 tags rejected: %v", err)
+			}
+			truncated := clip[:tc.size*2]
+			if err := ValidateSpeechAudio("mp3", truncated); err == nil {
+				t.Fatal("accepted a missing final frame")
+			}
+			if err := ValidateSpeechAudio("raw", truncated); err == nil {
+				t.Fatal("accepted a truncated recording as PCM")
+			}
+			if tc.tag != "VBRI" {
+				be.PutUint32(tag[4:], 1)
+				if err := ValidateSpeechAudio("mp3", truncated); err == nil {
+					t.Fatal("ignored the declared frame count")
+				}
+				be.PutUint32(tag[4:], 2)
+				be.PutUint32(tag[8:], uint32(len(clip)))
+				if err := ValidateSpeechAudio("mp3", truncated); err == nil {
+					t.Fatal("ignored the declared byte count")
+				}
+			}
+		})
 	}
 }

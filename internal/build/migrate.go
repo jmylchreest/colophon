@@ -48,29 +48,33 @@ func speechCacheProfiles(speech core.SpeechGen) ([]generate.SpeechSettings, erro
 	return profiles, nil
 }
 
-// An author can pin a generated reading as a recording. Resolve references
-// through the same source as the build, before filtering drafts and embargoes.
+// Authors can use cached recordings as downloads, inline audio or audio_file.
+// Resolve each through its source before filtering drafts and embargoes.
 // A symlink and the file it points at must both survive cache maintenance.
-func attachedAudioFiles(docs []sourceDoc) (map[string]bool, error) {
-	attached := make(map[string]bool)
+func attachedAudioFiles(docs []sourceDoc) (map[string]string, error) {
+	attached := make(map[string]string)
 	for _, sd := range docs {
-		ref := sd.doc.Frontmatter.AudioFile
-		if !localRef(ref) {
-			continue
+		refs := append(docRefs(sd.doc), docRef{Kind: "audio_file", Ref: sd.doc.Frontmatter.AudioFile})
+		for _, ref := range refs {
+			if !localRef(ref.Ref) {
+				continue
+			}
+			name, ok := sd.src.Resolve(context.Background(), path.Join(path.Dir(sd.doc.SourcePath), ref.Ref))
+			if !ok {
+				continue
+			}
+			name, err := filepath.Abs(name)
+			if err != nil {
+				return nil, err
+			}
+			target, err := filepath.EvalSymlinks(name)
+			if err != nil {
+				return nil, err
+			}
+			if ref.Kind == "audio_file" || mediaKind(name) == "audio" || mediaKind(target) == "audio" {
+				attached[name], attached[target] = ref.Kind, ref.Kind
+			}
 		}
-		name, ok := sd.src.Resolve(context.Background(), path.Join(path.Dir(sd.doc.SourcePath), ref))
-		if !ok {
-			continue
-		}
-		name, err := filepath.Abs(name)
-		if err != nil {
-			return nil, err
-		}
-		target, err := filepath.EvalSymlinks(name)
-		if err != nil {
-			return nil, err
-		}
-		attached[name], attached[target] = true, true
 	}
 	return attached, nil
 }
@@ -139,8 +143,8 @@ func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 				continue
 			}
 			path := filepath.Join(dir, entry.Name())
-			if attached[path] {
-				lines = append(lines, path+": skipped, referenced by audio_file")
+			if kind := attached[path]; kind != "" {
+				lines = append(lines, path+": skipped, referenced by "+kind)
 				continue
 			}
 			result, err := cache.migrate(path, dryRun)
@@ -210,7 +214,11 @@ func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
 	if !ok || channels > 2 {
 		return "skipped, invalid or unsupported WAV", nil
 	}
-	ogg, err := encodeOpus(wavSamples(pcm, channels), rate)
+	samples, err := wavSamples(pcm, channels)
+	if err != nil {
+		return "skipped, " + err.Error(), nil
+	}
+	ogg, err := encodeOpus(samples, rate)
 	if err != nil {
 		return "skipped, " + err.Error(), nil
 	}
@@ -255,31 +263,4 @@ func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
 		}
 	}
 	return "converted" + result, nil
-}
-
-// Create the metadata first so the build cannot adopt an incomplete pair.
-// Exclusive creation also protects files created after the dry-run checks.
-func writeNewCachePair(dst string, audio, metadata []byte) error {
-	if err := writeNewCacheFile(dst+".json", metadata); err != nil {
-		return err
-	}
-	if err := writeNewCacheFile(dst, audio); err != nil {
-		return errors.Join(err, os.Remove(dst+".json"))
-	}
-	return nil
-}
-
-func writeNewCacheFile(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if err = errors.Join(err, f.Close()); err != nil {
-		return errors.Join(err, os.Remove(path))
-	}
-	return nil
 }
