@@ -46,18 +46,24 @@ Before provisioning or uploading, Colophon checks each selected destination
 in every ungated environment. A full publish reserves
 `.well-known/colophon.json` on each destination, including routed asset hosts.
 The manifest records the software `version`, publishing `format` and
-`minimum_writer`. A writer with format 2 can update a format 3 deployment
-when its minimum writer is 2. A format 1 writer stops before making changes.
+`minimum_writer`. Format 2 requires a publisher that supports at least format 2.
+Format 1 publishers can delete Ogg Opus readings and their JSON sidecars or
+publish a private WAV master in place of the Ogg.
+
+The next full publish upgrades every selected destination, including sites
+without audio. Upgrade all publishers that share a destination, including CI
+runners. Incremental publishers write a higher minimum before transferring
+files, so the new minimum still applies if the transfer fails.
 
 Upgrade Colophon if a publish stops. For an intentional rollback, first back
 up the destination and check which files and metadata the older writer might
 delete. Then run `colophon publish --env production --force-downgrade` for
-that environment. Incremental publishers keep the previous minimum until
-file transfer, orphan cleanup and any public asset checks succeed. A failed
-downgrade still requires an explicit override on retry. This overrides only the format check. Unreadable or malformed
-manifests still stop publication. Missing manifests and legacy Colophon
-provenance files are accepted. Upgrade CI runners too, since binaries released
-before this check cannot enforce it.
+that environment. During a forced downgrade, incremental publishers keep the
+previous minimum until file transfer, orphan cleanup and any public asset
+checks succeed. A failed downgrade still requires an explicit override on
+retry. This overrides only the format check. Unreadable or malformed manifests
+still stop publication. Missing manifests and legacy Colophon provenance files
+are accepted. Binaries released before the compatibility check cannot enforce it.
 
 Local and Git publishers inspect the directory or branch directly. Object
 stores require read access to the manifest. Cloudflare Pages uses the latest
