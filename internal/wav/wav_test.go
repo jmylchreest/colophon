@@ -85,3 +85,47 @@ func TestPCM16RejectsInvalidRIFFBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestPCM16ChecksEveryChunk(t *testing.T) {
+	header := []byte("RIFF....WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00" +
+		"\x80\x3e\x00\x00\x00\x7d\x00\x00\x02\x00\x10\x00")
+	data := []byte("data\x02\x00\x00\x00\x42\x00")
+	for _, tc := range []struct {
+		name  string
+		tail  []byte
+		valid bool
+	}{
+		{"short data length", make([]byte, 638), false},
+		{"extra zeros", make([]byte, 8), false},
+		{"second data", data, false},
+		{"second format", header[12:], false},
+		{"truncated header", []byte("LIST"), false},
+		{"truncated payload", []byte("JUNK\x04\x00\x00\x00XX"), false},
+		{"missing padding", []byte("JUNK\x01\x00\x00\x00x"), false},
+		{"padded metadata", []byte("JUNK\x01\x00\x00\x00x\x00LIST\x04\x00\x00\x00INFO"), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := bytes.Join([][]byte{header, data, tc.tail}, nil)
+			binary.LittleEndian.PutUint32(in[4:], uint32(len(in)-8))
+			samples, _, _, ok := PCM16(in)
+			if ok != tc.valid || ok && !bytes.Equal(samples, data[8:]) || !ok && samples != nil {
+				t.Errorf("valid=%v samples=%x", ok, samples)
+			}
+			if _, err := FinalizePCM16(in); (err == nil) != tc.valid {
+				t.Errorf("finalized with error %v", err)
+			}
+		})
+	}
+}
+
+func TestPCM16RejectsInconsistentFormat(t *testing.T) {
+	good := []byte("RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00" +
+		"\x80\x3e\x00\x00\x00\x7d\x00\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x42\x00")
+	for _, off := range []int{28, 32} {
+		b := bytes.Clone(good)
+		b[off]++
+		if _, _, _, ok := PCM16(b); ok {
+			t.Errorf("accepted inconsistent PCM byte rate or block alignment at offset %d", off)
+		}
+	}
+}

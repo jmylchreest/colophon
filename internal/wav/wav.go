@@ -11,6 +11,9 @@ import (
 // PCM16 locates interleaved little-endian samples, skipping optional RIFF chunks.
 func PCM16(b []byte) (samples []byte, rate, channels int, ok bool) {
 	samples, rate, channels, _, ok = parsePCM16(b)
+	if !ok {
+		return nil, 0, 0, false
+	}
 	return
 }
 
@@ -57,7 +60,17 @@ func parsePCM16(b []byte) (samples []byte, rate, channels, sizeOffset int, ok bo
 	if size := le.Uint32(b[4:]); !streamRIFFSize(size) && uint64(size) != uint64(total-8) {
 		return
 	}
-	for b = b[12:]; len(b) >= 8; {
+	// Validate the whole RIFF before exposing samples. An undersized data
+	// chunk can otherwise turn a long recording into a valid short clip.
+	for b = b[12:]; len(b) > 0; {
+		if len(b) < 8 {
+			return
+		}
+		for _, c := range b[:4] {
+			if c < ' ' || c > '~' {
+				return
+			}
+		}
 		id := string(b[:4])
 		size := le.Uint32(b[4:])
 		b = b[8:]
@@ -70,7 +83,7 @@ func parsePCM16(b []byte) (samples []byte, rate, channels, sizeOffset int, ok bo
 		}
 		switch id {
 		case "fmt ":
-			if n < 16 || le.Uint16(b[14:]) != 16 {
+			if rate != 0 || n < 16 || le.Uint16(b[14:]) != 16 {
 				return
 			}
 			// WAVE_FORMAT_EXTENSIBLE identifies PCM by its subformat GUID.
@@ -80,16 +93,24 @@ func parsePCM16(b []byte) (samples []byte, rate, channels, sizeOffset int, ok bo
 			}
 			channels = int(le.Uint16(b[2:]))
 			rate = int(le.Uint32(b[4:]))
-		case "data":
-			if rate <= 0 || channels == 0 || n == 0 || n%(channels*2) != 0 {
+			if channels == 0 || rate <= 0 || int(le.Uint16(b[12:])) != channels*2 ||
+				uint64(le.Uint32(b[8:])) != uint64(rate)*uint64(channels)*2 {
 				return
 			}
-			return b[:n], rate, channels, total - len(b) - 4, true
+		case "data":
+			if samples != nil || rate <= 0 || n == 0 || n%(channels*2) != 0 {
+				return
+			}
+			samples, sizeOffset = b[:n], total-len(b)-4
 		}
 		b = b[n:]
-		if n%2 == 1 && len(b) > 0 {
+		if n%2 == 1 {
+			if len(b) == 0 {
+				return
+			}
 			b = b[1:]
 		}
 	}
+	ok = samples != nil
 	return
 }

@@ -17,6 +17,7 @@ require (
 )
 
 require (
+	github.com/gen2brain/mp3 v0.1.2
 	github.com/jmylchreest/indicis/go v0.0.5
 	github.com/pion/opus v0.2.0
 )

@@ -23,7 +23,7 @@ func ReadOggOpus(b []byte, visit func([]int16)) (preSkip uint16, end uint64, ok 
 		return 0, 0, false
 	}
 	tags, _, err := r.ParseNextPacket()
-	if err != nil || len(tags) < 16 || string(tags[:8]) != "OpusTags" {
+	if err != nil || !validOpusTags(tags) {
 		return 0, 0, false
 	}
 	const rate = 48000
@@ -72,6 +72,38 @@ func ReadOggOpus(b []byte, visit func([]int16)) (preSkip uint16, end uint64, ok 
 	}
 }
 
+// RFC 7845 §5.2 allows padding after the comment list. Check every
+// declared string against the packet before skipping it, without allocating.
+func validOpusTags(b []byte) bool {
+	if len(b) < 16 || string(b[:8]) != "OpusTags" {
+		return false
+	}
+	b = b[8:]
+	skipString := func() bool {
+		if len(b) < 4 {
+			return false
+		}
+		n := binary.LittleEndian.Uint32(b)
+		b = b[4:]
+		if uint64(n) > uint64(len(b)) {
+			return false
+		}
+		b = b[n:]
+		return true
+	}
+	if !skipString() || len(b) < 4 { // vendor and comment count
+		return false
+	}
+	count := binary.LittleEndian.Uint32(b)
+	b = b[4:]
+	for range count {
+		if !skipString() {
+			return false
+		}
+	}
+	return true
+}
+
 // Pion checks page CRCs but tolerates gaps in live streams. A cached reading
 // must contain every page of a single logical stream, including continuations.
 func continuousOgg(b []byte) bool {
@@ -81,6 +113,7 @@ func continuousOgg(b []byte) bool {
 		eos       = 4
 	)
 	var serial uint32
+	var tagsDone bool
 	want := byte(bos)
 	for seq := uint32(0); len(b) >= 27; seq++ {
 		if string(b[:4]) != "OggS" || b[4] != 0 || b[5]&^eos != want {
@@ -97,8 +130,30 @@ func continuousOgg(b []byte) bool {
 			return false
 		}
 		segments := b[27:size]
+		complete := 0
 		for _, n := range segments {
 			size += int(n)
+			if n < 255 {
+				complete++
+			}
+		}
+		// RFC 7845 §§3–4 require OpusHead alone on page zero.
+		// OpusTags may span pages but must end on a page boundary.
+		granule := binary.LittleEndian.Uint64(b[6:])
+		switch {
+		case seq == 0:
+			if len(segments) != 1 || segments[0] != 19 || granule != 0 {
+				return false
+			}
+		case complete == 0:
+			if granule != math.MaxUint64 {
+				return false
+			}
+		case !tagsDone:
+			if complete != 1 || segments[len(segments)-1] == 255 || granule != 0 {
+				return false
+			}
+			tagsDone = true
 		}
 		want = 0
 		if segments[len(segments)-1] == 255 {

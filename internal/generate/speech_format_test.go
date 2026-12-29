@@ -81,8 +81,11 @@ func TestRawPCMWithADTSLikePrefix(t *testing.T) {
 
 	// Two 16 kHz AAC silence frames have an even byte count like PCM.
 	adts := []byte{0xff, 0xf1, 0x60, 0x40, 0x01, 0x7f, 0xfc, 0x00, 0x00, 0x20, 0x07}
-	if err := ValidateSpeechAudio("raw", bytes.Repeat(adts, 2)); err == nil {
-		t.Fatal("accepted ADTS as PCM")
+	aac := bytes.Repeat(adts, 2)
+	for _, b := range [][]byte{aac, aac[:len(aac)-2]} {
+		if err := ValidateSpeechAudio("raw", b); err == nil {
+			t.Fatalf("accepted %d bytes of AAC as PCM", len(b))
+		}
 	}
 }
 
@@ -167,5 +170,37 @@ func TestMP3StreamCounts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTaglessMP3Validation(t *testing.T) {
+	// Even-length MPEG-1 silence frames also look like complete PCM samples.
+	frame := make([]byte, 384)
+	copy(frame, []byte{0xff, 0xfb, 0x94, 0})
+	clip := bytes.Repeat(frame, 3)
+	if err := ValidateSpeechAudio("mp3", clip); err != nil {
+		t.Fatal(err)
+	}
+	for _, cut := range []int{2, 384 - 2} {
+		for _, format := range []string{"raw", "mp3"} {
+			if err := ValidateSpeechAudio(format, clip[:len(clip)-cut]); err == nil {
+				t.Errorf("treated a tagless MP3 missing %d bytes as %s", cut, format)
+			}
+		}
+	}
+	// A PCM sample can resemble an MP3 header. Rejecting it requires a
+	// second header at the expected offset or a complete single frame.
+	pcm := make([]byte, 16000)
+	copy(pcm, frame[:4])
+	if err := ValidateSpeechAudio("raw", pcm); err != nil {
+		t.Fatalf("rejected valid PCM: %v", err)
+	}
+	for i := range 3 {
+		damaged := bytes.Clone(clip)
+		body := damaged[i*len(frame)+4 : (i+1)*len(frame)]
+		copy(body, bytes.Repeat([]byte{0xff}, len(body)))
+		if err := ValidateSpeechAudio("mp3", damaged); err == nil {
+			t.Errorf("accepted malformed MPEG payload in frame %d", i)
+		}
 	}
 }

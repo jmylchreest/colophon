@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gen2brain/mp3"
+
 	"github.com/jmylchreest/colophon/internal/wav"
 )
 
@@ -86,14 +88,9 @@ func ValidateSpeechAudio(source string, b []byte) error {
 	}
 	switch source {
 	case "raw":
-		// A frame-aligned but truncated MP3 is still encoded audio.
-		var mp3 bool
-		if b[0] == 0xff {
-			mp3, _ = inspectMP3(b)
-		}
 		if len(b)%2 != 0 || bytes.HasPrefix(b, []byte("RIFF")) || bytes.HasPrefix(b, []byte("OggS")) ||
 			bytes.HasPrefix(b, []byte("ID3")) || bytes.HasPrefix(b, []byte("fLaC")) || bytes.HasPrefix(b, []byte{0x1a, 0x45, 0xdf, 0xa3}) ||
-			(len(b) >= 8 && string(b[4:8]) == "ftyp") || validADTS(b) || mp3 {
+			(len(b) >= 8 && string(b[4:8]) == "ftyp") || hasADTSFrames(b) || hasMP3Frames(b) {
 			return fmt.Errorf("expected mono 16-bit PCM, got an incomplete sample or encoded audio")
 		}
 		body := bytes.TrimSpace(b)
@@ -106,7 +103,7 @@ func ValidateSpeechAudio(source string, b []byte) error {
 			return fmt.Errorf("expected a complete mono or stereo 16-bit PCM WAV (8–192 kHz)")
 		}
 	case "mp3":
-		if _, complete := inspectMP3(b); !complete {
+		if !validMP3(b) {
 			return fmt.Errorf("expected complete MP3 audio frames")
 		}
 	case "ogg":
@@ -119,39 +116,52 @@ func ValidateSpeechAudio(source string, b []byte) error {
 	return nil
 }
 
-// PCM samples can resemble an AAC header. Require the declared ADTS frame
-// lengths to account for the entire response before rejecting it.
-func validADTS(b []byte) bool {
-	for {
+// Raw samples can resemble a sync word. Require an entire frame or a
+// second sync at the expected offset, even if a later frame is cut short.
+func hasADTSFrames(b []byte) bool {
+	frameSize := func(b []byte) int {
 		if len(b) < 7 || b[0] != 0xff || b[1]&0xf6 != 0xf0 || (b[2]>>2)&15 >= 13 {
-			return false
+			return 0
 		}
 		header := 7
 		if b[1]&1 == 0 {
 			header += 2 // CRC
 		}
 		size := int(b[3]&3)<<11 | int(b[4])<<3 | int(b[5]>>5)
-		if size <= header || size > len(b) {
-			return false
+		if size <= header {
+			return 0
 		}
-		if size == len(b) {
-			return true
-		}
-		b = b[size:]
+		return size
 	}
+	n := frameSize(b)
+	return n > 0 && n <= len(b) && (n == len(b) || frameSize(b[n:]) > 0)
 }
 
-// inspectMP3 distinguishes an MPEG Layer III frame sequence from a complete
-// recording. A provider can truncate a file exactly at a frame boundary.
-func inspectMP3(b []byte) (framed, complete bool) {
+func hasMP3Frames(b []byte) bool {
+	h, err := mp3.ParseHeader(b)
+	if err != nil || h.Layer != 3 || h.Length == 0 || h.Length > len(b) {
+		return false
+	}
+	rest := b[h.Length:]
+	if len(rest) == 0 || len(rest) == 128 && string(rest[:3]) == "TAG" {
+		return true
+	}
+	if len(rest) < 4 {
+		return rest[0] == 0xff
+	}
+	next, err := mp3.ParseHeader(rest)
+	return err == nil && next.Layer == 3 && next.SampleRate == h.SampleRate
+}
+
+func validMP3(b []byte) bool {
 	if bytes.HasPrefix(b, []byte("ID3")) {
 		if len(b) < 10 {
-			return false, false
+			return false
 		}
 		size := 10
 		for i, v := range b[6:10] {
 			if v >= 128 {
-				return false, false
+				return false
 			}
 			size += int(v) << (7 * (3 - i))
 		}
@@ -159,47 +169,37 @@ func inspectMP3(b []byte) (framed, complete bool) {
 			size += 10
 		}
 		if size > len(b) {
-			return false, false
+			return false
 		}
 		b = b[size:]
 	}
+	// Keep the bit reservoir between frames. Decode exact boundaries
+	// because a resynchronising reader could silently skip bad frames.
+	dec := mp3.NewDecoder()
+	var pcm []float32
 	var first []byte
-	var frames, size int
+	var frames, size, sampleRate int
 	for len(b) > 0 {
-		if len(b) < 4 || b[0] != 0xff || b[1]&0xe6 != 0xe2 {
-			return false, false
+		h, err := mp3.ParseHeader(b)
+		if err != nil || h.Layer != 3 || h.Length == 0 || h.Length > len(b) {
+			return false
 		}
-		version, idx, rate := b[1]>>3&3, b[2]>>4, b[2]>>2&3
-		if version == 1 || idx == 0 || idx == 15 || rate == 3 {
-			return false, false
-		}
-		hz := [...]int{44100, 48000, 32000}[rate]
-		kbps := [...]int{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320}[idx]
-		if version != 3 {
-			kbps = [...]int{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160}[idx]
-			// MPEG-2 halves both the sample rate and the samples per frame.
-			if version == 0 {
-				hz /= 2
-			}
-		}
-		n := 144000*kbps/hz + int(b[2]>>1&1)
-		if n > len(b) {
-			return false, false
-		}
+		frame := b[:h.Length]
 		if frames == 0 {
-			first = b[:n]
+			first, sampleRate = frame, h.SampleRate
+		}
+		pcm, err = dec.DecodeFrame(pcm[:0], frame)
+		if err != nil || len(pcm) != h.Samples*h.Channels || h.SampleRate != sampleRate {
+			return false
 		}
 		frames++
-		size += n
-		b = b[n:]
+		size += h.Length
+		b = b[h.Length:]
 		if len(b) == 128 && string(b[:3]) == "TAG" {
 			break
 		}
 	}
-	if frames == 0 {
-		return false, false
-	}
-	return true, completeMP3(first, frames, size)
+	return frames != 0 && completeMP3(first, frames, size)
 }
 
 // Xing and Info put the stream size (including the header frame) and the

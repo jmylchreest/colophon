@@ -158,14 +158,18 @@ func oggCRC(b []byte) uint32 {
 	return crc
 }
 
+// The converter and migration verifier must round to the same 48 kHz clock.
+func opusSampleCount(n, srcRate int) int {
+	return max(1, int((int64(n)*opusSampleRate+int64(srcRate)/2)/int64(srcRate)))
+}
+
 // resampleTo48k uses the exact source clock for each output sample. Rounding
 // the ratio to an integer changes both pitch and duration for common Piper rates.
 func resampleTo48k(src []int16, srcRate int) []int16 {
 	if srcRate == opusSampleRate {
 		return src
 	}
-	n := (int64(len(src))*opusSampleRate + int64(srcRate)/2) / int64(srcRate)
-	dst := make([]int16, max(1, n))
+	dst := make([]int16, opusSampleCount(len(src), srcRate))
 	// A 960-phase table covers common rates exactly (including 22.05 and
 	// 44.1 kHz). Calculate only the phases the source rate actually needs.
 	const phases = 960

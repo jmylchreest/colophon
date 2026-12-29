@@ -211,3 +211,42 @@ func TestElevenLabsPCMParameters(t *testing.T) {
 		})
 	}
 }
+
+func TestCloudSpeechRejectsPartialResponses(t *testing.T) {
+	for _, driver := range []string{driverElevenLabs, driverMiniMax} {
+		for _, tc := range []struct {
+			code         int
+			contentRange string
+		}{
+			{http.StatusPartialContent, "bytes 0-3/32000"},
+			{http.StatusPartialContent, ""},
+			{http.StatusOK, "bytes 0-3/32000"},
+			{http.StatusOK, "bytes */32000"},
+		} {
+			t.Run(fmt.Sprintf("%s/%d/%s", driver, tc.code, tc.contentRange), func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tc.contentRange != "" {
+						w.Header().Set("Content-Range", tc.contentRange)
+					}
+					w.Header().Set("Content-Type", "application/octet-stream")
+					w.WriteHeader(tc.code)
+					if driver == driverMiniMax {
+						fmt.Fprint(w, `{"data":{"audio":"01020304"}}`)
+					} else {
+						w.Write([]byte{1, 2, 3, 4})
+					}
+				}))
+				defer srv.Close()
+				settings := SpeechSettings{Driver: driver, BaseURL: srv.URL, APIKey: "test", Source: "raw"}
+				gen, err := NewSpeech(settings)
+				if err != nil {
+					t.Fatal(err)
+				}
+				res, err := gen.Generate(t.Context(), SpeechRequest{Text: "hello"})
+				if err == nil || len(res.Bytes) != 0 {
+					t.Errorf("accepted a partial response: got %d bytes, %v", len(res.Bytes), err)
+				}
+			})
+		}
+	}
+}

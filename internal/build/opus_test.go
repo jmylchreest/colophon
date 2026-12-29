@@ -2,6 +2,7 @@ package build
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"testing"
@@ -227,5 +228,46 @@ func TestOpusSinglePageCroppedStart(t *testing.T) {
 	}
 	if got, want := len(decodeOpus(clip)), 2*opusFrameSamples-opusPreSkip; got != want {
 		t.Fatalf("cropped recording has %d samples, want %d", got, want)
+	}
+}
+
+func TestOggOpusHeaderPages(t *testing.T) {
+	head, tags, silence := opusHead(48000), opusTags("test"), []byte{0xf8, 0xff, 0xfe}
+	bos := oggPage(42, 0, 2, 0, [][]byte{head})
+	end := oggPage(42, 2, 4, 960, [][]byte{silence})
+	tagPage := func(payload []byte) []byte {
+		return oggPage(42, 1, 0, 0, [][]byte{payload})
+	}
+	for _, tc := range []struct {
+		name  string
+		pages [][]byte
+	}{
+		{"combined headers", [][]byte{oggPage(42, 0, 2, 0, [][]byte{head, tags}), oggPage(42, 1, 4, 960, [][]byte{silence})}},
+		{"audio on tag page", [][]byte{bos, oggPage(42, 1, 4, 960, [][]byte{tags, silence})}},
+		{"bad head granule", [][]byte{oggPage(42, 0, 2, 1, [][]byte{head}), tagPage(tags), end}},
+		{"bad tag granule", [][]byte{bos, oggPage(42, 1, 0, 1, [][]byte{tags}), end}},
+		{"vendor overflow", [][]byte{bos, tagPage([]byte("OpusTags\xff\xff\xff\xffinvalid!")), end}},
+		{"missing count", [][]byte{bos, tagPage(tags[:len(tags)-1]), end}},
+		{"missing comment", [][]byte{bos, tagPage([]byte("OpusTags\x00\x00\x00\x00\x01\x00\x00\x00")), end}},
+		{"truncated comment", [][]byte{bos, tagPage([]byte("OpusTags\x00\x00\x00\x00\x01\x00\x00\x00\x04\x00\x00\x00ab")), end}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := generate.ValidateSpeechAudio("ogg", bytes.Join(tc.pages, nil)); err == nil {
+				t.Fatal("accepted malformed Ogg headers")
+			}
+		})
+	}
+	// A comment may cross a page boundary. Split after one full lacing
+	// segment and remove the zero-length terminator from the first page.
+	tags = opusTags(string(bytes.Repeat([]byte("X"), 320)))
+	part := tagPage(tags[:255])
+	part = append(part[:28], part[29:]...)
+	part[26] = 1
+	binary.LittleEndian.PutUint64(part[6:], math.MaxUint64)
+	clear(part[22:26])
+	binary.LittleEndian.PutUint32(part[22:], oggCRC(part))
+	clip := bytes.Join([][]byte{bos, part, oggPage(42, 2, 1, 0, [][]byte{tags[255:]}), oggPage(42, 3, 4, 960, [][]byte{silence})}, nil)
+	if err := generate.ValidateSpeechAudio("ogg", clip); err != nil {
+		t.Fatalf("rejected a continued tag packet: %v", err)
 	}
 }
