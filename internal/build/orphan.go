@@ -28,6 +28,10 @@ func OrphanedGenerated(cfg *config.Config) ([]string, error) {
 		return nil, nil
 	}
 
+	if _, err := speechCacheProfiles(cfg.Generation.Speech); err != nil {
+		return nil, err
+	}
+
 	tmp, err := os.MkdirTemp("", "colophon-orphan-")
 	if err != nil {
 		return nil, err

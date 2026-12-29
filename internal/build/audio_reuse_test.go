@@ -13,6 +13,11 @@ import (
 	"github.com/jmylchreest/colophon/internal/retry"
 )
 
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
+
 func mustWrite(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
@@ -63,7 +68,7 @@ func TestProduceReusePolicy(t *testing.T) {
 	// reuse:content — reuse regardless of the recorded renderer.
 	ar2, j2 := newTTSResolver(t, true)
 	j2.rs.reuseContent = true
-	mustWrite(t, j2.cache, "CACHEDWAV")
+	mustWrite(t, j2.cache, string(wavBytes()))
 	mustWrite(t, j2.cache+".json", `{"provider":"x","model":"y","voice":"z"}`)
 	fake2 := &fakeSpeech{audio: []byte("x")}
 	withSpeechGen(j2.rs, fake2)
@@ -71,7 +76,7 @@ func TestProduceReusePolicy(t *testing.T) {
 	if fake2.calls != 0 {
 		t.Errorf("content: want reuse, calls=%d", fake2.calls)
 	}
-	if string(out2.bytes) != "CACHEDWAV" {
+	if string(out2.bytes) != string(wavBytes()) {
 		t.Errorf("want cached bytes, got %q", out2.bytes)
 	}
 }
@@ -80,14 +85,14 @@ func TestProduceMigration(t *testing.T) {
 	ar, j := newTTSResolver(t, true)
 	j.rs.provider = "minimax"
 	j.legacy = filepath.Join(j.rs.cacheDir, "legacy.wav") // pre-content-naming clip
-	mustWrite(t, j.legacy, "LEGACYWAV")
+	mustWrite(t, j.legacy, string(wavBytes()))
 	fake := &fakeSpeech{audio: []byte("x")}
 	withSpeechGen(j.rs, fake)
 	out := ar.produce(j, time.Unix(0, 0))
 	if fake.calls != 0 {
 		t.Errorf("migration: want adopt without re-render, calls=%d", fake.calls)
 	}
-	if string(out.bytes) != "LEGACYWAV" {
+	if string(out.bytes) != string(wavBytes()) {
 		t.Errorf("want legacy bytes, got %q", out.bytes)
 	}
 	if !fileExists(j.cache) {
@@ -117,10 +122,10 @@ func (throttledSpeech) Generate(context.Context, generate.SpeechRequest) (genera
 func TestThrottledSpeechKeepsUntimedReading(t *testing.T) {
 	ar, j := newTTSResolver(t, true)
 	j.untimedCache = filepath.Join(j.rs.cacheDir, "untimed.wav")
-	mustWrite(t, j.untimedCache, "previous reading")
+	mustWrite(t, j.untimedCache, string(wavBytes()))
 	withSpeechGen(j.rs, throttledSpeech{})
 	out := ar.produce(j, time.Now())
-	if string(out.bytes) != "previous reading" || j.publishedPath != genOutDir+"/untimed.wav" || j.size != 16 || fileExists(j.cache) {
+	if string(out.bytes) != string(wavBytes()) || j.publishedPath != genOutDir+"/untimed.wav" || j.size != int64(len(wavBytes())) || fileExists(j.cache) {
 		t.Fatalf("fallback: %+v, job: %+v", out, j)
 	}
 	ar.jobs = map[string]*audioJob{j.outPath: j}

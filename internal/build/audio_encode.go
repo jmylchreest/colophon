@@ -1,15 +1,49 @@
 package build
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"fmt"
 
-// ttsOutputExt and ttsOutputMIME are the delivery format for generated speech: WAV. It is
-// lossless, universally browser-playable, and needs no encoder dependency — the provider
-// returns raw PCM and we wrap it here. The player derives the waveform from this audio in
-// the browser (see assets/player.js), so no peaks are precomputed server-side.
-const (
-	ttsOutputExt  = ".wav"
-	ttsOutputMIME = "audio/wav"
+	"github.com/jmylchreest/colophon/internal/generate"
+	"github.com/jmylchreest/colophon/internal/wav"
 )
+
+// prepareSpeech keeps compressed recordings intact. The path is chosen before
+// synthesis, so a different container must never be written under that URL.
+func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) ([]byte, []float64, error) {
+	if err := generate.ValidateSpeechAudio(res.Source, res.Bytes); err != nil {
+		return nil, nil, err
+	}
+	target := settings.DeliveryFormat()
+	if res.Source == "ogg" || res.Source == "mp3" {
+		if res.Source != target {
+			return nil, nil, fmt.Errorf("received %s for %s output", res.Source, target)
+		}
+		if res.Source == "ogg" {
+			peaks, _ := peaksFromOgg(res.Bytes)
+			return res.Bytes, peaks, nil
+		}
+		return res.Bytes, nil, nil
+	}
+	if settings.Source == "mp3" || (settings.Source == "ogg" && settings.Output == "source") {
+		return nil, nil, fmt.Errorf("expected original %s, received %s", settings.Source, res.Source)
+	}
+	var samples []int16
+	rate := res.SampleRate
+	if res.Source == "wav" {
+		data, hz, channels, _ := wav.PCM16(res.Bytes)
+		rate = hz
+		samples = wavSamples(data, channels)
+	} else {
+		samples = pcmToSamples(res.Bytes)
+	}
+	peaks, _ := peaksFromSamples(samples)
+	if res.Source == "wav" && target == "wav" {
+		return res.Bytes, peaks, nil
+	}
+	audio, err := encodePCM(settings, samples, rate)
+	return audio, peaks, err
+}
 
 // pcmToSamples interprets b as a stream of mono 16-bit little-endian signed PCM samples.
 func pcmToSamples(b []byte) []int16 {
@@ -18,6 +52,20 @@ func pcmToSamples(b []byte) []int16 {
 		s[i] = int16(binary.LittleEndian.Uint16(b[i*2:]))
 	}
 	return s
+}
+
+func encodePCM(settings generate.SpeechSettings, samples []int16, sampleRate int) ([]byte, error) {
+	if len(samples) == 0 || sampleRate < 8000 || sampleRate > 192000 {
+		return nil, fmt.Errorf("invalid PCM input (%d samples at %d Hz)", len(samples), sampleRate)
+	}
+	switch settings.DeliveryFormat() {
+	case "ogg":
+		return encodeOpus(samples, sampleRate)
+	case "wav":
+		return encodeWAV(samples, sampleRate), nil
+	default:
+		return nil, fmt.Errorf("cannot encode PCM as %q", settings.DeliveryFormat())
+	}
 }
 
 // encodeWAV wraps mono 16-bit PCM samples in a minimal RIFF/WAV container.
@@ -29,13 +77,13 @@ func encodeWAV(samples []int16, sampleRate int) []byte {
 	copy(buf[0:], "RIFF")
 	put32(4, uint32(36+dataBytes))
 	copy(buf[8:], "WAVEfmt ")
-	put32(16, 16) // fmt chunk size
-	put16(20, 1)  // PCM
-	put16(22, 1)  // mono
+	put32(16, 16)
+	put16(20, 1)
+	put16(22, 1)
 	put32(24, uint32(sampleRate))
-	put32(28, uint32(sampleRate*2)) // byte rate = sampleRate × channels × bytesPerSample
-	put16(32, 2)                    // block align = channels × bytesPerSample
-	put16(34, 16)                   // bits per sample
+	put32(28, uint32(sampleRate*2))
+	put16(32, 2)
+	put16(34, 16)
 	copy(buf[36:], "data")
 	put32(40, uint32(dataBytes))
 	for i, s := range samples {

@@ -32,12 +32,14 @@ func (g Generation) Active() bool { return g.Enabled == nil || *g.Enabled }
 // line of narration to piper-tts or piper on stdin and reads a temporary WAV.
 // Voice, when set, is the numeric speaker ID. The command provider runs
 // colophon-speech with the narration on stdin, Model in COLOPHON_MODEL and
-// Voice in COLOPHON_VOICE. It expects a mono 16-bit PCM WAV on stdout.
+// Voice in COLOPHON_VOICE. It receives COLOPHON_SOURCE and writes audio to stdout.
 type SpeechGen struct {
 	Enabled   *bool  `yaml:"enabled,omitempty"`    // per-modality guard + per-post audio default; nil/true → on
 	Provider  string `yaml:"provider,omitempty"`   // minimax | elevenlabs | piper | command
 	Model     string `yaml:"model,omitempty"`      // overrides the profile default
 	Voice     string `yaml:"voice,omitempty"`      // default voice id
+	Source    string `yaml:"source,omitempty"`     // wav (default), raw, ogg or mp3
+	Output    string `yaml:"output,omitempty"`     // ogg (default for PCM), wav or source
 	OutputDir string `yaml:"output_dir,omitempty"` // cache dir; default content/assets/generated
 	// PronunciationDict applies pronunciation dictionaries to generated readings, per language.
 	// Each ref is either a built-in name shipped under contrib (e.g. "en_GB", "es_ES") or a path
@@ -357,6 +359,8 @@ func mergeSpeechGen(base, ov SpeechGen) SpeechGen {
 	out.Provider = pick(ov.Provider, base.Provider)
 	out.Model = pick(ov.Model, base.Model)
 	out.Voice = pick(ov.Voice, base.Voice)
+	out.Source = pick(ov.Source, base.Source)
+	out.Output = pick(ov.Output, base.Output)
 	out.OutputDir = pick(ov.OutputDir, base.OutputDir)
 	out.PronunciationDict = PronunciationDicts(mergeStrMap(base.PronunciationDict, ov.PronunciationDict))
 	out.Reuse = pick(ov.Reuse, base.Reuse)

@@ -20,18 +20,18 @@ type fakeSpeech struct {
 
 func (f *fakeSpeech) Generate(_ context.Context, _ generate.SpeechRequest) (generate.SpeechResult, error) {
 	f.calls++
-	return generate.SpeechResult{Bytes: f.audio, MIME: "audio/L16", SampleRate: 16000}, nil
+	return generate.SpeechResult{Bytes: f.audio, MIME: "audio/L16", SampleRate: 16000, Source: "raw"}, nil
 }
 
 func newTTSResolver(t *testing.T, generateAI bool) (*audioResolver, *audioJob) {
 	t.Helper()
 	dir := t.TempDir()
-	rs := &resolvedSpeech{settings: generate.SpeechSettings{Model: "m1"}, cacheDir: dir, gens: map[string]*dictGen{}}
+	rs := &resolvedSpeech{settings: generate.SpeechSettings{Model: "m1", Source: "raw", Output: "wav"}, cacheDir: dir, gens: map[string]*dictGen{}}
 	ar := &audioResolver{generateAI: generateAI, profiles: map[string]*resolvedSpeech{"default": rs}}
 	j := &audioJob{
-		kind: "tts", outPath: genOutDir + "/clip" + ttsOutputExt, mime: ttsOutputMIME,
+		kind: "tts", outPath: genOutDir + "/clip.wav", mime: "audio/wav",
 		req:   generate.SpeechRequest{Text: "hello world", Voice: "v1", Model: "m1"},
-		cache: filepath.Join(dir, "clip"+ttsOutputExt),
+		cache: filepath.Join(dir, "clip.wav"),
 		rs:    rs,
 	}
 	return ar, j
@@ -87,7 +87,7 @@ func TestGenerateSingleRender(t *testing.T) {
 // surfaces them (read-compat), with no provider call.
 func TestCacheHitReadsLegacyPeaks(t *testing.T) {
 	ar, j := newTTSResolver(t, true)
-	if err := os.WriteFile(j.cache, []byte("CACHEDWAV"), 0o644); err != nil {
+	if err := os.WriteFile(j.cache, wavBytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(j.cache+".json", []byte(`{"voice":"v1","peaks":[0.1,0.9,0.4]}`), 0o644); err != nil {
@@ -97,7 +97,7 @@ func TestCacheHitReadsLegacyPeaks(t *testing.T) {
 	withSpeechGen(j.rs, fake)
 
 	out := ar.produce(j, time.Unix(0, 0))
-	if string(out.bytes) != "CACHEDWAV" {
+	if string(out.bytes) != string(wavBytes()) {
 		t.Fatalf("must reuse cached audio; got %q", out.bytes)
 	}
 	if fake.calls != 0 {

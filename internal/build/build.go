@@ -414,6 +414,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 			pages[i].AudioBytes = sz
 			if selected := ar.jobs[pages[i].AudioOut].publishedPath; selected != "" {
 				pages[i].AudioOut = selected
+				pages[i].AudioType = audioMIMEByExt(selected)
 				pages[i].Audio, pages[i].AudioAbs = ar.urlFor(selected)
 			}
 		} else {

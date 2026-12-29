@@ -63,9 +63,12 @@ func postJSON(ctx context.Context, url string, headers map[string]string, body, 
 		return retry.FromDoErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	data, _ := io.ReadAll(resp.Body)
+	data, readErr := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return retry.FromStatus(resp.StatusCode, retry.RetryAfter(resp.Header), fmt.Errorf("%s: %s", resp.Status, truncate(data, 400)))
+	}
+	if readErr != nil {
+		return readErr
 	}
 	if err := json.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("decode response: %w (body: %s)", err, truncate(data, 200))
@@ -76,14 +79,14 @@ func postJSON(ctx context.Context, url string, headers map[string]string, body, 
 // postRaw sends body as JSON to url and returns the raw response bytes, for endpoints whose
 // success body is binary (e.g. audio) rather than JSON. A non-2xx status returns an error
 // carrying the (usually JSON) error body, classified for retry/backoff.
-func postRaw(ctx context.Context, url string, headers map[string]string, body any) ([]byte, error) {
+func postRaw(ctx context.Context, url string, headers map[string]string, body any) ([]byte, string, error) {
 	buf, err := json.Marshal(body)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(buf))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range headers {
@@ -91,14 +94,14 @@ func postRaw(ctx context.Context, url string, headers map[string]string, body an
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, retry.FromDoErr(err)
+		return nil, "", retry.FromDoErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	data, _ := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, retry.FromStatus(resp.StatusCode, retry.RetryAfter(resp.Header), fmt.Errorf("%s: %s", resp.Status, truncate(data, 400)))
+		return nil, "", retry.FromStatus(resp.StatusCode, retry.RetryAfter(resp.Header), fmt.Errorf("%s: %s", resp.Status, truncate(data, 400)))
 	}
-	return data, nil
+	return data, resp.Header.Get("Content-Type"), err
 }
 
 // getJSON GETs url with the given headers and decodes the JSON response into out.

@@ -180,7 +180,7 @@ and exit nonzero on failure. Colophon stops a request after 30 minutes.
 
 | Executable | Input | Extra environment variable | Output |
 |---|---|---|---|
-| `colophon-speech` | Narration | `COLOPHON_VOICE` carries the resolved voice | Complete mono 16-bit PCM WAV |
+| `colophon-speech` | Narration | `COLOPHON_VOICE` carries the voice and `COLOPHON_SOURCE` the requested container | 16-bit PCM WAV by default, Ogg Opus or MP3 when requested |
 | `colophon-image` | Prompt followed by the house style, separated by a blank line | `COLOPHON_PARAMS` carries merged settings as JSON, e.g. `{"aspect":"16:9"}` | One PNG or JPEG |
 
 For example, save this as `colophon-speech` and make it executable to use eSpeak.
@@ -715,6 +715,8 @@ generation:
     voice: "English_Graceful_Lady"
 ```
 
+Readings default to Ogg Opus. Set `generation.speech.output` to `wav` to keep WAV delivery. The [speech format guide](text-to-speech.md#choose-a-recording-format) explains how to request native Opus or MP3 and reuse cached readings.
+
 Authors/personas can carry a default voice (e.g. a cloned voice id):
 
 ```yaml
@@ -727,7 +729,7 @@ voice: "English_Graceful_Lady"
 Themes get `has_audio` (bool) and `audio` (URL) to render a player or filter audio posts. The
 press theme shows a themed play/pause + **scrubbable waveform** player under the byline.
 
-Colophon calculates waveform peaks from the generated audio during the build. For a recorded WAV file, it can read the samples directly. For an MP3, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
+Colophon calculates waveform peaks from PCM or decodable Ogg Opus during the build. For a recorded WAV file, it can read the samples directly. For a recorded MP3 or Ogg, you can supply a file such as `episode.mp3.json` beside the recording with values between zero and one.
 
 ```json
 {"peaks":[0.1,0.7,0.4,0.2]}

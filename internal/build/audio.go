@@ -87,7 +87,8 @@ type audioJob struct {
 	priorTimingCaches []string        // same post rendered with the previous heading and paragraph timing
 	untimedCache      string          // same transcript and pronunciation, before timed pauses
 	publishedPath     string          // selected fallback URL, when different from the requested clip
-	legacy            string          // tts: pre-split single-hash cache path, adopted on migration if present
+	legacy            string          // tts: pre-split single-hash cache path (legacy WAV), adopted on migration if present
+	legacyOgg         string          // tts: pre-split single-hash cache path (legacy Ogg, if already converted)
 	rs                *resolvedSpeech // tts: the resolved speech profile that renders this clip
 	dict              string          // tts: pronunciation dict ref for this post's language ("" = none)
 	force             bool            // tts: re-render even if cache exists (--regenerate)
@@ -318,15 +319,18 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 	// across provider/model/voice changes; the renderer is recorded in the sidecar, and reuse
 	// policy decides whether a renderer change re-renders the single content-named file.
 	content := generate.SpeechContentStem(label, text, pron)
-	outPath = genOutDir + "/" + content + ttsOutputExt
-	mime = ttsOutputMIME
+	ext := "." + rs.settings.DeliveryFormat()
+	outPath = genOutDir + "/" + content + ext
+	mime = generate.SourceMIME(rs.settings.DeliveryFormat())
 	if _, seen := ar.jobs[outPath]; !seen {
+		legacy := filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron))
 		ar.jobs[outPath] = &audioJob{
 			kind: "tts", outPath: outPath, mime: mime, rs: rs, dict: dictRef,
-			req:    generate.SpeechRequest{Text: text, Voice: voice, Model: rs.settings.Model, Pronunciation: pron},
-			cache:  filepath.Join(rs.cacheDir, content+ttsOutputExt),
-			legacy: filepath.Join(rs.cacheDir, generate.SpeechStem(rs.provider, rs.settings.Model, voice, label, text, pron)+ttsOutputExt),
-			force:  ar.regenerate,
+			req:       generate.SpeechRequest{Text: text, Voice: voice, Model: rs.settings.Model, Pronunciation: pron},
+			cache:     filepath.Join(rs.cacheDir, content+ext),
+			legacy:    legacy + ".wav",
+			legacyOgg: legacy + ".ogg",
+			force:     ar.regenerate,
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
 			for _, timing := range []speechTiming{previousProfileTiming(rs.settings.Transcript.Pauses), previousNarrationTiming} {
@@ -334,20 +338,15 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 				prior = generate.NormalizeSpeechPauses(prior, rs.settings.Driver, rs.settings.Model)
 				if prior != plain && prior != text {
 					priorStem := generate.SpeechContentStem(label, prior, pron)
-					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ttsOutputExt))
+					ar.jobs[outPath].priorTimingCaches = append(ar.jobs[outPath].priorTimingCaches, filepath.Join(rs.cacheDir, priorStem+ext))
 				}
 			}
 			stem := generate.SpeechContentStem(label, plain, pron)
-			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ttsOutputExt)
+			ar.jobs[outPath].untimedCache = filepath.Join(rs.cacheDir, stem+ext)
 		}
 	}
 	rel, abs = ar.urlFor(outPath)
 	return rel, abs, mime, outPath, true
-}
-
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
 }
 
 // sidecarRenderMatches reports whether the clip's sidecar records the given renderer
@@ -534,44 +533,8 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		rs := j.rs
 		provider := rs.provider
 		if !j.force {
-			if b, err := os.ReadFile(j.cache); err == nil {
-				// A content-named clip exists. Reuse it unless reuse:exact and the renderer
-				// recorded in the sidecar differs from the current provider/model/voice.
-				if rs.reuseContent || sidecarRenderMatches(j.cache, provider, j.req.Model, j.req.Voice) {
-					j.size = int64(len(b))
-					if meta, err := os.ReadFile(j.cache + ".json"); err == nil {
-						j.peaks = parsePeaks(meta)
-					}
-					// Backfill peaks for clips cached before server-side waveforms — derived from the
-					// cached bytes, no re-render — so every reading ships a sidecar.
-					if len(j.peaks) == 0 {
-						if pk, ok := peaksFromWAV(b); ok {
-							j.peaks = pk
-							_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
-						}
-					}
-					out.bytes, out.detail, out.logArgs = b, true, []any{"cached", path.Base(j.outPath), "bytes", len(b)}
-					return out
-				}
-				// reuse:exact + renderer changed → fall through and re-render.
-			} else if b, err := os.ReadFile(j.legacy); err == nil {
-				// Migration: adopt a clip cached by a pre-content-naming build under the new
-				// content name (+ sidecar), so upgrading doesn't re-render unchanged audio.
-				if meta, err := os.ReadFile(j.legacy + ".json"); err == nil {
-					j.peaks = parsePeaks(meta)
-				}
-				if len(j.peaks) == 0 {
-					if pk, ok := peaksFromWAV(b); ok {
-						j.peaks = pk
-					}
-				}
-				if err := os.MkdirAll(rs.cacheDir, 0o755); err == nil {
-					_ = os.WriteFile(j.cache, b, 0o644)
-					_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
-				}
-				j.size = int64(len(b))
-				out.bytes, out.detail, out.logArgs = b, true, []any{"adopted", path.Base(j.outPath), "bytes", len(b)}
-				return out
+			if hit, ok := j.cachedReading(now); ok {
+				return hit
 			}
 		}
 		if !ar.generateAI {
@@ -583,10 +546,18 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		}
 		gen, err := ar.ensureGen(rs, j.dict)
 		if err != nil {
+			if previous, ok := j.cachedFallback(); ok {
+				return previous
+			}
 			out.logArgs = []any{"skip", path.Base(j.outPath)}
 			return out
 		}
 		res, err := gen.Generate(context.Background(), j.req)
+		var audio []byte
+		var peaks []float64
+		if err == nil {
+			audio, peaks, err = prepareSpeech(rs.settings, res)
+		}
 		if err != nil {
 			if previous, ok := j.cachedFallback(); ok {
 				previous.logArgs = append(previous.logArgs, "reason", err.Error())
@@ -595,48 +566,155 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 			out.logArgs = []any{"warn", fmt.Sprintf("generate %q failed: %v", path.Base(j.outPath), err)}
 			return out
 		}
-		// The provider returns raw PCM; wrap it as WAV. The waveform peaks are derived from those
-		// same samples — not a second render — and shipped beside the audio so the player uses
-		// them directly; the in-browser visualiser is only a fallback when the sidecar is absent.
-		samples := pcmToSamples(res.Bytes)
-		audio := encodeWAV(samples, res.SampleRate)
-		if pk, ok := peaksFromSamples(samples); ok {
-			j.peaks = pk
-		}
 		if err := os.MkdirAll(rs.cacheDir, 0o755); err != nil {
-			out.fatal = err
-			return out
+			return audioOutcome{fatal: err}
 		}
 		if err := os.WriteFile(j.cache, audio, 0o644); err != nil {
-			out.fatal = err
-			return out
+			return audioOutcome{fatal: err}
 		}
-		_ = writeAudioSidecar(j.cache, provider, j.req, j.peaks, now)
-		j.size = int64(len(audio))
-		out.bytes, out.logArgs = audio, []any{"generated", path.Base(j.outPath), "voice", j.req.Voice, "bytes", len(audio)}
-		return out
+		if err := writeAudioSidecar(j.cache, provider, res.Source, j.req, peaks, now); err != nil {
+			return audioOutcome{fatal: err}
+		}
+		j.size, j.peaks = int64(len(audio)), peaks
+		return audioOutcome{bytes: audio, logArgs: []any{"generated", path.Base(j.outPath), "voice", j.req.Voice, "bytes", len(audio)}}
 	}
 }
 
-// cachedFallback publishes only a known recording of the requested words. Keeping
-// its original URL leaves the new cache key available on the next generation run.
-func (j *audioJob) cachedFallback() (audioOutcome, bool) {
-	candidates := append([]string{j.cache}, j.priorTimingCaches...)
-	for _, candidate := range append(candidates, j.untimedCache) {
-		if candidate == "" || (!j.rs.reuseContent && !sidecarRenderMatches(candidate, j.rs.provider, j.req.Model, j.req.Voice)) {
+// Keep the original WAV available for other profiles and older builds.
+// Only the explicit migration command can remove a source recording.
+func (j *audioJob) adoptionCandidates() []string {
+	s := j.rs.settings
+	if s.Output == "source" && s.Source != "wav" {
+		return nil
+	}
+	if s.DeliveryFormat() == "ogg" {
+		return []string{strings.TrimSuffix(j.cache, ".ogg") + ".wav", j.legacyOgg, j.legacy}
+	}
+	return []string{j.legacy}
+}
+
+// Strict native Opus delivery must not reuse locally encoded Ogg files.
+// Both have the same URL, so only the cache metadata can distinguish them.
+func (j *audioJob) matchesCache(candidate string) bool {
+	if j.rs.settings.Source == "ogg" && j.rs.settings.Output == "source" {
+		var sc struct{ Source string }
+		meta, err := os.ReadFile(candidate + ".json")
+		if err != nil || json.Unmarshal(meta, &sc) != nil || sc.Source != "ogg" {
+			return false
+		}
+	}
+	return j.rs.reuseContent || sidecarRenderMatches(candidate, j.rs.provider, j.req.Model, j.req.Voice)
+}
+
+func (j *audioJob) reusableAudio(candidate string) ([]byte, bool) {
+	if candidate == "" {
+		return nil, false
+	}
+	b, err := os.ReadFile(candidate)
+	if err != nil || generate.ValidateSpeechAudio(strings.TrimPrefix(filepath.Ext(candidate), "."), b) != nil {
+		return nil, false
+	}
+	if !j.matchesCache(candidate) {
+		return nil, false
+	}
+	return b, true
+}
+
+func (j *audioJob) cachedPeaks(candidate string, b []byte, backfill time.Time) []float64 {
+	meta, _ := os.ReadFile(candidate + ".json")
+	if peaks := parsePeaks(meta); len(peaks) > 0 {
+		return peaks
+	}
+	var peaks []float64
+	switch filepath.Ext(candidate) {
+	case ".wav":
+		peaks, _ = peaksFromWAV(b)
+	case ".ogg":
+		peaks, _ = peaksFromOgg(b)
+	}
+	if !backfill.IsZero() && len(peaks) > 0 {
+		_ = j.adoptSidecar(candidate, peaks, backfill)
+	}
+	return peaks
+}
+
+func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
+	if b, ok := j.reusableAudio(j.cache); ok {
+		j.size = int64(len(b))
+		j.peaks = j.cachedPeaks(j.cache, b, now)
+		return audioOutcome{bytes: b, detail: true, logArgs: []any{"cached", path.Base(j.outPath), "bytes", len(b)}}, true
+	}
+	for _, candidate := range j.adoptionCandidates() {
+		b, ok := j.reusableAudio(candidate)
+		if !ok {
 			continue
 		}
-		b, err := os.ReadFile(candidate)
-		if err != nil || len(b) == 0 {
+		var peaks []float64
+		if filepath.Ext(candidate) != filepath.Ext(j.cache) {
+			var err error
+			b, peaks, err = prepareSpeech(j.rs.settings, generate.SpeechResult{Source: "wav", Bytes: b})
+			if err != nil {
+				continue
+			}
+		} else {
+			peaks = j.cachedPeaks(candidate, b, time.Time{})
+		}
+		if err := os.WriteFile(j.cache, b, 0o644); err != nil {
+			return audioOutcome{fatal: err}, true
+		}
+		if err := j.adoptSidecar(candidate, peaks, now); err != nil {
+			return audioOutcome{fatal: err}, true
+		}
+		j.size, j.peaks = int64(len(b)), peaks
+		return audioOutcome{bytes: b, detail: true, logArgs: []any{"adopted", path.Base(j.outPath), "bytes", len(b)}}, true
+	}
+	return audioOutcome{}, false
+}
+
+// A content-only cache hit can have a different voice. Preserve the original
+// renderer and any extra metadata when changing the clip's name or format.
+func (j *audioJob) adoptSidecar(candidate string, peaks []float64, now time.Time) error {
+	data, err := os.ReadFile(candidate + ".json")
+	var sc map[string]json.RawMessage
+	if err != nil || json.Unmarshal(data, &sc) != nil || sc == nil {
+		return writeAudioSidecar(j.cache, j.rs.provider, "", j.req, peaks, now)
+	}
+	if len(peaks) > 0 {
+		sc["peaks"], err = json.Marshal(peaks)
+		if err != nil {
+			return err
+		}
+	}
+	data, err = json.MarshalIndent(sc, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(j.cache+".json", append(data, '\n'), 0o644)
+}
+
+func (j *audioJob) fallbackCandidates() []string {
+	candidates := append([]string{j.cache}, j.priorTimingCaches...)
+	candidates = append(candidates, j.untimedCache)
+	if j.rs.settings.Output == "ogg" {
+		for _, p := range candidates {
+			if p != "" {
+				candidates = append(candidates, strings.TrimSuffix(p, ".ogg")+".wav")
+			}
+		}
+	}
+	return candidates
+}
+
+// Keep the previous URL when falling back so the next build can retry.
+func (j *audioJob) cachedFallback() (audioOutcome, bool) {
+	for _, candidate := range j.fallbackCandidates() {
+		b, ok := j.reusableAudio(candidate)
+		if !ok {
 			continue
 		}
 		j.size = int64(len(b))
 		j.publishedPath = path.Join(path.Dir(j.outPath), filepath.Base(candidate))
-		meta, _ := os.ReadFile(candidate + ".json")
-		j.peaks = parsePeaks(meta)
-		if len(j.peaks) == 0 {
-			j.peaks, _ = peaksFromWAV(b)
-		}
+		j.peaks = j.cachedPeaks(candidate, b, time.Time{})
 		return audioOutcome{bytes: b, logArgs: []any{"cached fallback", filepath.Base(candidate), "pending", path.Base(j.outPath)}}, true
 	}
 	return audioOutcome{}, false
@@ -647,10 +725,11 @@ func (j *audioJob) cachedFallback() (audioOutcome, bool) {
 // peaks (when available) so a cache hit reuses them without re-analysing the audio. The same peaks
 // are published beside the clip as <audio>.json; the player falls back to an in-browser waveform
 // only when that sidecar is absent.
-func writeAudioSidecar(audioPath, provider string, req generate.SpeechRequest, peaks []float64, now time.Time) error {
+func writeAudioSidecar(audioPath, provider, source string, req generate.SpeechRequest, peaks []float64, now time.Time) error {
 	sc := map[string]any{
 		"text_chars": len(req.Text),
 		"provider":   provider,
+		"source":     source,
 		"voice":      req.Voice,
 		"model":      req.Model,
 		"generated":  now.Format(time.RFC3339),

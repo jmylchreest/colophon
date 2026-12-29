@@ -86,12 +86,12 @@ func missingGeneratedMedia(it included, links linkResolver, basePath, baseURL st
 		return false, nil
 	}
 	j := ar.jobs[out]
-	candidates := append([]string{j.cache, j.legacy, j.untimedCache}, j.priorTimingCaches...)
+	candidates := append(j.fallbackCandidates(), j.adoptionCandidates()...)
 	for _, p := range candidates {
 		if p == "" {
 			continue
 		}
-		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() > 0 && (j.rs.reuseContent || sidecarRenderMatches(p, j.rs.provider, j.req.Model, j.req.Voice)) {
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() > 0 && j.matchesCache(p) {
 			return false, nil
 		}
 	}

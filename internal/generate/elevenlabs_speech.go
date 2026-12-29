@@ -1,22 +1,17 @@
 package generate
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 )
 
 // elevenLabsTextLimit caps per-request characters; longer text is chunked and the raw PCM
 // concatenated (PCM samples join cleanly). eleven_multilingual_v2 accepts more, but a
 // conservative cap keeps requests responsive and within model limits.
 const elevenLabsTextLimit = 4000
-
-// elevenLabsPCMRate is the sample rate of the PCM we request. output_format=pcm_16000 returns
-// 16 kHz mono 16-bit little-endian PCM, matching the WAV pipeline and the MiniMax driver.
-const (
-	elevenLabsPCMRate      = 16000
-	elevenLabsOutputFormat = "pcm_16000"
-)
 
 // ElevenLabs speech profile defaults (used by speechProfiles in speech.go).
 const (
@@ -36,30 +31,44 @@ type elevenLabsSpeech struct {
 	endpoint string // https://api.elevenlabs.io/v1/text-to-speech
 	apiKey   string
 	locator  *elevenLabsLocator // IPA pronunciation dictionary version, when synced
+	source   string
+	output   string
 }
 
-func (d *elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
-	var audio []byte
-	for _, chunk := range speechChunks(req, driverElevenLabs, elevenLabsTextLimit) {
-		b, err := synthChunk(ctx, d.retry, d.synth, req, chunk.text)
-		if err != nil {
-			return SpeechResult{}, err
-		}
-		audio = append(audio, b...)
-		audio = append(audio, make([]byte, chunk.pauseAfterMS*elevenLabsPCMRate/1000*2)...)
-	}
-	if len(audio) == 0 {
-		return SpeechResult{}, fmt.Errorf("no audio returned")
-	}
-	return SpeechResult{Bytes: audio, MIME: "audio/L16", SampleRate: elevenLabsPCMRate}, nil
+// A value receiver keeps the format selected for this reading local to the request.
+func (d elevenLabsSpeech) Generate(ctx context.Context, req SpeechRequest) (SpeechResult, error) {
+	chunks := speechChunks(req, driverElevenLabs, elevenLabsTextLimit)
+	d.source = cloudSource(d.source, d.output, chunks)
+	return synthCloudSpeech(ctx, req, chunks, d.source, d.retry, d.synth)
 }
 
 func (d *elevenLabsSpeech) synth(ctx context.Context, req SpeechRequest, text string) ([]byte, error) {
-	u := d.endpoint + "/" + url.PathEscape(req.Voice) + "?output_format=" + elevenLabsOutputFormat
+	format := "pcm_16000"
+	switch d.source {
+	case "mp3":
+		format = "mp3_44100_128"
+	case "ogg":
+		format = "opus_48000_128"
+	}
+	u := d.endpoint + "/" + url.PathEscape(req.Voice) + "?output_format=" + format
 	body := map[string]any{"text": text, "model_id": req.Model}
 	if d.locator != nil {
 		body["pronunciation_dictionary_locators"] = []elevenLabsLocator{*d.locator}
 	}
 	headers := map[string]string{"xi-api-key": d.apiKey, "Accept": "audio/*"}
-	return postRaw(ctx, u, headers, body)
+	data, contentType, err := postRaw(ctx, u, headers, body)
+	if err != nil {
+		return nil, err
+	}
+	// A success status can still carry a proxy error page or an unexpected
+	// codec. Only assume raw samples when the response type permits them.
+	mediaType, _, _ := strings.Cut(strings.ToLower(contentType), ";")
+	if d.source == "raw" && !bytes.HasPrefix(data, []byte("OggS")) && !bytes.HasPrefix(data, []byte("RIFF")) {
+		switch strings.TrimSpace(mediaType) {
+		case "", "application/octet-stream", "audio/l16", "audio/pcm", "audio/x-pcm", "audio/raw":
+		default:
+			return nil, fmt.Errorf("expected PCM from ElevenLabs, received %s", mediaType)
+		}
+	}
+	return data, nil
 }

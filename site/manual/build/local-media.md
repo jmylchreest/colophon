@@ -30,9 +30,14 @@ post you want to skip. Run the following command from the site directory.
 colophon build --generate-ai
 ```
 
-Look for a WAV file in `content/assets/generated/`. Run the command again with
-`-v` to see cache hits. Commit the generated files and their JSON sidecars so
-an ordinary build can reuse them without installing Piper.
+Look for an Ogg Opus file in `content/assets/generated/`. Piper supplies a
+temporary WAV. Colophon reads its sample rate, encodes the recording and
+removes the temporary file. Set `output: wav` under `generation.speech` to
+keep the original WAV instead. If a parent profile requests compressed
+audio from a hosted provider, set `source: wav` on the Piper profile.
+
+Run the command again with `-v` to see cache hits. Commit the generated files and
+their JSON sidecars so an ordinary build can reuse them without installing Piper.
 
 If a parent speech profile sets a hosted voice, override it with `voice: "0"`
 to select the first Piper speaker.
@@ -56,7 +61,10 @@ generation:
 ```
 
 - `colophon-speech` receives the narration on stdin and the resolved voice in
-  `COLOPHON_VOICE`. Write a complete mono 16-bit PCM WAV to standard output.
+  `COLOPHON_VOICE`. Write a complete 16-bit PCM WAV to standard output by
+  default. If the tool already emits Ogg Opus or MP3, select `source: ogg`
+  or `source: mp3` and `output: source` to publish the bytes unchanged.
+  The command receives the requested container in `COLOPHON_SOURCE`.
 - `colophon-image` receives the prompt on stdin followed by a blank line and
   the house style if set. Read merged parameters from `COLOPHON_PARAMS` as JSON.
   Write one PNG or JPEG to standard output. Try a Markdown image such as

@@ -46,6 +46,47 @@ Six days of staring at dirt. This morning I counted three green commas on the ki
 
 Run `colophon build --generate-ai`, then `colophon serve`. Open the post and press Play. Review the audio before publishing. Keep the generated files with your site so ordinary builds can reuse them.
 
+## Choose a recording format
+
+By default, Colophon encodes new readings as Ogg Opus. To keep publishing WAV files at their existing URLs, set `output: wav` under `generation.speech`. The same options work on named speech profiles. A recording attached with `audio_file` keeps its original format.
+
+`source` selects the provider format. `output` controls the file published on the site and in feeds.
+
+| Source | Output | What Colophon publishes |
+| --- | --- | --- |
+| `wav` (default) or `raw` | `ogg` (default) | A single Ogg Opus recording encoded from PCM. |
+| `wav` or `raw` | `wav` | The original WAV, or a WAV container around raw PCM. |
+| `wav` | `source` | WAV. Hosted drivers request PCM and Colophon adds the WAV header when needed. |
+| `ogg` | `ogg` (default) | The provider's Ogg Opus bytes when available. For long hosted readings Colophon requests PCM, joins the chunks with their pauses and encodes one file. |
+| `ogg` or `mp3` | `source` | The original Ogg Opus or MP3 bytes. This is the default for MP3. |
+
+For example, request native Opus from ElevenLabs and allow Colophon to join long readings.
+
+```yaml
+generation:
+  speech:
+    provider: elevenlabs
+    source: ogg
+    output: ogg
+```
+
+MiniMax and ElevenLabs also support MP3. Compressed audio with `output: source` requires a single response. If the text needs several requests, Colophon skips synthesis and warns before spending speech quota. Use the default settings for long articles. Colophon rejects incompatible conversions, such as MP3 to WAV, and raw PCM without a playback container. An unexpected complete Ogg Opus response is usable for Ogg delivery. Other codecs in Ogg containers, such as Vorbis, are unsupported for generation.
+
+Colophon checks the response before caching it. A failed refresh can use a compatible cached reading. If none is available, the page is built without a player. Waveform peaks come from decoded audio when available. The player can draw a waveform in the browser for MP3.
+
+## Reuse existing WAV readings
+
+Ordinary builds can encode matching cached WAV readings as Ogg Opus without calling a provider. They leave the original WAV in the cache. Keep the generated clips and their JSON sidecars together.
+
+To convert an existing cache in place, preview the operation **before** the first Ogg build.
+
+```sh
+colophon migrate-audio --dry-run
+colophon migrate-audio
+```
+
+The command checks generated filenames and matching speech metadata, then writes the Ogg file and sidecar under the same stem. It removes the original pair after verifying conversion unless a WAV profile shares the directory. It skips files without matching provenance, unsupported WAVs and existing destinations. Keep a backup if you may need the lossless originals.
+
 ## Run Piper locally
 
 Install `piper-tts` or `piper` on your PATH. Download a voice and keep its
@@ -70,8 +111,11 @@ The [Features example](https://colophon.blog/features/#listen) uses the Piper pr
 
 Set `provider: command` and specify a `model`. Install an executable named
 `colophon-speech` on your PATH. It reads narration from stdin and writes a
-mono 16-bit PCM WAV to stdout. The model and voice arrive in `COLOPHON_MODEL`
-and `COLOPHON_VOICE`.
+complete recording to stdout. The model, voice and requested container arrive in
+`COLOPHON_MODEL`, `COLOPHON_VOICE` and `COLOPHON_SOURCE`. Return a 16-bit PCM
+WAV by default, or Ogg Opus or MP3 when requested. Local tools supply WAV for
+`source: raw` too, so Colophon can read the sample rate before extracting mono PCM.
+Piper always supplies WAV.
 
 For example, this wrapper uses eSpeak for speech and FFmpeg to resample the
 audio to 24 kHz. Set `model: espeak` and `voice: en-gb` for this example.
