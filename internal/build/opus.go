@@ -227,21 +227,11 @@ func clampInt16(v float64) int16 {
 // decodeOpus trims the encoder delay and final padding before deriving peaks.
 // A corrupt cached clip must never produce a partial waveform.
 func decodeOpus(data []byte) []int16 {
-	dec, err := opus.NewDecoderWithOutput(opusSampleRate, opusChannels)
-	if err != nil {
-		return nil
-	}
 	var samples []int16
-	buf := make([]int16, opusSampleRate*120/1000) // longest legal Opus packet
-	skip, end, ok := generate.ReadOggOpus(data, func(packet []byte) error {
-		n, err := dec.DecodeToInt16(packet, buf)
-		if err != nil {
-			return err
-		}
-		samples = append(samples, buf[:n]...)
-		return nil
+	skip, end, ok := generate.ReadOggOpus(data, func(pcm []int16) {
+		samples = append(samples, pcm...)
 	})
-	if !ok || end <= uint64(skip) || end > uint64(len(samples)) {
+	if !ok {
 		return nil
 	}
 	return samples[skip:end]

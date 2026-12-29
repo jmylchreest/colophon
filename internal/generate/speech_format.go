@@ -4,10 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"strings"
-
-	"github.com/pion/opus/pkg/oggreader"
 
 	"github.com/jmylchreest/colophon/internal/wav"
 )
@@ -90,7 +87,7 @@ func ValidateSpeechAudio(source string, b []byte) error {
 	case "raw":
 		if len(b)%2 != 0 || bytes.HasPrefix(b, []byte("RIFF")) || bytes.HasPrefix(b, []byte("OggS")) ||
 			bytes.HasPrefix(b, []byte("ID3")) || bytes.HasPrefix(b, []byte("fLaC")) || bytes.HasPrefix(b, []byte{0x1a, 0x45, 0xdf, 0xa3}) ||
-			(len(b) >= 8 && string(b[4:8]) == "ftyp") || hasADTSFrame(b) ||
+			(len(b) >= 8 && string(b[4:8]) == "ftyp") || validADTS(b) ||
 			(len(b) > 3 && b[0] == 0xff && validMP3(b)) {
 			return fmt.Errorf("expected mono 16-bit PCM, got an incomplete sample or encoded audio")
 		}
@@ -117,52 +114,26 @@ func ValidateSpeechAudio(source string, b []byte) error {
 	return nil
 }
 
-// ReadOggOpus checks Opus headers, page checksums and stream termination.
-// If visit is supplied it receives each audio packet in playback order.
-// The returned positions trim the decoder delay and final padding at 48 kHz.
-func ReadOggOpus(b []byte, visit func([]byte) error) (preSkip uint16, end uint64, ok bool) {
-	in := bytes.NewReader(b)
-	r, h, err := oggreader.NewWith(in)
-	if err != nil || h.Version != 1 || h.Channels < 1 || h.Channels > 2 || h.ChannelMap != 0 {
-		return 0, 0, false
-	}
-	tags, _, err := r.ParseNextPacket()
-	if err != nil || len(tags) < 16 || string(tags[:8]) != "OpusTags" {
-		return 0, 0, false
-	}
-	var ended bool
+// PCM samples can resemble an AAC header. Require the declared ADTS frame
+// lengths to account for the entire response before rejecting it.
+func validADTS(b []byte) bool {
 	for {
-		off := len(b) - in.Len()
-		packet, page, err := r.ParseNextPacket()
-		if err == io.EOF {
-			return h.PreSkip, end, ended && off == len(b) && end > uint64(h.PreSkip)
+		if len(b) < 7 || b[0] != 0xff || b[1]&0xf6 != 0xf0 || (b[2]>>2)&15 >= 13 {
+			return false
 		}
-		if err != nil || len(packet) == 0 {
-			return 0, 0, false
+		header := 7
+		if b[1]&1 == 0 {
+			header += 2 // CRC
 		}
-		// The reader queues complete packets, so only check the EOS bit
-		// when it consumes another page.
-		if len(b)-in.Len() > off {
-			if ended || len(b)-off < 27 || string(b[off:off+4]) != "OggS" {
-				return 0, 0, false
-			}
-			ended = b[off+5]&4 != 0
+		size := int(b[3]&3)<<11 | int(b[4])<<3 | int(b[5]>>5)
+		if size <= header || size > len(b) {
+			return false
 		}
-		if visit != nil && visit(packet) != nil {
-			return 0, 0, false
+		if size == len(b) {
+			return true
 		}
-		end = page.GranulePosition
+		b = b[size:]
 	}
-}
-
-// A two-byte AAC sync word can also be a single PCM sample. Check the
-// sampling frequency index and declared frame length before rejecting it.
-func hasADTSFrame(b []byte) bool {
-	if len(b) < 7 || b[0] != 0xff || b[1]&0xf6 != 0xf0 || (b[2]>>2)&15 >= 13 {
-		return false
-	}
-	size := int(b[3]&3)<<11 | int(b[4])<<3 | int(b[5]>>5)
-	return size >= 7 && size <= len(b)
 }
 
 // Walk MPEG Layer III frames so an ID3 tag or a truncated last frame cannot

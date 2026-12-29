@@ -241,3 +241,110 @@ func TestCannotPruneWithInvalidSpeechFormat(t *testing.T) {
 		t.Fatalf("got %v, %v", orphans, err)
 	}
 }
+
+func TestAdoptionPreservesOtherProfileRecording(t *testing.T) {
+	ar, j := speechJob(t, "wav", "ogg")
+	ar.generateAI = false
+	wav := strings.TrimSuffix(j.cache, ".ogg") + ".wav"
+	mustWrite(t, wav, string(wavBytes()))
+	mustWrite(t, wav+".json", `{"provider":"command","model":"local","voice":""}`)
+	native, err := encodeOpus(make([]int16, 3200), 16000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const meta = `{"provider":"command","model":"local","voice":"other","source":"ogg"}`
+	mustWrite(t, j.cache, string(native))
+	mustWrite(t, j.cache+".json", meta)
+
+	got := ar.produce(j, time.Now())
+	if got.fatal != nil || len(decodeOpus(got.bytes)) == 0 || bytes.Equal(got.bytes, native) || j.size != int64(len(got.bytes)) || len(j.peaks) == 0 {
+		t.Fatalf("failed to publish the requested voice from memory: %v %v", got.fatal, got.logArgs)
+	}
+	if read(t, j.cache) != string(native) || read(t, j.cache+".json") != meta {
+		t.Fatal("adoption replaced another profile's recording or metadata")
+	}
+}
+
+func TestAdoptionWithReadOnlyCache(t *testing.T) {
+	ar, j := speechJob(t, "wav", "ogg")
+	ar.generateAI = false
+	mustWrite(t, strings.TrimSuffix(j.cache, ".ogg")+".wav", string(wavBytes()))
+	if err := os.Chmod(j.rs.cacheDir, 0o555); err != nil {
+		t.Skipf("cannot make cache read-only: %v", err)
+	}
+	defer os.Chmod(j.rs.cacheDir, 0o755)
+	if err := os.WriteFile(filepath.Join(j.rs.cacheDir, "probe"), nil, 0o644); err == nil {
+		t.Skip("process can still write to a read-only directory")
+	}
+
+	writes := map[string][]byte{}
+	if err := ar.run(func(p string, b []byte) error { writes[p] = b; return nil }, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if len(decodeOpus(writes[j.outPath])) == 0 || len(writes[j.outPath+".json"]) == 0 || fileExists(j.cache) {
+		t.Fatal("expected an in-memory conversion and its waveform")
+	}
+}
+
+func TestLegacyAdoptionRestoresRenderer(t *testing.T) {
+	for _, ext := range []string{".wav", ".ogg"} {
+		t.Run(ext, func(t *testing.T) {
+			ar, j := speechJob(t, "wav", "ogg")
+			ar.generateAI = false
+			src, b := j.legacy, wavBytes()
+			if ext == ".ogg" {
+				var err error
+				src = j.legacyOgg
+				b, err = encodeOpus(pcmToSamples(b[44:]), 16000)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			mustWrite(t, src, string(b))
+			mustWrite(t, src+".json", `{"model":"local","voice":"","extra":9007199254740993}`)
+			if got := ar.produce(j, time.Now()); len(got.bytes) == 0 || got.fatal != nil {
+				t.Fatalf("adoption failed: %v %v", got.fatal, got.logArgs)
+			}
+			if !sidecarRenderMatches(j.cache, "command", "local", "") || sidecarRenderMatches(j.cache, "command", "local", "other") {
+				t.Fatal("legacy adoption lost the renderer required by exact reuse")
+			}
+			if !strings.Contains(read(t, j.cache+".json"), "9007199254740993") {
+				t.Fatal("legacy adoption lost additional metadata")
+			}
+		})
+	}
+}
+
+func TestOrphanCheckLeavesSpeechCacheUntouched(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "clip.md"), "---\ntitle: Clip\naudio: true\n---\nHello\n")
+	cfg := &config.Config{
+		Root:    root,
+		Sources: []config.SourceConfig{{ID: "local", Driver: "md-dir", Settings: map[string]any{"path": "."}}},
+		Sites:   []core.Site{{Title: "Demo", BaseURL: "https://test.invalid/"}},
+	}
+	cfg.Generation.Speech = core.SpeechGen{Provider: "command", Model: "local"}
+	_, job := speechJob(t, "wav", "ogg")
+	for _, name := range []string{job.legacy, strings.TrimSuffix(job.cache, ".ogg") + ".wav", job.cache} {
+		t.Run(filepath.Base(name), func(t *testing.T) {
+			cfg.Generation.Speech.OutputDir = t.TempDir()
+			src := filepath.Join(cfg.Generation.Speech.OutputDir, filepath.Base(name))
+			b := wavBytes()
+			if name == job.cache {
+				var err error
+				b, err = encodeOpus(pcmToSamples(b[44:]), 16000)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			mustWrite(t, src, string(b))
+			if orphans, err := OrphanedGenerated(cfg); err != nil || len(orphans) != 0 {
+				t.Fatalf("live input treated as orphan: %v %v", orphans, err)
+			}
+			entries, err := os.ReadDir(cfg.Generation.Speech.OutputDir)
+			if err != nil || len(entries) != 1 || read(t, src) != string(b) {
+				t.Fatalf("inspection changed the cache: %v %v", entries, err)
+			}
+		})
+	}
+}

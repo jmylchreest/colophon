@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
 )
@@ -160,7 +161,9 @@ func TestMigrateAudioLegacyStereo(t *testing.T) {
 
 func runMigration(t *testing.T, speech core.SpeechGen, dryRun bool) []string {
 	t.Helper()
-	lines, err := MigrateAudioLegacy(".", speech, dryRun)
+	cfg := &config.Config{Root: t.TempDir()}
+	cfg.Generation.Speech = speech
+	lines, err := MigrateAudioLegacy(cfg, dryRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +174,7 @@ func TestMigrateAudioLegacyWriteFailure(t *testing.T) {
 	_, stem := migrationFixture(t)
 	// Simulate another writer claiming the destination between checking and writing.
 	mustWrite(t, stem+".ogg", "another writer")
-	if err := writeMigratedPair(stem+".ogg", []byte("new audio"), []byte("{}")); err == nil {
+	if err := writeNewCachePair(stem+".ogg", []byte("new audio"), []byte("{}")); err == nil {
 		t.Fatal("expected exclusive creation failure")
 	}
 	if fileExists(stem+".ogg.json") || read(t, stem+".ogg") != "another writer" || read(t, stem+".wav.json") != migratedProvenance || read(t, stem+".wav") != string(migrationWAV()) {
@@ -231,5 +234,83 @@ func TestMigrateAudioLegacySkipsInvalidRate(t *testing.T) {
 	lines := runMigration(t, speech, false)
 	if len(lines) != 1 || !strings.Contains(lines[0], "skipped") || fileExists(stem+".ogg") || read(t, stem+".wav") != string(wav) {
 		t.Fatalf("invalid sample rate should leave the source intact: %v", lines)
+	}
+}
+
+func TestMigrateAudioLegacyProtectsAttachedReadings(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	cache := filepath.Join(root, "notes", "assets")
+	for _, dir := range []string{cache, filepath.Join(root, "notes", "posts")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{
+		Root:    root,
+		Sources: []config.SourceConfig{{ID: "notes", Driver: "md-dir", Settings: map[string]any{"path": "notes"}}},
+		Sites:   []core.Site{{Title: "Demo", BaseURL: "https://test.invalid/"}},
+	}
+	cfg.Generation.Speech = core.SpeechGen{Provider: "minimax", Model: "m1", OutputDir: "notes/assets"}
+	wav := string(migrationWAV())
+	var names []string
+	for _, post := range []struct{ slug, gate string }{
+		{"live", ""}, {"draft", "draft: true\n"}, {"scheduled", "publish_after: 2099-01-01T00:00:00Z\n"},
+	} {
+		name := generate.SpeechContentStem(post.slug, "Hello!", nil) + ".wav"
+		names = append(names, name)
+		mustWrite(t, filepath.Join(cache, name), wav)
+		mustWrite(t, filepath.Join(cache, name+".json"), migratedProvenance)
+		mustWrite(t, filepath.Join(root, "notes", "posts", post.slug+".md"),
+			"---\ntitle: "+post.slug+"\ndate: 2026-06-14\n"+post.gate+"audio_file: ../assets/"+name+"\n---\nHello!\n")
+	}
+	if orphans, err := OrphanedGenerated(cfg); err != nil || len(orphans) != 0 {
+		t.Errorf("doctor should keep attached audio: %v, %v", orphans, err)
+	}
+	for _, dryRun := range []bool{true, false} {
+		lines, err := MigrateAudioLegacy(cfg, dryRun)
+		if err != nil || len(lines) != len(names) {
+			t.Fatalf("dry run %t: %v, %v", dryRun, lines, err)
+		}
+		for _, line := range lines {
+			if !strings.Contains(line, "audio_file") {
+				t.Errorf("expected a skipped attachment: %s", line)
+			}
+		}
+		for _, name := range names {
+			p := filepath.Join(cache, name)
+			if fileExists(strings.TrimSuffix(p, ".wav")+".ogg") || read(t, p) != wav || read(t, p+".json") != migratedProvenance {
+				t.Errorf("changed attached reading %s", name)
+			}
+		}
+	}
+	if _, err := Run(cfg, Options{OutDir: out}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, filepath.Join(out, "posts/live/index.html")), names[0]) ||
+		!strings.Contains(read(t, filepath.Join(out, "feed.json")), names[0]) ||
+		read(t, filepath.Join(out, "posts/assets", names[0])) != wav {
+		t.Fatal("migration broke the published recording or feed enclosure")
+	}
+}
+
+func TestMigrateAudioLegacyChecksSourcesBeforeWriting(t *testing.T) {
+	speech, stem := migrationFixture(t)
+	cfg := &config.Config{Root: t.TempDir()}
+	cfg.Generation.Speech = speech
+	dir := filepath.Join(cfg.Root, "content")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(dir, "post.md")
+	mustWrite(t, page, "---\ntitle: [\n---\n")
+	if _, err := MigrateAudioLegacy(cfg, false); err == nil || fileExists(stem+".ogg") || !fileExists(stem+".wav") {
+		t.Fatal("migration proceeded despite invalid frontmatter")
+	}
+	mustWrite(t, page, "---\naudio_file: clip.wav\n---\n")
+	if err := os.Symlink(stem+".wav", filepath.Join(dir, "clip.wav")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if _, err := MigrateAudioLegacy(cfg, false); err != nil || fileExists(stem+".ogg") || !fileExists(stem+".wav") {
+		t.Fatalf("migration should preserve the symlink target: %v", err)
 	}
 }

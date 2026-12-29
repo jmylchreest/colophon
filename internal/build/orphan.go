@@ -38,7 +38,7 @@ func OrphanedGenerated(cfg *config.Config) ([]string, error) {
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	// Drafts/embargoed included so their (still-referenced) assets aren't seen as orphans.
-	res, err := Run(cfg, Options{OutDir: tmp, IncludeDrafts: true, GenerateAI: false, Log: clog.Discard()})
+	res, err := Run(cfg, Options{OutDir: tmp, IncludeDrafts: true, inspectAudio: true, Log: clog.Discard()})
 	if err != nil {
 		return nil, err
 	}

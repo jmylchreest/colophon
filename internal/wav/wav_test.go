@@ -1,9 +1,41 @@
 package wav
 
 import (
+	"bytes"
 	"encoding/binary"
 	"testing"
 )
+
+func TestFinalizePCM16(t *testing.T) {
+	// A padded chunk moves the stereo sample data away from the usual offset.
+	want := []byte("RIFF....WAVEfmt \x10\x00\x00\x00\x01\x00\x02\x00" +
+		"\x22\x56\x00\x00\x88\x58\x01\x00\x04\x00\x10\x00" +
+		"JUNK\x01\x00\x00\x00X\x00data\x04\x00\x00\x00\x42\x00\x24\x00")
+	le := binary.LittleEndian
+	le.PutUint32(want[4:], uint32(len(want)-8))
+	for _, tc := range []struct {
+		name       string
+		riff, data uint32
+	}{
+		{"ffmpeg", 0xffffffff, 0xffffffff},
+		{"espeak", 0x7ffff024, 0x7ffff000},
+		{"riff only", 0xffffffff, 4},
+		{"complete", uint32(len(want) - 8), 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := bytes.Clone(want)
+			le.PutUint32(in[4:], tc.riff)
+			le.PutUint32(in[len(in)-8:], tc.data)
+			got, err := FinalizePCM16(in)
+			if err != nil || !bytes.Equal(got, want) {
+				t.Fatalf("got %x, %v, want %x", got, err, want)
+			}
+			if le.Uint32(in[4:]) != tc.riff || le.Uint32(in[len(in)-8:]) != tc.data {
+				t.Fatal("input WAV changed")
+			}
+		})
+	}
+}
 
 func TestPCM16StreamLengths(t *testing.T) {
 	for _, tc := range []struct {

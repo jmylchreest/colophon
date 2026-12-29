@@ -2,6 +2,8 @@ package generate
 
 import (
 	"bytes"
+	"encoding/binary"
+	"math"
 	"testing"
 
 	"github.com/jmylchreest/colophon/internal/core"
@@ -63,6 +65,24 @@ cat "$FIXTURE"`, clip)
 	result, err := g.Generate(t.Context(), SpeechRequest{Text: "hello", Model: s.Model})
 	if err != nil || result.Source != "mp3" || result.MIME != "audio/mpeg" || !bytes.Equal(clip, result.Bytes) {
 		t.Fatalf("native MP3 was not preserved: %v", err)
+	}
+}
+
+func TestRawPCMWithADTSLikePrefix(t *testing.T) {
+	// The first samples resemble an ADTS header with a plausible frame length.
+	pcm := make([]byte, 16000*2)
+	for i := range len(pcm) / 2 {
+		sample := int16(-1537 * math.Cos(2*math.Pi*423*float64(i)/16000))
+		binary.LittleEndian.PutUint16(pcm[i*2:], uint16(sample))
+	}
+	if err := ValidateSpeechAudio("raw", pcm); err != nil {
+		t.Fatalf("rejected 423 Hz PCM: %v", err)
+	}
+
+	// Two 16 kHz AAC silence frames have an even byte count like PCM.
+	adts := []byte{0xff, 0xf1, 0x60, 0x40, 0x01, 0x7f, 0xfc, 0x00, 0x00, 0x20, 0x07}
+	if err := ValidateSpeechAudio("raw", bytes.Repeat(adts, 2)); err == nil {
+		t.Fatal("accepted ADTS as PCM")
 	}
 }
 

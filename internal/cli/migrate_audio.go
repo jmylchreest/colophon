@@ -21,7 +21,7 @@ func (c *MigrateAudioCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	lines, err := build.MigrateAudioLegacy(root, cfg.Generation.Speech, c.DryRun)
+	lines, err := build.MigrateAudioLegacy(cfg, c.DryRun)
 	for _, line := range lines {
 		fmt.Println(line)
 	}

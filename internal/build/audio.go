@@ -3,12 +3,14 @@ package build
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -18,6 +20,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
+	"github.com/jmylchreest/colophon/internal/wav"
 )
 
 // resolvedSpeech is one speech profile resolved to live state: its rendered settings, loaded
@@ -110,6 +113,7 @@ type audioResolver struct {
 	baseURL        string
 	router         *core.Router
 	generateAI     bool
+	inspectAudio   bool
 	voiceFor       func(postVoice, author, persona string) string
 	log            *clog.Logger
 	i18n           ttsTable                   // injected-speech translations (block cues, hint, wrap-up, symbols)
@@ -530,6 +534,13 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		out.bytes, out.detail, out.logArgs = b, true, []any{"file", j.outPath, "bytes", len(b)}
 		return out
 	default: // tts
+		if ar.inspectAudio {
+			// Doctor needs the stem of the actual input, including legacy names.
+			// Select it in build order without adopting files or backfilling peaks.
+			candidates := slices.Insert(j.fallbackCandidates(), 1, j.adoptionCandidates()...)
+			hit, _ := j.cachedPlayback(candidates)
+			return hit
+		}
 		rs := j.rs
 		provider := rs.provider
 		if !j.force {
@@ -572,7 +583,11 @@ func (ar *audioResolver) produce(j *audioJob, now time.Time) (out audioOutcome) 
 		if err := os.WriteFile(j.cache, audio, 0o644); err != nil {
 			return audioOutcome{fatal: err}
 		}
-		if err := writeAudioSidecar(j.cache, provider, res.Source, j.req, peaks, now); err != nil {
+		meta, err := audioSidecar(provider, res.Source, j.req, peaks, now)
+		if err != nil {
+			return audioOutcome{fatal: err}
+		}
+		if err := os.WriteFile(j.cache+".json", meta, 0o644); err != nil {
 			return audioOutcome{fatal: err}
 		}
 		j.size, j.peaks = int64(len(audio)), peaks
@@ -611,11 +626,15 @@ func (j *audioJob) reusableAudio(candidate string) ([]byte, bool) {
 		return nil, false
 	}
 	b, err := os.ReadFile(candidate)
-	if err != nil || generate.ValidateSpeechAudio(strings.TrimPrefix(filepath.Ext(candidate), "."), b) != nil {
+	format := strings.TrimPrefix(filepath.Ext(candidate), ".")
+	if err != nil || !j.matchesCache(candidate) || generate.ValidateSpeechAudio(format, b) != nil {
 		return nil, false
 	}
-	if !j.matchesCache(candidate) {
-		return nil, false
+	if format == "wav" {
+		// Earlier builds cached unseekable WAV headers. Fix the published
+		// copy in memory so a read-only cache works too.
+		b, err = wav.FinalizePCM16(b)
+		return b, err == nil
 	}
 	return b, true
 }
@@ -633,7 +652,9 @@ func (j *audioJob) cachedPeaks(candidate string, b []byte, backfill time.Time) [
 		peaks, _ = peaksFromOgg(b)
 	}
 	if !backfill.IsZero() && len(peaks) > 0 {
-		_ = j.adoptSidecar(candidate, peaks, backfill)
+		if meta, err := j.adoptionMetadata(candidate, peaks, backfill); err == nil {
+			_ = os.WriteFile(candidate+".json", meta, 0o644)
+		}
 	}
 	return peaks
 }
@@ -659,13 +680,16 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 		} else {
 			peaks = j.cachedPeaks(candidate, b, time.Time{})
 		}
-		if err := os.WriteFile(j.cache, b, 0o644); err != nil {
-			return audioOutcome{fatal: err}, true
-		}
-		if err := j.adoptSidecar(candidate, peaks, now); err != nil {
-			return audioOutcome{fatal: err}, true
-		}
 		j.size, j.peaks = int64(len(b)), peaks
+		// Profiles can share the same content path. Publish from memory if
+		// another renderer owns the destination or the cache is read-only.
+		meta, err := j.adoptionMetadata(candidate, peaks, now)
+		if err == nil {
+			err = writeNewCachePair(j.cache, b, meta)
+		}
+		if err != nil {
+			return audioOutcome{bytes: b, detail: errors.Is(err, os.ErrExist), logArgs: []any{"uncached", path.Base(j.outPath), "reason", err.Error()}}, true
+		}
 		return audioOutcome{bytes: b, detail: true, logArgs: []any{"adopted", path.Base(j.outPath), "bytes", len(b)}}, true
 	}
 	return audioOutcome{}, false
@@ -673,23 +697,30 @@ func (j *audioJob) cachedReading(now time.Time) (audioOutcome, bool) {
 
 // A content-only cache hit can have a different voice. Preserve the original
 // renderer and any extra metadata when changing the clip's name or format.
-func (j *audioJob) adoptSidecar(candidate string, peaks []float64, now time.Time) error {
+func (j *audioJob) adoptionMetadata(candidate string, peaks []float64, now time.Time) ([]byte, error) {
 	data, err := os.ReadFile(candidate + ".json")
 	var sc map[string]json.RawMessage
 	if err != nil || json.Unmarshal(data, &sc) != nil || sc == nil {
-		return writeAudioSidecar(j.cache, j.rs.provider, "", j.req, peaks, now)
+		return audioSidecar(j.rs.provider, "", j.req, peaks, now)
+	}
+	if candidate == j.legacy || candidate == j.legacyOgg {
+		// The legacy filename includes all three renderer fields. Recover
+		// that identity before switching to a renderer-independent name.
+		var provider string
+		if json.Unmarshal(sc["provider"], &provider) != nil || provider == "" {
+			sc["provider"], _ = json.Marshal(j.rs.provider)
+			sc["model"], _ = json.Marshal(j.req.Model)
+			sc["voice"], _ = json.Marshal(j.req.Voice)
+		}
 	}
 	if len(peaks) > 0 {
 		sc["peaks"], err = json.Marshal(peaks)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	data, err = json.MarshalIndent(sc, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(j.cache+".json", append(data, '\n'), 0o644)
+	return append(data, '\n'), err
 }
 
 func (j *audioJob) fallbackCandidates() []string {
@@ -707,7 +738,11 @@ func (j *audioJob) fallbackCandidates() []string {
 
 // Keep the previous URL when falling back so the next build can retry.
 func (j *audioJob) cachedFallback() (audioOutcome, bool) {
-	for _, candidate := range j.fallbackCandidates() {
+	return j.cachedPlayback(j.fallbackCandidates())
+}
+
+func (j *audioJob) cachedPlayback(candidates []string) (audioOutcome, bool) {
+	for _, candidate := range candidates {
 		b, ok := j.reusableAudio(candidate)
 		if !ok {
 			continue
@@ -720,12 +755,12 @@ func (j *audioJob) cachedFallback() (audioOutcome, bool) {
 	return audioOutcome{}, false
 }
 
-// writeAudioSidecar records cache metadata next to a generated clip: provenance, the renderer
+// audioSidecar records cache metadata next to a generated clip: provenance, the renderer
 // identity (provider/model/voice) that reuse:exact compares against, and the precomputed waveform
 // peaks (when available) so a cache hit reuses them without re-analysing the audio. The same peaks
 // are published beside the clip as <audio>.json; the player falls back to an in-browser waveform
 // only when that sidecar is absent.
-func writeAudioSidecar(audioPath, provider, source string, req generate.SpeechRequest, peaks []float64, now time.Time) error {
+func audioSidecar(provider, source string, req generate.SpeechRequest, peaks []float64, now time.Time) ([]byte, error) {
 	sc := map[string]any{
 		"text_chars": len(req.Text),
 		"provider":   provider,
@@ -738,10 +773,7 @@ func writeAudioSidecar(audioPath, provider, source string, req generate.SpeechRe
 		sc["peaks"] = peaks
 	}
 	b, err := json.MarshalIndent(sc, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(audioPath+".json", append(b, '\n'), 0o644)
+	return append(b, '\n'), err
 }
 
 // audioMIMEByExt guesses an audio MIME from a filename extension (for recorded files).

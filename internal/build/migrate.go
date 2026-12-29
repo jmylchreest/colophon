@@ -1,16 +1,19 @@
 package build
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/generate"
 	"github.com/jmylchreest/colophon/internal/wav"
@@ -45,20 +48,47 @@ func speechCacheProfiles(speech core.SpeechGen) ([]generate.SpeechSettings, erro
 	return profiles, nil
 }
 
+// An author can pin a generated reading as a recording. Resolve references
+// through the same source as the build, before filtering drafts and embargoes.
+// A symlink and the file it points at must both survive cache maintenance.
+func attachedAudioFiles(docs []sourceDoc) (map[string]bool, error) {
+	attached := make(map[string]bool)
+	for _, sd := range docs {
+		ref := sd.doc.Frontmatter.AudioFile
+		if !localRef(ref) {
+			continue
+		}
+		name, ok := sd.src.Resolve(context.Background(), path.Join(path.Dir(sd.doc.SourcePath), ref))
+		if !ok {
+			continue
+		}
+		name, err := filepath.Abs(name)
+		if err != nil {
+			return nil, err
+		}
+		target, err := filepath.EvalSymlinks(name)
+		if err != nil {
+			return nil, err
+		}
+		attached[name], attached[target] = true, true
+	}
+	return attached, nil
+}
+
 // MigrateAudioLegacy converts generated WAV caches to Ogg Opus. Both naming
 // schemes keep their original stems, so no provider call is needed for adoption.
-func MigrateAudioLegacy(root string, speech core.SpeechGen, dryRun bool) ([]string, error) {
+func MigrateAudioLegacy(cfg *config.Config, dryRun bool) ([]string, error) {
 	// Resolve every profile before deleting anything. WAV and Ogg profiles
 	// often share a directory, and either may need the same content key.
 	caches := make(map[string]*migrationCache)
-	profiles, err := speechCacheProfiles(speech)
+	profiles, err := speechCacheProfiles(cfg.Generation.Speech)
 	if err != nil {
 		return nil, err
 	}
 	for _, s := range profiles {
 		dir := s.OutputDir
 		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(root, filepath.FromSlash(dir))
+			dir = filepath.Join(cfg.Root, filepath.FromSlash(dir))
 		}
 		dir, err = filepath.Abs(dir)
 		if err != nil {
@@ -86,6 +116,14 @@ func MigrateAudioLegacy(root string, speech core.SpeechGen, dryRun bool) ([]stri
 		}
 	}
 
+	docs, err := gatherDocuments(cfg, nil)
+	if err != nil {
+		return nil, err
+	}
+	attached, err := attachedAudioFiles(docs)
+	if err != nil {
+		return nil, err
+	}
 	var lines []string
 	for _, dir := range slices.Sorted(maps.Keys(caches)) {
 		cache := caches[dir]
@@ -101,6 +139,10 @@ func MigrateAudioLegacy(root string, speech core.SpeechGen, dryRun bool) ([]stri
 				continue
 			}
 			path := filepath.Join(dir, entry.Name())
+			if attached[path] {
+				lines = append(lines, path+": skipped, referenced by audio_file")
+				continue
+			}
 			result, err := cache.migrate(path, dryRun)
 			if err != nil {
 				return lines, fmt.Errorf("migrate %s: %w", path, err)
@@ -201,7 +243,7 @@ func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
 	if dryRun {
 		return "would convert" + result, nil
 	}
-	if err := writeMigratedPair(dst, ogg, append(sidecar, '\n')); err != nil {
+	if err := writeNewCachePair(dst, ogg, append(sidecar, '\n')); err != nil {
 		return "", err
 	}
 	if !c.keepWAV {
@@ -217,11 +259,11 @@ func (c *migrationCache) migrate(src string, dryRun bool) (string, error) {
 
 // Create the metadata first so the build cannot adopt an incomplete pair.
 // Exclusive creation also protects files created after the dry-run checks.
-func writeMigratedPair(dst string, ogg, metadata []byte) error {
+func writeNewCachePair(dst string, audio, metadata []byte) error {
 	if err := writeNewCacheFile(dst+".json", metadata); err != nil {
 		return err
 	}
-	if err := writeNewCacheFile(dst, ogg); err != nil {
+	if err := writeNewCacheFile(dst, audio); err != nil {
 		return errors.Join(err, os.Remove(dst+".json"))
 	}
 	return nil

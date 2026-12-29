@@ -55,6 +55,7 @@ type Result struct {
 
 // Options control a single build. They come from an Environment (or defaults).
 type Options struct {
+	inspectAudio    bool // Collect live speech files without changing the cache.
 	PruneLog        *clog.Logger
 	PruneImages     bool            // Remove obsolete generated images after a complete preview.
 	PublishedRoutes map[string]bool // last successful full publish of this environment
@@ -305,6 +306,7 @@ func Run(cfg *config.Config, opts Options) (Result, error) {
 	gr := newGenResolver(imageSettings, opts.ImageProfile, cfg.Root, resolveSystemDefault(cfg, eng.Meta()), opts.Regenerate, opts.Log)
 	gr.themeAsset = eng.Asset
 	ar := newAudioResolver(cfg.Generation.Speech, opts.SpeechProfile, cfg.Root, basePath, site.BaseURL, router, speechGen, opts.Regenerate || opts.RegenerateAudio, audioVoiceFor(cfg), defaultLang(site.Lang), newAcronymReplacer(glossary), audioDefaultOn, opts.Log)
+	ar.inspectAudio = opts.inspectAudio
 	// Rate-limit backoff for provider calls: retry by default (a TPM blip self-heals), disabled
 	// by --no-backoff so a rate limit then fails fast and warns. Set before any profile resolves.
 	if !opts.NoBackoff {
@@ -1042,6 +1044,15 @@ assetsLoop:
 		}
 	}
 	generated := referencedStems(gr, ar)
+	if opts.inspectAudio {
+		attached, err := attachedAudioFiles(docs)
+		if err != nil {
+			return Result{}, err
+		}
+		for name := range attached {
+			generated = append(generated, strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+		}
+	}
 	if opts.PruneImages && gr.active() {
 		if err := prunePreviewImages(cfg, opts, gr, generated, assets, docs, started); err != nil {
 			opts.PruneLog.Step("IMAGE", "", "prune_warning", err.Error())

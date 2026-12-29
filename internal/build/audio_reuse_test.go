@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -135,5 +136,18 @@ func TestThrottledSpeechKeepsUntimedReading(t *testing.T) {
 	mustWrite(t, j.untimedCache+".json", `{"provider":"other"}`)
 	if out := ar.produce(j, time.Now()); out.bytes != nil {
 		t.Fatal("used incompatible recording under exact reuse")
+	}
+}
+
+func TestCachedStreamingWAV(t *testing.T) {
+	ar, j := speechJob(t, "wav", "wav")
+	ar.generateAI = false
+	stream := wavBytes()
+	binary.LittleEndian.PutUint32(stream[4:], 0xffffffff)
+	binary.LittleEndian.PutUint32(stream[40:], 0xffffffff)
+	mustWrite(t, j.cache, string(stream))
+	out := ar.produce(j, time.Now())
+	if string(out.bytes) != string(wavBytes()) || read(t, j.cache) != string(stream) {
+		t.Fatal("expected finalised WAV lengths in published audio without rewriting the original")
 	}
 }

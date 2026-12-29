@@ -11,8 +11,12 @@ import (
 // prepareSpeech keeps compressed recordings intact. The path is chosen before
 // synthesis, so a different container must never be written under that URL.
 func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) ([]byte, []float64, error) {
-	if err := generate.ValidateSpeechAudio(res.Source, res.Bytes); err != nil {
-		return nil, nil, err
+	// Decoding verifies Ogg while collecting samples for the waveform.
+	// Raw samples have already been identified by the provider.
+	if res.Source != "ogg" && res.Source != "raw" {
+		if err := generate.ValidateSpeechAudio(res.Source, res.Bytes); err != nil {
+			return nil, nil, err
+		}
 	}
 	target := settings.DeliveryFormat()
 	if res.Source == "ogg" || res.Source == "mp3" {
@@ -20,7 +24,11 @@ func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) 
 			return nil, nil, fmt.Errorf("received %s for %s output", res.Source, target)
 		}
 		if res.Source == "ogg" {
-			peaks, _ := peaksFromOgg(res.Bytes)
+			samples := decodeOpus(res.Bytes)
+			if samples == nil {
+				return nil, nil, fmt.Errorf("expected a complete Ogg Opus stream")
+			}
+			peaks, _ := peaksFromSamples(samples)
 			return res.Bytes, peaks, nil
 		}
 		return res.Bytes, nil, nil
@@ -35,11 +43,15 @@ func prepareSpeech(settings generate.SpeechSettings, res generate.SpeechResult) 
 		rate = hz
 		samples = wavSamples(data, channels)
 	} else {
+		if len(res.Bytes)%2 != 0 {
+			return nil, nil, fmt.Errorf("incomplete 16-bit PCM sample")
+		}
 		samples = pcmToSamples(res.Bytes)
 	}
 	peaks, _ := peaksFromSamples(samples)
 	if res.Source == "wav" && target == "wav" {
-		return res.Bytes, peaks, nil
+		audio, err := wav.FinalizePCM16(res.Bytes)
+		return audio, peaks, err
 	}
 	audio, err := encodePCM(settings, samples, rate)
 	return audio, peaks, err
