@@ -98,6 +98,8 @@ type audioJob struct {
 	legacyOgg         string            // tts: pre-split single-hash cache path (legacy Ogg, if already converted)
 	nativeOgg         string            // private path for the original provider recording
 	derivedOgg        string            // private path for a conversion by the same renderer
+	responseOgg       string            // original Opus returned for a lossless request
+	voiceResponseOgg  string            // alternate when another renderer owns responseOgg
 	rs                *resolvedSpeech   // tts: the resolved speech profile that renders this clip
 	dict              string            // tts: pronunciation dict ref for this post's language ("" = none)
 	force             bool              // tts: re-render even if cache exists (--regenerate)
@@ -352,6 +354,12 @@ func (ar *audioResolver) registerTTS(label, htmlBody, lang, postVoice, author, p
 				return filepath.Join(rs.cacheDir, stem+".ogg")
 			}
 			job.nativeOgg, job.derivedOgg = sourcePath("ogg"), sourcePath("wav")
+			if ext == ".ogg" && rs.settings.Source != "ogg" {
+				// Explicit native profiles may use the very same voice. Their
+				// originals must survive an unexpected reply to a PCM request.
+				job.responseOgg = filepath.Join(rs.cacheDir, content+".response.ogg")
+				job.voiceResponseOgg = sourcePath("opus-for-pcm")
+			}
 		}
 		if plain := generate.NormalizeSpeechPauses(text, "", ""); plain != text {
 			job := ar.jobs[outPath]
@@ -654,7 +662,35 @@ func (j *audioJob) currentCandidates() []string {
 			fallback = j.sourcePaths("ogg")
 		}
 	}
-	return slices.Concat(j.sourcePaths(s.Source), j.sharedCandidates(), fallback)
+	paths := slices.Concat(j.sourcePaths(s.Source), j.sharedCandidates(), fallback)
+	if j.responseOgg == "" || s.Output != "ogg" || s.Source == "ogg" {
+		return paths
+	}
+	name, m := j.providerResponse()
+	if m.Source != "ogg" || m.derived() || m.ResponseGeneration == 0 {
+		return paths
+	}
+	if m.sameRenderer(j.renderer()) {
+		if m.ResponseGeneration > j.losslessGeneration() {
+			return append([]string{name}, paths...)
+		}
+	} else if j.rs.reuseContent {
+		// When borrowing a voice, prefer its latest reply at the point
+		// where we would otherwise reuse its older WAV or conversion.
+		for i, candidate := range paths {
+			old, ok := readAudioMetadata(candidate)
+			if ok && old.sameRenderer(m) && (old.derived() || filepath.Ext(candidate) == ".wav") {
+				if m.ResponseGeneration > old.ResponseGeneration {
+					return slices.Insert(paths, i, name)
+				}
+				break
+			}
+		}
+	} else {
+		return paths
+	}
+	// A previous response can still cover a missing or damaged conversion.
+	return append(paths, name)
 }
 
 func (j *audioJob) sharedCandidates() []string {

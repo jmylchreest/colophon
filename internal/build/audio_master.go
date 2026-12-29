@@ -41,16 +41,17 @@ var opusEncoderVersion = func() string {
 // These fields are private to the local cache. The player only receives the
 // digest of the published bytes and, when available, their waveform.
 type audioMetadata struct {
-	Provider       string `json:"provider"`
-	Model          string `json:"model"`
-	Voice          string `json:"voice"`
-	Source         string `json:"source"`
-	SHA256         string `json:"sha256"`
-	SourceSHA256   string `json:"source_sha256"`
-	Codec          string `json:"codec"`
-	Bitrate        int    `json:"bitrate"`
-	EncoderVersion string `json:"encoder_version"`
-	LegacyMaster   bool   `json:"legacy_master"`
+	Provider           string `json:"provider"`
+	Model              string `json:"model"`
+	Voice              string `json:"voice"`
+	Source             string `json:"source"`
+	SHA256             string `json:"sha256"`
+	SourceSHA256       string `json:"source_sha256"`
+	Codec              string `json:"codec"`
+	Bitrate            int    `json:"bitrate"`
+	EncoderVersion     string `json:"encoder_version"`
+	LegacyMaster       bool   `json:"legacy_master"`
+	ResponseGeneration uint64 `json:"response_generation"`
 }
 
 func readAudioMetadata(candidate string) (audioMetadata, bool) {
@@ -206,9 +207,29 @@ func (j *audioJob) sourcePaths(source string) []string {
 	return []string{j.derivedOgg, master}
 }
 
+// Keep the first response discoverable across voices for reuse: content.
+// A voice that has explicitly refreshed its own copy always reads that one.
+func (j *audioJob) providerResponse() (string, audioMetadata) {
+	if m, ok := readAudioMetadata(j.voiceResponseOgg); ok && m.sameRenderer(j.renderer()) {
+		return j.voiceResponseOgg, m
+	}
+	m, _ := readAudioMetadata(j.responseOgg)
+	return j.responseOgg, m
+}
+
 func (j *audioJob) generatedPaths(source string) (string, string, error) {
 	owner := j.renderer()
 	owner.Source = source
+	if source == "ogg" && j.responseOgg != "" && j.rs.settings.Source != "ogg" {
+		name, _ := j.providerResponse()
+		if availableAudioPath(name, owner) {
+			return name, "", nil
+		}
+		if name == j.responseOgg && availableAudioPath(j.voiceResponseOgg, owner) {
+			return j.voiceResponseOgg, "", nil
+		}
+		return "", "", fmt.Errorf("cannot replace unrelated recording %s", filepath.Base(name))
+	}
 	paths := []string{j.cache, j.rendererOutput()}
 	if specific := j.sourcePaths(source); len(specific) > 0 {
 		paths = append(paths, specific[0])
@@ -236,6 +257,61 @@ func (j *audioJob) generatedPaths(source string) (string, string, error) {
 		}
 	}
 	return "", "", fmt.Errorf("cannot save reading for %s without replacing an unrelated recording", filepath.Base(j.cache))
+}
+
+// A local re-encode inherits its master's generation. The original and the
+// conversion can be pruned independently, so inspect both halves of each pair.
+func (j *audioJob) losslessGeneration() uint64 {
+	var latest uint64
+	for _, ogg := range []string{j.cache, j.legacyOgg, j.derivedOgg} {
+		for _, name := range []string{ogg, wavPath(ogg)} {
+			if m, ok := readAudioMetadata(name); ok && m.sameRenderer(j.renderer()) && m.derived() {
+				latest = max(latest, m.ResponseGeneration)
+			}
+		}
+	}
+	return latest
+}
+
+// Order successful switches without relying on wall time or file mtimes.
+// Only a provider response can change the selection. The private metadata
+// commits or rolls back with its audio under the content lock.
+func (j *audioJob) recordResponse(output *audioCachePair, masters []audioCachePair) error {
+	if j.responseOgg == "" {
+		return nil
+	}
+	var last uint64
+	switch {
+	case output.name == j.responseOgg || output.name == j.voiceResponseOgg:
+		last = j.losslessGeneration()
+	case len(masters) != 0:
+		_, m := j.providerResponse()
+		if !m.sameRenderer(j.renderer()) {
+			return nil
+		}
+		last = m.ResponseGeneration
+	default:
+		return nil
+	}
+	if last == ^uint64(0) {
+		return errors.New("invalid speech cache generation")
+	}
+	set := func(pair *audioCachePair) error {
+		var sc map[string]json.RawMessage
+		if err := json.Unmarshal(pair.meta, &sc); err != nil {
+			return err
+		}
+		sc["response_generation"], _ = json.Marshal(last + 1)
+		meta, err := marshalAudioMetadata(sc)
+		pair.meta = meta
+		return err
+	}
+	for i := range masters {
+		if err := set(&masters[i]); err != nil {
+			return err
+		}
+	}
+	return set(output)
 }
 
 func (j *audioJob) saveGenerated(res generate.SpeechResult, audio []byte, peaks []float64, now time.Time) error {

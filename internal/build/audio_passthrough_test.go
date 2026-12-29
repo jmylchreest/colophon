@@ -77,7 +77,11 @@ func TestProviderDelivery(t *testing.T) {
 				t.Fatal(err)
 			}
 			b := writes[j.outPath]
-			if len(b) == 0 || j.size != int64(len(b)) || !bytes.Equal(b, []byte(read(t, j.cache))) {
+			cache := j.cache
+			if tc.actual == "ogg" && j.rs.settings.Source != "ogg" {
+				cache = j.responseOgg
+			}
+			if len(b) == 0 || j.size != int64(len(b)) || !bytes.Equal(b, []byte(read(t, cache))) {
 				t.Fatal("published bytes, cache or feed size differ")
 			}
 			if tc.passthrough && !bytes.Equal(b, tc.data) {
@@ -89,7 +93,7 @@ func TestProviderDelivery(t *testing.T) {
 			if tc.ext == ".wav" && !bytes.Equal(b, wav) {
 				t.Fatal("invalid WAV")
 			}
-			meta := read(t, j.cache+".json")
+			meta := read(t, cache+".json")
 			if !strings.Contains(meta, `"provider": "command"`) {
 				t.Fatal("missing provenance")
 			}

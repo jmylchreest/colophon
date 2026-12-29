@@ -85,6 +85,8 @@ When Colophon encodes a reading from WAV or PCM, it keeps a lossless WAV master 
 
 The cache name depends on the post label, spoken text and relevant pronunciation rules. The default `reuse: exact` also checks the recorded provider, model and voice when known. Choose `reuse: content` to allow reuse across voices. When different voices share the same cache, Colophon uses separate local filenames and keeps the public URL stable. Native-only Opus delivery requires metadata identifying an original Ogg response.
 
+If a provider returns native Opus when you requested WAV or PCM for Ogg delivery, Colophon keeps that recording separate from any native-only profile. After a successful refresh, ordinary builds and cleanup use the latest valid recording for the request. Switching formats keeps the public URL stable and leaves the previous WAV master in the local cache.
+
 Keep the audio and its private JSON files together in private storage between builds, including in CI. Keep the speech cache separate from build outputs and local publish destinations. Colophon skips cache entries with linked audio or metadata. For example, a cached reading can have four files.
 
 | Local cache file | Purpose |
