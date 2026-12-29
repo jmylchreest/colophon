@@ -55,6 +55,11 @@ without audio. Upgrade all publishers that share a destination, including CI
 runners. Incremental publishers write a higher minimum before transferring
 files, so the new minimum still applies if the transfer fails.
 
+Local cleanup runs without checking the destination manifest. Before your
+first build with v0.0.54, [back up the speech cache](text-to-speech.md#reuse-and-retain-recordings)
+and upgrade any scheduled cleanup jobs. Running `doctor --prune` with v0.0.53
+can delete WAV masters that another voice profile still uses.
+
 Upgrade Colophon if a publish stops. For an intentional rollback, first back
 up the destination and check which files and metadata the older writer might
 delete. Then run `colophon publish --env production --force-downgrade` for

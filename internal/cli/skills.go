@@ -95,7 +95,7 @@ func (c *SkillsInstallCmd) Run() error {
 		if targetIsClaude(t) && c.handleClaude(home, t) {
 			continue // marketplace/skip/already-installed — nothing to copy
 		}
-		actions, err := skills.Install(t.Dir, version, emb, c.Force, c.DryRun)
+		actions, err := t.Install(version, emb, c.Force, c.DryRun)
 		if err != nil {
 			return err
 		}
@@ -175,7 +175,7 @@ func printClaudeMarketplace(t skills.Target) {
 
 // SkillsUninstallCmd removes colophon-managed skills.
 type SkillsUninstallCmd struct {
-	Harness []string `help:"Uninstall only for these harness ids"`
+	Harness []string `help:"Uninstall only from directories specific to these harness ids, keeping shared skills"`
 	Dir     string   `help:"Uninstall from a specific directory"`
 	All     bool     `help:"Consider every supported harness, detected or not"`
 	Force   bool     `help:"Also remove locally-modified or unmanaged skills"`
@@ -196,6 +196,10 @@ func (c *SkillsUninstallCmd) Run() error {
 		return nil
 	}
 	for _, t := range targets {
+		if len(c.Harness) > 0 && !c.All && t.Shared {
+			fmt.Printf("%s is shared by multiple tools. Skipping it. To remove skills for all of them, use --dir ~/.agents/skills.\n\n", t.Dir)
+			continue
+		}
 		actions, err := skills.Uninstall(t.Dir, emb, c.Force, c.DryRun)
 		if err != nil {
 			return err

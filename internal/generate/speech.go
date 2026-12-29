@@ -153,19 +153,24 @@ func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
 // This is the published, renderer-independent identity, so the audio URL is stable when the
 // provider/model/voice change and only moves when the text itself changes.
 func SpeechContentStem(label, text string, pronunciation []Pronunciation) string {
-	var extra map[string]string
-	if len(pronunciation) > 0 {
-		extra = map[string]string{"pron": pronunciationKey(pronunciation)}
-	}
-	return promptSlug(label) + "-" + CacheKey("", "", text, "", extra)
+	return SpeechStem("", "", "", label, text, pronunciation)
 }
 
 // SpeechStem is the pre-split single-hash cache name (content+render in one key). Retained so a
 // build can find and adopt audio cached by an older colophon during the move to content naming.
 func SpeechStem(provider, model, voice, label, text string, pronunciation []Pronunciation) string {
-	var extra map[string]string
+	return SpeechSourceStem(provider, model, voice, label, text, pronunciation, "")
+}
+
+// SpeechSourceStem distinguishes native Opus from a conversion by the same
+// renderer. An empty source preserves the original renderer key.
+func SpeechSourceStem(provider, model, voice, label, text string, pronunciation []Pronunciation, source string) string {
+	extra := map[string]string{}
 	if len(pronunciation) > 0 {
-		extra = map[string]string{"pron": pronunciationKey(pronunciation)}
+		extra["pron"] = pronunciationKey(pronunciation)
+	}
+	if source != "" {
+		extra["source"] = source
 	}
 	return promptSlug(label) + "-" + CacheKey(provider, model, text, voice, extra)
 }

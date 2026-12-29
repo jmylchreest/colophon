@@ -53,6 +53,9 @@ func (j *audioJob) replaceAudioCache(output audioCachePair, masters ...audioCach
 		err = errors.Join(err, os.RemoveAll(dir))
 	}()
 
+	if err := j.recordResponse(&output, masters); err != nil {
+		return err
+	}
 	for _, pair := range append(masters, output) {
 		// The files may have changed between path selection and lock acquisition.
 		var owner audioMetadata

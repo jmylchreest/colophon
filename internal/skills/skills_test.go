@@ -166,6 +166,32 @@ func TestGeminiLegacySkillsTarget(t *testing.T) {
 	}
 }
 
+func TestInstallPreviewProtectsUnmanagedLegacySkill(t *testing.T) {
+	home := t.TempDir()
+	legacy := filepath.Join(home, ".gemini/skills/colophon-write")
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "SKILL.md"), []byte("personal skill"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", t.TempDir())
+	targets := Targets(home, Detect(home))
+	if len(targets) != 1 {
+		t.Fatalf("want shared target only, got %v", targets)
+	}
+	emb := []Skill{{Name: "colophon-write"}}
+	for _, dryRun := range []bool{true, false} {
+		actions, err := targets[0].Install("v0.0.54", emb, false, dryRun)
+		if err != nil || len(actions) != 1 || !strings.Contains(actions[0].Result, "would hide unmanaged copy") {
+			t.Fatalf("dryRun=%v: got actions %v and error %v", dryRun, actions, err)
+		}
+		if _, err := os.Stat(targets[0].Dir); !os.IsNotExist(err) {
+			t.Fatalf("unexpected shared directory: %v", err)
+		}
+	}
+}
+
 func TestAntigravityDetectedByConfigOrCLI(t *testing.T) {
 	var antigravity Harness
 	for _, h := range Harnesses() {
