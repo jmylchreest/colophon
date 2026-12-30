@@ -114,18 +114,25 @@ func TestThemeHints(t *testing.T) {
 }
 
 func TestFrontmatterSourceLines(t *testing.T) {
-	for _, tc := range []struct{ name, src, want string }{
-		{"first field", "---\ndescription: Setup: first steps\n---\n", "line 2:"},
-		{"leading lines", "\ufeff\r\n \r\n---\r\ntitle: Guide\r\ndescription: Setup: first steps\r\n---\r\n", "line 5:"},
-		{"type error", "---\ntitle: Guide\ndraft: [yes]\n---\n", "line 3:"},
+	for _, tc := range []struct {
+		name, src, want string
+		hint            bool
+	}{
+		{"first field", "---\ndescription: Setup: first steps\n---\n", "line 2:", true},
+		{"leading lines", "\ufeff\r\n \r\n---\r\ntitle: Guide\r\ndescription: Setup: first steps\r\n---\r\n", "line 5:", true},
+		{"indentation", "---\ntitle: Guide\n  description: Text\n---\n", "line 3:", false},
+		{"unclosed list", "---\ntitle: Guide\ntags: [one, two\n---\n", "line 3:", false},
+		{"unclosed mapping", "---\nseo: {title: Guide\n---\n", "line 2:", false},
+		{"type error", "---\ntitle: Guide\ndraft: [yes]\n---\n", "line 3:", false},
+		{"duplicate key", "---\ntitle: Hello\ntitle: Again\n---\n", `line 3: mapping key "title" already defined at line 2`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Parse([]byte(tc.src))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("want %q, got %v", tc.want, err)
 			}
-			if strings.Contains(tc.src, "draft:") && strings.Contains(err.Error(), "quote") {
-				t.Errorf("unrelated hint: %v", err)
+			if strings.Contains(err.Error(), "quote") != tc.hint {
+				t.Errorf("want quoting hint %t, got %v", tc.hint, err)
 			}
 		})
 	}
