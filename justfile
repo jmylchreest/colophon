@@ -44,7 +44,7 @@ bench-indicis:
         echo "go: $(go env GOVERSION)"
         echo "cgo: 0"
         go test -modfile="$modfile" -run '^TestIndicisRanking$' -count=1 ./internal/build
-        go test -modfile="$modfile" -run '^$' -bench '^(BenchmarkIndicis|BenchmarkIndicisV3|BenchmarkIndicisOpen)$' -benchmem -count=6 -benchtime=300ms -cpu=1 ./internal/build
+        go test -modfile="$modfile" -run '^TestSnapshotPlans$' -bench '^(BenchmarkIndicis|BenchmarkIndicisV3|BenchmarkIndicisOpen)$' -benchmem -count=6 -benchtime=300ms -cpu=1 ./internal/build
     } | awk '{$1=$1; print}' | tee "$scratch/result"
     grep -q '^BenchmarkIndicis/' "$scratch/result"
     (set -C; cat "$scratch/result" > "$result")
@@ -127,6 +127,34 @@ release:
     echo "Pushing main and $latest to origin…"
     git push origin main
     git push origin "$latest"
+
+# Compare a mixed index with reciprocal rank fusion of two static indexes.
+relevance-mixed:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CGO_ENABLED=0 GOWORK=off COLOPHON_MIXED=1
+    mkdir -p "$HOME/.cache/codex"
+    scratch=$(mktemp -d "$HOME/.cache/codex/colophon-mixed.XXXXXX")
+    trap 'rm -rf "$scratch"' EXIT
+    export TMPDIR="$scratch"
+    go test -v -timeout 180s -count=1 -run '^(TestMixedRRF|TestMixedSearchRelevance)$' ./internal/build | awk '
+      /baseline=false inline=/ {
+        for (i=1; i<=NF; i++) {
+          split($i, field, "=")
+          if (field[1]=="requests" || field[1]=="fetched_bytes")
+            counts[field[1], reader>0] += field[2]
+        }
+        reader++
+        next
+      }
+      /^split/ {
+        print $0 "\t" counts["requests",0] "\t" counts["requests",1] "\t" counts["fetched_bytes",0] "\t" counts["fetched_bytes",1]
+        reader=0
+        delete counts
+        next
+      }
+      {print}
+    '
 
 # Compare the pinned static plans on sections and whole pages.
 relevance:

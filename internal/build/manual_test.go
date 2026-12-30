@@ -156,12 +156,7 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 		t.Fatalf("section reuse = %v", hashes)
 	}
 	for _, tc := range []struct{ version, query, url string }{{"1", "oldfeature", "/site/docs/v/1/guides/build/#run"}, {"2", "oldfeature", ""}, {"", "oldfeature", ""}, {"", "newfeature", "/site/docs/v/3/guides/build/#run"}, {"", "newsroom", "/site/news/"}, {"3", "newsroom", ""}} {
-		ix, e := SearchIndexForVersion(cfg, opts, tc.version)
-		if e != nil {
-			t.Fatal(e)
-		}
-		got, searchErr := ix.Search(tc.query, 5)
-		ix.Close()
+		got, searchErr := SearchForVersion(cfg, opts, tc.version, tc.query, 5)
 		if searchErr != nil {
 			t.Fatal(searchErr)
 		}
@@ -173,7 +168,7 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 			t.Errorf("%+v: %+v", tc, got)
 		}
 	}
-	if _, err := SearchIndexForVersion(cfg, opts, "4"); err == nil {
+	if _, err := SearchForVersion(cfg, opts, "4", "oldfeature", 5); err == nil {
 		t.Fatal("missing release accepted")
 	}
 	cfg.Sites[0].Documentation.Versions = []string{"2", "3"}
@@ -271,12 +266,7 @@ func TestColophonManualExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range []string{"0.0.34", "0.0.35", "0.0.36"} {
-		ix, err := SearchIndexForVersion(cfg, Options{BasePath: prefix}, version)
-		if err != nil {
-			t.Fatal(err)
-		}
-		hits, searchErr := ix.Search("getFeed", 1)
-		ix.Close()
+		hits, searchErr := SearchForVersion(cfg, Options{BasePath: prefix}, version, "getFeed", 1)
 		if searchErr != nil {
 			t.Fatal(searchErr)
 		}
@@ -420,12 +410,7 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ version, want string }{{"", ""}, {"1.0.0", ""}, {"dev", "/prefix/docs/branches/dev/reference/"}} {
-		ix, err := SearchIndexForVersion(cfg, opts, tc.version)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, searchErr := ix.Search("unreleased", 10)
-		ix.Close()
+		got, searchErr := SearchForVersion(cfg, opts, tc.version, "unreleased", 10)
 		if searchErr != nil {
 			t.Fatal(searchErr)
 		}
@@ -487,12 +472,7 @@ func TestBuildReleaseImportedAfterSoftwareTag(t *testing.T) {
 		t.Fatalf("wrong provenance: %+v", release)
 	}
 	for _, version := range []string{"", "1.0.0", "dev"} {
-		idx, err := SearchIndexForVersion(cfg, opts, version)
-		if err != nil {
-			t.Fatal(err)
-		}
-		rows, searchErr := idx.Search("historicalonly", 10)
-		idx.Close()
+		rows, searchErr := SearchForVersion(cfg, opts, version, "historicalonly", 10)
 		if searchErr != nil {
 			t.Fatal(searchErr)
 		}

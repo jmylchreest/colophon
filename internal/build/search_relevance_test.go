@@ -133,35 +133,6 @@ func judgments(t *testing.T, docs []search.Doc) []relevanceCase {
 	return cases
 }
 
-// The first judgment is the preferred answer. Other relevant sections
-// receive partial credit, including when the preferred answer is missing.
-func relevanceScores(want, got []string) (rr, ndcg, recall float64) {
-	var ideal float64
-	gain := func(i int) float64 {
-		if i == 0 {
-			return 3
-		}
-		return 1
-	}
-	for i := 0; i < min(10, len(want)); i++ {
-		ideal += gain(i) / math.Log2(float64(i+2))
-	}
-	for i, id := range got[:min(10, len(got))] {
-		j := slices.Index(want, id)
-		if j < 0 {
-			continue
-		}
-		if rr == 0 {
-			rr = 1 / float64(i+1)
-		}
-		ndcg += gain(j) / math.Log2(float64(i+2))
-		if i < 5 {
-			recall += 1 / float64(len(want))
-		}
-	}
-	return rr, ndcg / ideal, recall
-}
-
 func TestRelevanceScores(t *testing.T) {
 	want := []string{"a", "b"}
 	r, n, c := relevanceScores(want, []string{"x", "b", "y", "z", "v", "a"})
@@ -181,13 +152,24 @@ func TestRelevanceScores(t *testing.T) {
 type rankings map[string][]string
 
 func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, baseline bool, inline uint32) rankings {
-	opts := publicSearchOptions("manifest.json", true)
 	docs = slices.Clone(docs)
 	if os.Getenv("COLOPHON_PAGES") == "" {
 		for i := range docs {
 			docs[i].ID = "manual:" + docs[i].ID
 		}
 	}
+	rows, _ := rankStaticSnapshot(t, docs, cases, baseline, inline, !baseline && inline == 0)
+	for _, ids := range rows {
+		for i := range ids {
+			ids[i] = strings.TrimPrefix(ids[i], "manual:")
+		}
+	}
+	return rows
+}
+
+// Keep full IDs here so mixed benchmarks can use the same tie-break as Indicis.
+func rankStaticSnapshot(t *testing.T, docs []search.Doc, cases []relevanceCase, baseline bool, inline uint32, checkCLI bool) (rankings, int64) {
+	opts := publicSearchOptions("manifest.json", true)
 	dir := t.TempDir()
 	start := time.Now()
 	var manifest *search.Manifest
@@ -213,12 +195,7 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		t.Fatal(err)
 	}
 	start = time.Now()
-	var idx *search.Reader
-	if baseline {
-		idx, err = search.OpenLazy(os.DirFS(dir))
-	} else {
-		idx, err = newCLIIndex(docs)
-	}
+	idx, err := search.OpenLazy(os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,11 +215,26 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		}
 		expected[q.query] = []hit{}
 		for _, h := range hits {
-			rows[q.query] = append(rows[q.query], strings.TrimPrefix(h.ID, "manual:"))
+			rows[q.query] = append(rows[q.query], h.ID)
 			expected[q.query] = append(expected[q.query], hit{h.ID, h.Score})
 		}
 	}
 	queryTime := time.Since(start)
+	// Keep the cost of rebuilding the CLI snapshot out of the warm reader timing.
+	if checkCLI {
+		for _, q := range cases {
+			hits := expected[q.query]
+			cli, err := queryCLI(docs, q.query, 10)
+			if err != nil || len(hits) != len(cli) {
+				t.Fatalf("CLI %q: got %d results, expected %d: %v", q.query, len(cli), len(hits), err)
+			}
+			for i, h := range hits {
+				if cli[i].ID != h.ID || math.Abs(cli[i].Score-h.Score) > 1e-9 {
+					t.Fatalf("CLI %q rank %d differs from the published snapshot", q.query, i+1)
+				}
+			}
+		}
+	}
 	data, err := json.Marshal(expected)
 	if err != nil {
 		t.Fatal(err)
@@ -263,8 +255,8 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	t.Logf("baseline=%t inline=%d index_bytes=%d publish=%s newIndex=%s queries=%s %s", baseline, inline, size, buildTime, openTime, queryTime, out)
-	return rows
+	t.Logf("baseline=%t inline=%d index_bytes=%d publish=%s open=%s queries=%s %s", baseline, inline, size, buildTime, openTime, queryTime, out)
+	return rows, size
 }
 
 func TestSearchRelevance(t *testing.T) {

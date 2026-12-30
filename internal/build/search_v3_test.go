@@ -28,6 +28,7 @@ type compactStrategy struct {
 	analyzer    string
 	inline      uint32
 	second      []float64
+	bm25f       bool
 }
 
 func compactStrategies() []compactStrategy {
@@ -67,7 +68,11 @@ func compactCollection(docs []search.Doc, strategy compactStrategy) search.Colle
 		if strategy.combined > 0 {
 			fields = append(fields, search.Field{Name: "full", Source: "title", Weight: strategy.combined})
 		}
-		collection.Engines[fieldName] = search.Engine{Type: search.Fields, Fields: fields}
+		kind := search.Fields
+		if strategy.bm25f {
+			kind = search.BM25F
+		}
+		collection.Engines[fieldName] = search.Engine{Type: kind, Fields: fields}
 	}
 	if strategy.withBM25 {
 		collection.Engines["bm25"] = search.Engine{Type: search.BM25}
@@ -96,7 +101,60 @@ func compactCollection(docs []search.Doc, strategy compactStrategy) search.Colle
 	return collection
 }
 
+// Compare per-term field scoring with rank fusion, including their combination.
+func fieldStrategies(pages bool) []compactStrategy {
+	weights := [][]float64{{2, 3, 1}, {5, 4, 1}, {3, 5, 1}, {4, 4, 1}, {8, 6, 1}, {10, 12, 1}}
+	if pages {
+		weights = [][]float64{{1, 1}, {2, 1}, {4, 1}, {8, 1}, {12, 1}}
+	}
+	var plans []compactStrategy
+	for _, k := range []float64{0.4, 1.2, 2.4, 4} {
+		for _, b := range []float64{0.25, 0.75, 1} {
+			params := search.Params{K1: k, B: b}
+			for _, w := range weights {
+				label := fmt.Sprintf("bm25f-%g-%g-k%g-b%g", w[0], w[1], k, b)
+				p := compactStrategy{name: label, fieldWeight: w, params: params, bm25f: true}
+				plans = append(plans, p)
+				if pages {
+					p.withBM25 = true
+					p.fusion = search.RRF
+					p.name = label + "-rrf"
+					plans = append(plans, p)
+					p.fusion = search.Sum
+					p.fusionW = []float64{1, 1}
+					p.name = label + "-sum"
+					plans = append(plans, p)
+					plans = append(plans, compactStrategy{
+						name:        fmt.Sprintf("fields-%g-rrf-k%g-b%g", w[0], k, b),
+						fieldWeight: w, params: params, withBM25: true, fusion: search.RRF,
+					})
+				} else {
+					p.combined = 4
+					p.name = label + "-full"
+					plans = append(plans, p)
+				}
+			}
+			if !pages {
+				for _, engine := range []string{search.Fields, search.BM25F} {
+					plans = append(plans, compactStrategy{
+						name:        fmt.Sprintf("fusion-%s-rrf-k%g-b%g", engine, k, b),
+						fieldWeight: []float64{5, 4, 1}, combined: 4, second: []float64{3, 5, 1, 4},
+						params: params, fusion: search.RRF, bm25f: engine == search.BM25F,
+					})
+				}
+			}
+		}
+	}
+	if pages {
+		plans = append(plans, compactStrategy{name: "pages-previous-sum", fieldWeight: []float64{2, 1}, withBM25: true, fusion: search.Sum, fusionW: []float64{1, 1}, params: search.Params{K1: 2.4, B: 0.75}})
+	}
+	return plans
+}
+
 func relevanceStrategies() []compactStrategy {
+	if os.Getenv("COLOPHON_BM25F") != "" {
+		return fieldStrategies(os.Getenv("COLOPHON_PAGES") != "")
+	}
 	plans := compactStrategies()
 	if os.Getenv("COLOPHON_PAGES") != "" {
 		plans = plans[:1]

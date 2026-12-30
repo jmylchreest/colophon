@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -168,29 +169,111 @@ func TestSnapshotPlans(t *testing.T) {
 		docs   []search.Doc
 		fusion string
 	}{
-		{"pages", []search.Doc{pageDoc}, search.Sum},
+		{"pages", []search.Doc{pageDoc}, ""},
 		{"manual", []search.Doc{section}, search.RRF},
 		{"mixed", []search.Doc{pageDoc, section}, search.RRF},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			collection, _ := snapshotPlan(tc.docs)
-			if plan := collection.Plans["default"]; plan.Fusion != tc.fusion || len(plan.Engines) != 2 {
+			plan := collection.Plans["default"]
+			if tc.fusion == "" {
+				if plan.Fusion != "" || len(plan.Engines) != 1 || collection.Engines[plan.Engines[0]].Type != search.BM25F {
+					t.Fatalf("whole-page plan = %+v", collection)
+				}
+			} else if plan.Fusion != tc.fusion || len(plan.Engines) != 2 {
 				t.Fatalf("plan = %+v", plan)
 			}
 			if tc.name == "mixed" && collection.Engines["page"].Fields[0].Text["post"] != pageDoc.Title {
 				t.Fatal("ordinary title was split")
 			}
-			idx, err := newCLIIndex(tc.docs)
+			hits, err := queryCLI(tc.docs, "previow", 10)
+			if err != nil || len(hits) != len(tc.docs) {
+				t.Fatalf("typo results: %v, %v", hits, err)
+			}
+			reader, err := openMemorySnapshot(tc.docs)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer idx.Close()
-			if hits, err := idx.Search("previow", 10); err != nil || len(hits) != len(tc.docs) {
-				t.Fatalf("typo results: %v, %v", hits, err)
+			defer reader.Close()
+			want, err := reader.Search("previow", 10)
+			if err != nil || !reflect.DeepEqual(hits, want) {
+				t.Fatalf("CLI results %+v differ from snapshot %+v, err %v", hits, want, err)
 			}
-			if _, err := idx.Search(strings.Repeat("a", 4097), 10); !errors.Is(err, search.ErrLimit) {
+			if _, err := queryCLI(tc.docs, strings.Repeat("a", 4097), 10); !errors.Is(err, search.ErrLimit) {
 				t.Fatalf("oversized query: %v", err)
 			}
 		})
+	}
+}
+
+func buildSnapshot(docs []search.Doc, dst search.Writer, opts search.BuildOptions) (*search.Manifest, error) {
+	return configuredSnapshot(docs, dst, opts, core.SearchConfig{})
+}
+func snapshotPlan(docs []search.Doc) (search.Collection, search.Params) {
+	collection, params, err := configuredPlan(docs, core.SearchRanking{})
+	if err != nil {
+		panic(err)
+	}
+	return collection, params
+}
+func queryCLI(docs []search.Doc, query string, limit int) ([]search.Result, error) {
+	return configuredQuery(docs, query, limit, core.SearchRanking{})
+}
+
+func TestSearchBenchmark(t *testing.T) {
+	docs := []search.Doc{{ID: "manual:guide#setup", URL: "/guide/#setup", Title: "Guide · Setup", Body: "installation"}, {ID: "other", URL: "/other", Title: "Other", Body: "hosting"}}
+	for _, targets := range [][]string{{"unknown"}, {"other", "/other"}, {""}} {
+		if _, err := resolveJudgments(docs, []SearchJudgment{{"setup", targets}}); err == nil {
+			t.Fatalf("accepted %v", targets)
+		}
+	}
+	qs, err := resolveJudgments(docs, []SearchJudgment{{"setup", []string{"guide#setup"}}, {"hosting", []string{"/other"}}, {"absent", nil}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for format, version := range map[string]int{"compact": 3, "paged": 5} {
+		for _, fusion := range []string{"rrf", "weighted-rrf", "sum", "max"} {
+			t.Run(format+"/"+fusion, func(t *testing.T) {
+				scope := core.SearchScope{Fusion: fusion, Engines: []core.SearchEngine{{Engine: "fields"}, {Engine: "bm25f"}}}
+				if fusion == "weighted-rrf" {
+					scope.FusionWeights = []float64{2, 1}
+				}
+				cfg := core.SearchConfig{Mode: "lexical", Storage: core.SearchStorage{Format: format}, Ranking: core.SearchRanking{Manual: scope}}
+				result, err := measureSearch(docs, cfg, qs, 2)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Judged != 2 || result.Accuracy == nil || *result.Accuracy != (SearchAccuracy{1, 1, 1}) || len(result.Results) != 3 || result.Version != version || result.Bytes <= 0 || result.P95MS < result.MedianMS {
+					t.Fatalf("%+v", result)
+				}
+			})
+		}
+	}
+}
+
+func TestSearchSnippetStrategy(t *testing.T) {
+	site := core.Site{ID: "test", BaseURL: "https://site.example/", Search: core.SearchConfig{Mode: "lexical", Snippets: core.SearchSnippets{Strategy: "coverage"}}}
+	files := snapshotFiles{}
+	if err := writeSearchUI(files.Put, site, "/_search/", "manifest.json"); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(files["search-ui.js"], []byte(`attachSearch(null, "coverage")`)) {
+		t.Fatal("missing snippet strategy")
+	}
+}
+
+func TestPageRRFPreset(t *testing.T) {
+	ranking := core.SearchRanking{Profile: "rrf"}
+	c, params, err := configuredPlan([]search.Doc{{ID: "post"}}, ranking)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := c.Plans["default"]
+	if plan.Fusion != "rrf" || len(plan.Engines) != 2 || params.K1 != 4 || params.B != 0.75 {
+		t.Fatal(plan, params)
+	}
+	first, second := c.Engines[plan.Engines[0]], c.Engines[plan.Engines[1]]
+	if first.Type != search.BM25F || first.Fields[0].Weight != 8 || second.Type != search.BM25 {
+		t.Fatal(first, second)
 	}
 }
