@@ -1,0 +1,764 @@
+# Colophon 4cf9c1696a94e27c682b5144679aacbbbfb5e924
+# go version go1.27.5-X:nodwarf5 linux/amd64, Node v26.15.1
+# whole_pages=0 additional_queries=0
+# 242 sections, 55 queries, corpus d342039c101ccc9b8464c56d1f1bbd7ff186b23af2f9b9ecd8db6e030e6c4d18
+kind	engine	query	MRR@10	nDCG@10	Recall@5	IDs
+# baseline=true inline=0 index_bytes=808459 publish=92.463986ms newIndex=473.99µs queries=78.275403ms requests=367 p50_ms=0.85 p95_ms=4.61 reader_ms=113.9 fetched_bytes=704596
+query	previous	install colophon	1.0000	1.0000	1.0000	quickstart#1-install-colophon,skills#install-the-skills,providers/cloudflare-pages#what-colophon-does,providers/cloudflare-r2#what-colophon-does,providers/command#what-colophon-does,providers/git#what-colophon-does,providers/github-pages#what-colophon-does,providers/local#what-colophon-does,providers/s3#what-colophon-does,providers/tigris#what-colophon-does
+query	previous	start a blog	0.0000	0.0000	0.0000	personas#authors,content#frontmatter-fields,themes#pagehtml-a-single-post,content#glossary,publishing#secrets-and-permissions,image-generation#when-does-colophon-call-the-image-provider,image-generation#illustrate-a-post,content#attachments-downloads,image-generation#resolving-appearances-in-a-theme,image-generation#choosing-a-tuning-strategy
+query	previous	set byline	1.0000	1.0000	1.0000	quickstart#4-set-your-byline,site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,howto/bridgy-fed,howto/bridgy-fed#connect-your-site,publishing#migrating-publisher-settings,seo
+query	previous	preview locally	1.0000	0.9180	0.5000	quickstart#7-preview-locally,providers/local,providers/local#what-colophon-does,personas#creating--previewing,writing,writing#add-a-picture,writing#read-the-draft-in-your-browser,site-search#try-it-locally,text-to-speech#run-piper-locally,publishing#automatic-local-discovery
+query	previous	write first post	1.0000	1.0000	1.0000	quickstart#6-write-your-first-post,writing,writing#add-a-picture,writing#read-the-draft-in-your-browser,howto/syndicate-command#connect-the-script,README#write-something-new,content#write-hint-values,personas#write-as-context,syndication#check-which-posts-will-be-sent,content#post-series
+query	previous	add picture	1.0000	1.0000	1.0000	writing#add-a-picture,manual-authoring#add-a-page,automation#3-add-the-workflow,site-search#add-search-to-a-custom-theme,image-generation#resolving-appearances-in-a-theme,writing,publishing#automatic-local-discovery,themes#build-a-theme-step-by-step,themes#matching-illustrations-to-theme-colours,syndication#per-post-controls-frontmatter
+query	previous	frontmatter	1.0000	1.0000	1.0000	content#frontmatter-fields,syndication#per-post-controls-frontmatter,manual-authoring#body-identity-and-visibility,manual-authoring#add-a-page,text-to-speech,content,text-to-speech#choose-the-speaking-voice,image-generation#writing-a-gen-reference,content#write-hint-values,themes#source-credits
+query	previous	post series	1.0000	1.0000	1.0000	content#post-series,syndication#check-which-posts-will-be-sent,image-generation#illustrate-a-post,image-generation#image-post-processing,howto/syndicate-bluesky,howto/syndicate-bluesky#check-the-list-before-sending,howto/syndicate-mastodon,howto/syndicate-mastodon#check-the-list-before-sending,howto/webmentions,howto/webmentions#connect-a-receiver
+query	previous	markdown support	1.0000	1.0000	1.0000	content#markdown-support,content#theme-hints-in-markdown,content#pauses-in-generated-narration,manual-authoring,syndication#drivers,manual-authoring#published-manifests-and-embedding-inputs,text-to-speech#choose-the-speaking-voice,image-generation#binding-inks-to-theme-colours,skills#install-the-skills,publishing#redirects-aliases
+query	previous	glossary	1.0000	1.0000	1.0000	content#glossary,themes#glossary,themes#pagehtml-a-single-post,personas#personas-the-writing-voice,themes#indexhtml-the-post-list-and-per-tag-pages,image-generation#what-gets-read-aloud,content#multiple-languages-translations,content#frontmatter-fields
+query	previous	redirect aliases	1.0000	1.0000	1.0000	content#redirects-aliases,publishing#redirects-aliases,providers/local,providers/local#what-colophon-does,content#frontmatter-fields,manual-references#try-a-request,publishing#migrating-publisher-settings,manual-references#publish-an-api-reference,groups#which-names-have-special-meaning,image-generation#binding-inks-to-theme-colours
+query	previous	tag subscriptions	1.0000	1.0000	1.0000	content#groups-and-tag-subscriptions,themes#indexhtml-the-post-list-and-per-tag-pages,seo#listing-pages-home-tags-authors,groups#directory-and-group-listings,build#follow-one-post-through-the-site,personas#finding-where-to-write--what-exists,analytics#app-telemetry-colophons-own-usage,content#links-wikilinks-and-images,themes#standing-page-navigation,seo#what-gets-emitted-page-head
+query	previous	release notes	1.0000	1.0000	1.0000	groups#collect-release-notes-automatically,howto/syndicate-command#notes,howto/webmentions#notes,manual-authoring#change-one-page-in-a-release,analytics#app-telemetry-colophons-own-usage,manual-authoring#published-manifests-and-embedding-inputs,groups#name-a-group-or-hide-it-from-the-directory,groups#template-reference,publishing#check-publishing-compatibility,personas#byline-writing-style-and-narration
+query	previous	hide group	1.0000	1.0000	1.0000	groups#name-a-group-or-hide-it-from-the-directory,content#groups-and-tag-subscriptions,groups,groups#collect-release-notes-automatically,groups#directory-and-group-listings,groups#how-entries-join,groups#template-reference,groups#which-names-have-special-meaning,themes#standing-page-navigation,content#read-hints-in-a-theme
+query	previous	theme hints	1.0000	1.0000	1.0000	content#theme-hints-in-markdown,content#read-hints-in-a-theme,themes#base-themes-inheriting-another-theme,themes#community-themes-contribthemes,themes,themes#analytics,themes#audio-player,themes#audio-video--downloads,themes#build-a-theme-step-by-step,themes#colour-preference
+query	previous	custom theme	0.0000	0.0000	0.0000	themes#base-themes-inheriting-another-theme,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow,automation#4-verify-the-first-deployment,site-search#add-search-to-a-custom-theme,themes#community-themes-contribthemes,image-generation#a-single-custom-palette,themes
+query	previous	template variables	1.0000	1.0000	1.0000	themes#template-variables,groups#template-reference,image-generation#resolving-appearances-in-a-theme,themes#standing-page-navigation,themes#page-types,content#read-hints-in-a-theme,groups#which-names-have-special-meaning,themes#look-up-a-variable,themes#the-templating-language,publishing#link-sites-across-environments
+query	previous	colour preference	1.0000	1.0000	1.0000	themes#colour-preference,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,image-generation#binding-inks-to-theme-colours,themes#matching-illustrations-to-theme-colours,manual-references,manual-references#preserve-a-historical-reference,manual-references#publish-an-api-reference
+query	previous	microformats	1.0000	1.0000	1.0000	themes#microformats2-indieweb,syndication#bridgy,howto/bridgy-fed#connect-your-site
+query	previous	audio player	1.0000	1.0000	1.0000	themes#audio-player,text-to-speech,text-to-speech#attach-your-own-recording,text-to-speech#choose-the-speaking-voice,text-to-speech#generate-a-reading,text-to-speech#run-piper-locally,text-to-speech#use-another-local-speech-tool,image-generation#audio-readings-podcasts,themes#audio-video--downloads,content#embedding-video-and-audio
+query	previous	run piper locally	1.0000	1.0000	1.0000	text-to-speech#run-piper-locally,providers/local,providers/local#what-colophon-does,image-generation#piper,personas,personas#authors,personas#byline-writing-style-and-narration,personas#creating--previewing,personas#finding-where-to-write--what-exists,personas#personas-the-writing-voice
+query	previous	speaking voice	1.0000	1.0000	1.0000	text-to-speech#choose-the-speaking-voice,personas#personas-the-writing-voice,personas#byline-writing-style-and-narration,image-generation#piper,text-to-speech#run-piper-locally,personas,image-generation#audio-readings-podcasts,text-to-speech#use-another-local-speech-tool,image-generation#other-speech-and-image-tools,image-generation#what-gets-read-aloud
+query	previous	attach recording	1.0000	1.0000	1.0000	text-to-speech#attach-your-own-recording,content#attachments-downloads,image-generation#audio-readings-podcasts,themes#audio-video--downloads,themes#indexhtml-the-post-list-and-per-tag-pages,themes#pagehtml-a-single-post,text-to-speech#run-piper-locally,themes#audio-player,providers/tigris,text-to-speech
+query	previous	image generation	1.0000	0.9058	0.5000	image-generation,image-generation#a-single-custom-palette,image-generation#api-keys,image-generation#audio-readings-podcasts,image-generation#binding-inks-to-theme-colours,image-generation#choosing-a-tuning-strategy,image-generation#choosing-what-changes-on-one-image,image-generation#cleaning-up-the-cache,image-generation#configuration,image-generation#generating-images
+query	previous	palette correction	1.0000	1.0000	1.0000	image-generation#named-image-variants-and-palette-correction,groups,groups#collect-release-notes-automatically,groups#directory-and-group-listings,groups#how-entries-join,groups#name-a-group-or-hide-it-from-the-directory,groups#template-reference,groups#which-names-have-special-meaning,image-generation#a-single-custom-palette,image-generation#one-enamel-kettle-three-palettes
+query	previous	image cache	1.0000	1.0000	1.0000	image-generation#cleaning-up-the-cache,image-generation#generating-images,build,build#follow-one-post-through-the-site,build#put-the-files-online,image-generation#generation-order,content#images-and-object-storage,content#links-wikilinks-and-images,image-generation#image-post-processing,image-generation#tuning-a-single-image
+query	previous	site search	1.0000	0.9639	1.0000	site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,publishing#on-site-search,publishing#search-across-two-colophon-sites,analytics#injecting-site-credentials,howto/bridgy-fed#connect-your-site,publishing#link-sites-across-environments
+query	previous	enable searhc	1.0000	1.0000	1.0000	site-search#enable-search,site-search,site-search#add-search-to-a-custom-theme,site-search#publish-the-index,site-search#try-it-locally,publishing#on-site-search,manual-authoring#navigation-and-search,publishing#routing-the-search-index,manual-authoring#published-manifests-and-embedding-inputs,publishing#search-across-two-colophon-sites
+query	previous	search across sites	0.1667	0.3562	0.0000	site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,publishing#search-across-two-colophon-sites,publishing#link-sites-across-environments,manual-authoring#navigation-and-search,publishing#on-site-search,publishing#override-destinations-with-linked-sites
+query	previous	routing search index	1.0000	1.0000	1.0000	publishing#routing-the-search-index,seo#notify-search-engines-with-indexnow,manual-authoring#published-manifests-and-embedding-inputs,site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,publishing#on-site-search,manual-authoring#navigation-and-search
+query	previous	versioned manual	0.5000	0.6309	1.0000	seo#versioned-manuals,manual-authoring,manual-authoring#add-a-page,manual-authoring#body-identity-and-visibility,manual-authoring#change-one-page-in-a-release,manual-authoring#navigation-and-search,manual-authoring#published-manifests-and-embedding-inputs,site-search#publish-the-index,README#help-readers-find-their-way,themes#base-themes-inheriting-another-theme
+query	previous	add manual page	1.0000	1.0000	1.0000	manual-authoring#add-a-page,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/github-pages,providers/github-pages#what-colophon-does,seo#versioned-manuals,content#page-types,themes#page-types,writing#add-a-picture,publishing#codeberg-pages
+query	previous	embedding inputs	1.0000	1.0000	1.0000	manual-authoring#published-manifests-and-embedding-inputs,content#embedding-video-and-audio,manual-references,content#sources,manual-references#preserve-a-historical-reference,content#links-wikilinks-and-images,manual-authoring#body-identity-and-visibility,manual-authoring#navigation-and-search
+query	previous	api reference	1.0000	1.0000	1.0000	manual-references#publish-an-api-reference,image-generation#api-keys,content#how-file-references-resolve,groups#template-reference,image-generation#recipe-and-reference-overrides,image-generation#writing-a-gen-reference,manual-references#preserve-a-historical-reference,manual-references,manual-references#show-a-declaration-from-source,manual-references#try-a-request
+query	previous	show source declaration	1.0000	1.0000	1.0000	manual-references#show-a-declaration-from-source,content#sources,themes#source-credits,howto/webmentions,howto/webmentions#connect-a-receiver,howto/webmentions#notes,content#how-file-references-resolve,howto/README#show-responses-on-the-article,themes,content#the-raw-block-contract-progressive-enhancement
+query	previous	indexnow	1.0000	1.0000	1.0000	seo#notify-search-engines-with-indexnow
+query	previous	structured data	1.0000	1.0000	1.0000	seo#homepage-titles-and-structured-data,seo#versioned-manuals,themes#webmentions-responses,themes#audio-video--downloads,themes#matching-illustrations-to-theme-colours,content#attachments-downloads,personas#authors,image-generation#binding-inks-to-theme-colours,themes#glossary,themes#pagehtml-a-single-post
+query	previous	site analytics	1.0000	1.0000	1.0000	analytics#site-analytics-reader-beacon,themes#analytics,site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,analytics,analytics#app-telemetry-colophons-own-usage,analytics#event-model
+query	previous	opt out telemetry	1.0000	0.9639	1.0000	analytics#opting-out,analytics,analytics#app-telemetry-colophons-own-usage,analytics#event-model,analytics#injecting-site-credentials,analytics#site-analytics-reader-beacon,quickstart#5-set-up-a-writing-assistant-optional,content#frontmatter-fields,syndication#how-it-works,themes#matching-illustrations-to-theme-colours
+query	previous	publishing compatibility	1.0000	1.0000	1.0000	publishing#check-publishing-compatibility,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow,automation#4-verify-the-first-deployment,publishing#maintaining-the-publishing-matrix,build,build#follow-one-post-through-the-site,build#put-the-files-online
+query	previous	publisher secrets	0.5000	0.6309	1.0000	publishing#publishers,publishing#secrets-and-permissions,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow,automation#4-verify-the-first-deployment,publishing#migrating-publisher-settings,build,build#follow-one-post-through-the-site
+query	previous	environment overrides	1.0000	1.0000	1.0000	publishing#per-environment-overrides,publishing#link-sites-across-environments,seo#defaults-vs-overrides,image-generation#recipe-and-reference-overrides,automation#2-choose-the-destination,publishing#migrating-publisher-settings,themes#selecting-a-theme,publishing#override-destinations-with-linked-sites,providers/local,howto/syndicate-bluesky
+query	previous	local discovery	1.0000	1.0000	1.0000	publishing#automatic-local-discovery,providers/local,providers/local#what-colophon-does,image-generation#local-generation,quickstart#7-preview-locally,site-search#try-it-locally,text-to-speech#run-piper-locally,image-generation#tuning-a-local-edition,text-to-speech#use-another-local-speech-tool,image-generation#when-does-colophon-call-the-image-provider
+query	previous	websub	1.0000	1.0000	1.0000	publishing#websub-real-time-feeds
+query	previous	github pages	1.0000	0.9639	1.0000	providers/github-pages,providers/github-pages#what-colophon-does,publishing#github-pages,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,publishing#git-based-hosting-github--gitlab--codeberg-pages,publishing#codeberg-pages,publishing#gitlab-pages,seo#missing-pages,providers/index#where-should-the-pages-go
+query	previous	gitlab pages	0.3333	0.5000	1.0000	providers/github-pages,providers/github-pages#what-colophon-does,publishing#gitlab-pages,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,publishing#git-based-hosting-github--gitlab--codeberg-pages,publishing#codeberg-pages,publishing#github-pages,seo#missing-pages,providers/index#where-should-the-pages-go
+query	previous	cloudflare r2	1.0000	1.0000	1.0000	providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,publishing#secrets-and-permissions,publishing#publishers,publishing#verify-public-asset-delivery,publishing#configuration-and-interpolation,publishing#routing-assets-to-an-object-store,content#images-and-object-storage
+query	previous	cloudfl	1.0000	0.9639	1.0000	providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,automation#1-connect-your-project,automation#3-add-the-workflow,publishing#publishers,publishing#verify-public-asset-delivery,publishing#secrets-and-permissions,automation#2-choose-the-destination
+query	previous	s3 storage	1.0000	0.9448	1.0000	providers/s3,providers/s3#what-colophon-does,content#images-and-object-storage,publishing#generic-s3--minio--backblaze--wasabi,providers/index#where-should-the-files-go,publishing#tigris-flyio,publishing#verify-public-asset-delivery,publishing#secrets-and-permissions,publishing#publishers,publishing#redirects-aliases
+query	previous	tigirs	1.0000	1.0000	1.0000	providers/tigris,providers/tigris#what-colophon-does,publishing#tigris-flyio,publishing#publishers,publishing#secrets-and-permissions,providers/index#where-should-the-files-go,image-generation#a-single-custom-palette,manual-authoring#add-a-page,image-generation#recipe-and-reference-overrides
+query	previous	deploy local directory	1.0000	1.0000	1.0000	providers/local,providers/local#what-colophon-does,publishing#github-pages,image-generation#local-generation,quickstart#7-preview-locally,site-search#try-it-locally,text-to-speech#run-piper-locally,providers/cloudflare-pages#what-colophon-does,seo#notify-search-engines-with-indexnow,groups#directory-and-group-listings
+query	previous	external command	1.0000	1.0000	1.0000	providers/command,providers/command#what-colophon-does,syndication#run-a-command,publishing#run-any-cli-the-command-publisher,providers/index#where-should-the-pages-go,personas#finding-where-to-write--what-exists,publishing#secrets-and-permissions,publishing#check-a-destination-before-deploying,publishing#check-publishing-compatibility,build
+query	previous	mastodon	0.5000	0.6309	1.0000	syndication#mastodon,howto/syndicate-mastodon,howto/syndicate-mastodon#check-the-list-before-sending,syndication#configuration-shape,syndication#multi-language-sites-one-target-per-language,syndication#see-also,howto/bridgy-fed,syndication#editing-a-syndicated-copy-when-the-post-changes,syndication#choosing-a-driver,syndication#persisting-the-ledger-in-ci-commit-it-back
+query	previous	bluesky	0.5000	0.6309	1.0000	syndication#bluesky,howto/syndicate-bluesky,howto/syndicate-bluesky#check-the-list-before-sending,syndication#configuration-shape,syndication#see-also,howto/bridgy-fed,syndication#multi-language-sites-one-target-per-language,syndication#editing-a-syndicated-copy-when-the-post-changes,syndication#choosing-a-driver,syndication#persisting-the-ledger-in-ci-commit-it-back
+query	previous	webmentions	1.0000	0.6313	1.0000	themes#webmentions-responses,howto/bridgy-fed,howto/README#show-responses-on-the-article,howto/webmentions,themes#pagehtml-a-single-post,howto/webmentions#connect-a-receiver,content#frontmatter-fields
+mean	previous	all	0.9000	0.9025	0.9273
+# baseline=false inline=0 index_bytes=855246 publish=42.597168ms newIndex=32.773036ms queries=65.713618ms requests=411 p50_ms=0.87 p95_ms=3.99 reader_ms=124.1 fetched_bytes=771303
+query	production	install colophon	1.0000	1.0000	1.0000	quickstart#1-install-colophon,skills#install-the-skills,providers/cloudflare-pages#what-colophon-does,providers/cloudflare-r2#what-colophon-does,providers/command#what-colophon-does,providers/tigris#what-colophon-does,providers/git#what-colophon-does,providers/github-pages#what-colophon-does,providers/local#what-colophon-does,providers/s3#what-colophon-does
+query	production	start a blog	0.0000	0.0000	0.0000	content#frontmatter-fields,howto/README#share-a-link-from-an-account-you-already-use,themes#pagehtml-a-single-post,image-generation#when-does-colophon-call-the-image-provider,publishing#routing-assets-to-an-object-store,publishing#secrets-and-permissions,image-generation#choosing-a-tuning-strategy,personas#authors,content#attachments-downloads,themes#standing-page-navigation
+query	production	set byline	1.0000	1.0000	1.0000	quickstart#4-set-your-byline,howto/bridgy-fed,howto/bridgy-fed#connect-your-site,publishing#migrating-publisher-settings,site-search,image-generation#variant-settings-at-a-glance,personas#byline-writing-style-and-narration,site-search#add-search-to-a-custom-theme,site-search#enable-search,quickstart#5-set-up-a-writing-assistant-optional
+query	production	preview locally	1.0000	0.9091	0.5000	quickstart#7-preview-locally,personas#creating--previewing,providers/local,writing,site-search#try-it-locally,providers/local#what-colophon-does,writing#add-a-picture,text-to-speech#run-piper-locally,writing#read-the-draft-in-your-browser,publishing#automatic-local-discovery
+query	production	write first post	1.0000	1.0000	1.0000	quickstart#6-write-your-first-post,writing,syndication#check-which-posts-will-be-sent,writing#add-a-picture,writing#read-the-draft-in-your-browser,automation#4-verify-the-first-deployment,README#write-something-new,content#write-hint-values,personas#write-as-context,personas#finding-where-to-write--what-exists
+query	production	add picture	1.0000	1.0000	1.0000	writing#add-a-picture,manual-authoring#add-a-page,automation#3-add-the-workflow,site-search#add-search-to-a-custom-theme,themes#build-a-theme-step-by-step,themes#matching-illustrations-to-theme-colours,themes#standing-page-navigation,writing,image-generation#when-does-colophon-call-the-image-provider,publishing#automatic-local-discovery
+query	production	frontmatter	1.0000	1.0000	1.0000	content#frontmatter-fields,syndication#per-post-controls-frontmatter,manual-authoring#body-identity-and-visibility,manual-authoring#add-a-page,text-to-speech,content,text-to-speech#choose-the-speaking-voice,image-generation#writing-a-gen-reference,content#write-hint-values,themes#source-credits
+query	production	post series	1.0000	1.0000	1.0000	content#post-series,syndication#check-which-posts-will-be-sent,howto/syndicate-bluesky,howto/syndicate-mastodon,image-generation#illustrate-a-post,image-generation#image-post-processing,howto/webmentions,README#share-the-finished-post,howto/syndicate-bluesky#check-the-list-before-sending,syndication#per-post-controls-frontmatter
+query	production	markdown support	1.0000	1.0000	1.0000	content#markdown-support,content#theme-hints-in-markdown,content#pauses-in-generated-narration,manual-authoring#published-manifests-and-embedding-inputs,manual-authoring,image-generation#narration-pauses,image-generation#binding-inks-to-theme-colours,text-to-speech#choose-the-speaking-voice,syndication#drivers,publishing#redirects-aliases
+query	production	glossary	1.0000	1.0000	1.0000	content#glossary,themes#glossary,themes#pagehtml-a-single-post,personas#personas-the-writing-voice,themes#indexhtml-the-post-list-and-per-tag-pages,content#frontmatter-fields,image-generation#what-gets-read-aloud,content#multiple-languages-translations
+query	production	redirect aliases	1.0000	1.0000	1.0000	content#redirects-aliases,publishing#redirects-aliases,providers/local,providers/local#what-colophon-does,content#frontmatter-fields,manual-references#try-a-request,publishing#migrating-publisher-settings,manual-references#publish-an-api-reference,groups#which-names-have-special-meaning,image-generation#binding-inks-to-theme-colours
+query	production	tag subscriptions	1.0000	1.0000	1.0000	content#groups-and-tag-subscriptions,seo#listing-pages-home-tags-authors,themes#indexhtml-the-post-list-and-per-tag-pages,groups#directory-and-group-listings,themes#standing-page-navigation,analytics#app-telemetry-colophons-own-usage,build#follow-one-post-through-the-site,groups#collect-release-notes-automatically,content#links-wikilinks-and-images,themes#pagehtml-a-single-post
+query	production	release notes	1.0000	1.0000	1.0000	groups#collect-release-notes-automatically,howto/syndicate-command#notes,howto/webmentions#notes,manual-authoring#change-one-page-in-a-release,analytics#app-telemetry-colophons-own-usage,manual-authoring#published-manifests-and-embedding-inputs,publishing#check-publishing-compatibility,groups#template-reference,groups#name-a-group-or-hide-it-from-the-directory,personas#byline-writing-style-and-narration
+query	production	hide group	1.0000	1.0000	1.0000	groups#name-a-group-or-hide-it-from-the-directory,groups#directory-and-group-listings,content#groups-and-tag-subscriptions,groups,groups#collect-release-notes-automatically,groups#template-reference,groups#how-entries-join,groups#which-names-have-special-meaning,content#frontmatter-fields,themes#standing-page-navigation
+query	production	theme hints	1.0000	1.0000	1.0000	content#theme-hints-in-markdown,content#read-hints-in-a-theme,themes#base-themes-inheriting-another-theme,themes#theme-files,themes#selecting-a-theme,themes#community-themes-contribthemes,themes#supplying-your-own-theme,themes#matching-illustrations-to-theme-colours,themes#inspecting-and-ejecting-themes,themes#build-a-theme-step-by-step
+query	production	custom theme	0.1667	0.3812	0.0000	site-search#add-search-to-a-custom-theme,themes#base-themes-inheriting-another-theme,themes#theme-files,themes#selecting-a-theme,themes#community-themes-contribthemes,themes#supplying-your-own-theme,themes#matching-illustrations-to-theme-colours,themes#build-a-theme-step-by-step,image-generation#a-single-custom-palette,themes#inspecting-and-ejecting-themes
+query	production	template variables	1.0000	1.0000	1.0000	themes#template-variables,groups#template-reference,themes#standing-page-navigation,image-generation#resolving-appearances-in-a-theme,content#read-hints-in-a-theme,themes#build-a-theme-step-by-step,themes#page-types,groups#which-names-have-special-meaning,content#groups-and-tag-subscriptions,themes#the-templating-language
+query	production	colour preference	1.0000	1.0000	1.0000	themes#colour-preference,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,image-generation#binding-inks-to-theme-colours,themes#matching-illustrations-to-theme-colours,providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,manual-references,manual-references#preserve-a-historical-reference,image-generation#choosing-a-tuning-strategy
+query	production	microformats	1.0000	1.0000	1.0000	themes#microformats2-indieweb,syndication#bridgy,howto/bridgy-fed#connect-your-site
+query	production	audio player	1.0000	1.0000	1.0000	themes#audio-player,text-to-speech,text-to-speech#attach-your-own-recording,text-to-speech#generate-a-reading,text-to-speech#choose-the-speaking-voice,text-to-speech#run-piper-locally,text-to-speech#use-another-local-speech-tool,image-generation#audio-readings-podcasts,themes#audio-video--downloads,content#embedding-video-and-audio
+query	production	run piper locally	1.0000	1.0000	1.0000	text-to-speech#run-piper-locally,image-generation#piper,providers/local,providers/local#what-colophon-does,personas,personas#authors,quickstart#7-preview-locally,site-search#try-it-locally,syndication#run-a-command,personas#byline-writing-style-and-narration
+query	production	speaking voice	1.0000	1.0000	1.0000	text-to-speech#choose-the-speaking-voice,personas#personas-the-writing-voice,personas#byline-writing-style-and-narration,image-generation#piper,text-to-speech#run-piper-locally,personas,image-generation#what-gets-read-aloud,image-generation#audio-readings-podcasts,text-to-speech#use-another-local-speech-tool,image-generation#other-speech-and-image-tools
+query	production	attach recording	1.0000	1.0000	1.0000	text-to-speech#attach-your-own-recording,content#attachments-downloads,image-generation#audio-readings-podcasts,content#frontmatter-fields,text-to-speech#run-piper-locally,themes#audio-video--downloads,themes#pagehtml-a-single-post,image-generation#generation-order,publishing#maintaining-the-publishing-matrix,image-generation#narration-pauses
+query	production	image generation	1.0000	0.6885	1.0000	image-generation#generating-images,image-generation#generation-order,image-generation,image-generation#local-generation,image-generation#choosing-what-changes-on-one-image,image-generation#api-keys,image-generation#image-post-processing,image-generation#a-single-custom-palette,image-generation#audio-readings-podcasts,image-generation#configuration
+query	production	palette correction	1.0000	1.0000	1.0000	image-generation#named-image-variants-and-palette-correction,image-generation#one-enamel-kettle-three-palettes,image-generation#a-single-custom-palette,groups,groups#collect-release-notes-automatically,groups#directory-and-group-listings,groups#how-entries-join,groups#name-a-group-or-hide-it-from-the-directory,groups#template-reference,groups#which-names-have-special-meaning
+query	production	image cache	1.0000	1.0000	1.0000	image-generation#cleaning-up-the-cache,image-generation#generating-images,content#images-and-object-storage,content#links-wikilinks-and-images,image-generation#image-post-processing,build,image-generation#tuning-a-single-image,build#follow-one-post-through-the-site,image-generation#other-speech-and-image-tools,build#put-the-files-online
+query	production	site search	1.0000	0.9639	1.0000	site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,publishing#search-across-two-colophon-sites,publishing#on-site-search,site-search#publish-the-index,site-search#try-it-locally,publishing#link-sites-across-environments,publishing#override-destinations-with-linked-sites,syndication#multi-language-sites-one-target-per-language
+query	production	enable searhc	1.0000	1.0000	1.0000	site-search#enable-search,manual-authoring#navigation-and-search,site-search,publishing#on-site-search,site-search#add-search-to-a-custom-theme,publishing#routing-the-search-index,site-search#publish-the-index,publishing#search-across-two-colophon-sites,site-search#try-it-locally,seo#notify-search-engines-with-indexnow
+query	production	search across sites	1.0000	1.0000	1.0000	publishing#search-across-two-colophon-sites,site-search,site-search#add-search-to-a-custom-theme,publishing#link-sites-across-environments,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,publishing#override-destinations-with-linked-sites,syndication#multi-language-sites-one-target-per-language,manual-authoring#navigation-and-search
+query	production	routing search index	1.0000	1.0000	1.0000	publishing#routing-the-search-index,seo#notify-search-engines-with-indexnow,site-search#publish-the-index,manual-authoring#published-manifests-and-embedding-inputs,publishing#routing-assets-to-an-object-store,site-search#enable-search,themes#indexhtml-the-post-list-and-per-tag-pages,site-search,site-search#add-search-to-a-custom-theme,manual-authoring#navigation-and-search
+query	production	versioned manual	0.5000	0.6309	1.0000	seo#versioned-manuals,manual-authoring,manual-authoring#add-a-page,manual-authoring#body-identity-and-visibility,manual-authoring#navigation-and-search,manual-authoring#change-one-page-in-a-release,manual-authoring#published-manifests-and-embedding-inputs,manual-references,manual-references#preserve-a-historical-reference,manual-references#try-a-request
+query	production	add manual page	1.0000	1.0000	1.0000	manual-authoring#add-a-page,manual-authoring#change-one-page-in-a-release,seo#versioned-manuals,writing#add-a-picture,automation#3-add-the-workflow,site-search#add-search-to-a-custom-theme,content#page-types,themes#page-types,providers/cloudflare-pages,themes#standing-page-navigation
+query	production	embedding inputs	1.0000	1.0000	1.0000	manual-authoring#published-manifests-and-embedding-inputs,content#embedding-video-and-audio,content#links-wikilinks-and-images,manual-references,content#sources,manual-references#preserve-a-historical-reference,manual-authoring#body-identity-and-visibility,manual-authoring#navigation-and-search
+query	production	api reference	1.0000	1.0000	1.0000	manual-references#publish-an-api-reference,manual-references#preserve-a-historical-reference,content#how-file-references-resolve,image-generation#api-keys,groups#template-reference,manual-references,image-generation#recipe-and-reference-overrides,manual-references#show-a-declaration-from-source,manual-references#try-a-request,image-generation#writing-a-gen-reference
+query	production	show source declaration	1.0000	1.0000	1.0000	manual-references#show-a-declaration-from-source,content#sources,howto/webmentions,themes#source-credits,howto/README#show-responses-on-the-article,howto/webmentions#connect-a-receiver,howto/webmentions#notes,manual-references,manual-references#preserve-a-historical-reference,manual-references#try-a-request
+query	production	indexnow	1.0000	1.0000	1.0000	seo#notify-search-engines-with-indexnow
+query	production	structured data	1.0000	1.0000	1.0000	seo#homepage-titles-and-structured-data,themes#webmentions-responses,themes#matching-illustrations-to-theme-colours,seo#versioned-manuals,themes#audio-video--downloads,themes#pagehtml-a-single-post,content#attachments-downloads,content#frontmatter-fields,personas#authors,image-generation#binding-inks-to-theme-colours
+query	production	site analytics	1.0000	0.9639	1.0000	analytics#site-analytics-reader-beacon,analytics#injecting-site-credentials,themes#analytics,publishing#link-sites-across-environments,site-search,publishing#override-destinations-with-linked-sites,publishing#search-across-two-colophon-sites,analytics,site-search#enable-search,site-search#add-search-to-a-custom-theme
+query	production	opt out telemetry	1.0000	1.0000	1.0000	analytics#opting-out,analytics#app-telemetry-colophons-own-usage,quickstart#5-set-up-a-writing-assistant-optional,analytics,analytics#event-model,analytics#injecting-site-credentials,content#frontmatter-fields,analytics#site-analytics-reader-beacon,themes#matching-illustrations-to-theme-colours,howto/webmentions#connect-a-receiver
+query	production	publishing compatibility	1.0000	1.0000	1.0000	publishing#check-publishing-compatibility,automation,publishing#maintaining-the-publishing-matrix,automation#1-connect-your-project,seo#check-a-build-before-publishing,automation#2-choose-the-destination,automation#3-add-the-workflow,build,automation#4-verify-the-first-deployment,build#follow-one-post-through-the-site
+query	production	publisher secrets	0.5000	0.6309	1.0000	publishing#publishers,publishing#secrets-and-permissions,publishing#migrating-publisher-settings,publishing#run-any-cli-the-command-publisher,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow,automation#4-verify-the-first-deployment,build
+query	production	environment overrides	1.0000	1.0000	1.0000	publishing#per-environment-overrides,publishing#link-sites-across-environments,seo#defaults-vs-overrides,image-generation#recipe-and-reference-overrides,publishing#secrets-and-permissions,automation#2-choose-the-destination,publishing#migrating-publisher-settings,publishing#override-destinations-with-linked-sites,themes#selecting-a-theme,howto/syndicate-bluesky
+query	production	local discovery	1.0000	1.0000	1.0000	publishing#automatic-local-discovery,quickstart#7-preview-locally,site-search#try-it-locally,providers/local,text-to-speech#run-piper-locally,providers/local#what-colophon-does,image-generation#local-generation,image-generation#tuning-a-local-edition,text-to-speech#use-another-local-speech-tool,image-generation#when-does-colophon-call-the-image-provider
+query	production	websub	1.0000	1.0000	1.0000	publishing#websub-real-time-feeds
+query	production	github pages	1.0000	1.0000	1.0000	providers/github-pages,publishing#github-pages,providers/github-pages#what-colophon-does,publishing#git-based-hosting-github--gitlab--codeberg-pages,publishing#codeberg-pages,publishing#gitlab-pages,providers/cloudflare-pages,seo#missing-pages,providers/cloudflare-pages#what-colophon-does,providers/index#where-should-the-pages-go
+query	production	gitlab pages	0.5000	0.6309	1.0000	providers/github-pages,publishing#gitlab-pages,providers/github-pages#what-colophon-does,publishing#git-based-hosting-github--gitlab--codeberg-pages,publishing#codeberg-pages,publishing#github-pages,providers/cloudflare-pages,seo#missing-pages,providers/cloudflare-pages#what-colophon-does,providers/index#where-should-the-pages-go
+query	production	cloudflare r2	1.0000	1.0000	1.0000	providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,publishing#verify-public-asset-delivery,publishing#secrets-and-permissions,publishing#publishers,publishing#routing-assets-to-an-object-store,publishing#configuration-and-interpolation,publishing#redirects-aliases
+query	production	cloudfl	1.0000	0.9639	1.0000	providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/cloudflare-r2,providers/cloudflare-r2#what-colophon-does,publishing#verify-public-asset-delivery,publishing#secrets-and-permissions,automation#1-connect-your-project,automation#3-add-the-workflow,publishing#publishers,automation#2-choose-the-destination
+query	production	s3 storage	1.0000	0.9448	1.0000	providers/s3,providers/s3#what-colophon-does,content#images-and-object-storage,publishing#generic-s3--minio--backblaze--wasabi,providers/index#where-should-the-files-go,publishing#tigris-flyio,publishing#secrets-and-permissions,publishing#verify-public-asset-delivery,publishing#publishers,publishing#redirects-aliases
+query	production	tigirs	1.0000	1.0000	1.0000	providers/tigris,publishing#tigris-flyio,providers/tigris#what-colophon-does,publishing#secrets-and-permissions,publishing#publishers,image-generation#a-single-custom-palette,manual-authoring#add-a-page,image-generation#recipe-and-reference-overrides,providers/index#where-should-the-files-go
+query	production	deploy local directory	1.0000	1.0000	1.0000	providers/local,providers/local#what-colophon-does,publishing#check-a-destination-before-deploying,automation#4-verify-the-first-deployment,publishing#automatic-local-discovery,groups#directory-and-group-listings,quickstart#7-preview-locally,site-search#try-it-locally,text-to-speech#run-piper-locally,image-generation#local-generation
+query	production	external command	1.0000	1.0000	1.0000	providers/command,providers/command#what-colophon-does,syndication#run-a-command,publishing#run-any-cli-the-command-publisher,publishing#secrets-and-permissions,providers/index#where-should-the-pages-go,publishing#check-a-destination-before-deploying,publishing#check-publishing-compatibility,personas#finding-where-to-write--what-exists,build
+query	production	mastodon	1.0000	1.0000	1.0000	howto/syndicate-mastodon,syndication#mastodon,howto/syndicate-mastodon#check-the-list-before-sending,syndication#multi-language-sites-one-target-per-language,syndication#configuration-shape,syndication#editing-a-syndicated-copy-when-the-post-changes,syndication#persisting-the-ledger-in-ci-commit-it-back,syndication#see-also,howto/bridgy-fed,syndication#choosing-a-driver
+query	production	bluesky	1.0000	1.0000	1.0000	howto/syndicate-bluesky,syndication#bluesky,howto/syndicate-bluesky#check-the-list-before-sending,syndication#multi-language-sites-one-target-per-language,syndication#configuration-shape,syndication#editing-a-syndicated-copy-when-the-post-changes,syndication#persisting-the-ledger-in-ci-commit-it-back,syndication#see-also,howto/bridgy-fed,syndication#choosing-a-driver
+query	production	webmentions	1.0000	0.6313	1.0000	themes#webmentions-responses,howto/bridgy-fed,howto/README#show-responses-on-the-article,howto/webmentions,themes#pagehtml-a-single-post,content#frontmatter-fields,howto/webmentions#connect-a-receiver
+mean	production	all	0.9394	0.9334	0.9545
+# baseline=false inline=1 index_bytes=843757 publish=40.223066ms newIndex=39.286266ms queries=65.704461ms requests=416 p50_ms=0.92 p95_ms=3.88 reader_ms=136.3 fetched_bytes=759814
+# baseline=false inline=8192 index_bytes=844758 publish=43.570747ms newIndex=33.156097ms queries=71.208884ms requests=412 p50_ms=1.12 p95_ms=5.80 reader_ms=132.6 fetched_bytes=760815
+# baseline=false inline=16384 index_bytes=844758 publish=41.084515ms newIndex=34.968331ms queries=67.851145ms requests=412 p50_ms=1.25 p95_ms=4.70 reader_ms=132.4 fetched_bytes=760815
+# baseline=false inline=262144 index_bytes=855246 publish=41.542456ms newIndex=32.186835ms queries=81.549176ms requests=411 p50_ms=1.83 p95_ms=6.50 reader_ms=192.0 fetched_bytes=771303
+strategy	MRR@10	nDCG@10	Recall@5	bytes	build	open	queries
+bm25	0.6981	0.7307	0.8455	745209	91.646361ms	429.557µs	81.175914ms
+dual-1-1-sum-0.1	0.9370	0.9169	0.9545	844219	50.185338ms	623.071µs	114.398126ms
+dual-1-1-sum-0.25	0.9370	0.9169	0.9545	844220	52.042047ms	1.384292ms	168.68348ms
+dual-1-1-sum-0.5	0.9273	0.9094	0.9455	844219	49.92072ms	651.074µs	187.26587ms
+dual-1-1-sum-1	0.9182	0.9026	0.9455	844219	53.441928ms	575.081µs	125.165912ms
+dual-1-1-weighted-rrf-0.1	0.9370	0.9323	0.9545	844228	71.415263ms	645.744µs	112.862642ms
+dual-1-1-weighted-rrf-0.25	0.9364	0.9318	0.9545	844229	67.538989ms	577.134µs	122.002797ms
+dual-1-1-weighted-rrf-0.5	0.9364	0.9310	0.9545	844228	57.363567ms	665.801µs	116.438611ms
+dual-1-1-weighted-rrf-1	0.9273	0.9202	0.9455	844228	54.149468ms	656.233µs	117.609181ms
+dual-2-3-sum-0.1	0.9370	0.9186	0.9545	844219	43.035732ms	713.481µs	96.188457ms
+dual-2-3-sum-0.25	0.9188	0.9052	0.9545	844220	42.648394ms	526.159µs	90.640411ms
+dual-2-3-sum-0.5	0.9188	0.9052	0.9545	844219	45.488151ms	549.763µs	89.533932ms
+dual-2-3-sum-1	0.9188	0.9052	0.9545	844219	42.563575ms	534.664µs	89.840899ms
+dual-2-3-weighted-rrf-0.1	0.9370	0.9316	0.9545	844228	43.356445ms	654.069µs	94.176196ms
+dual-2-3-weighted-rrf-0.25	0.9370	0.9318	0.9636	844229	41.389028ms	554.712µs	102.53843ms
+dual-2-3-weighted-rrf-0.5	0.9400	0.9354	0.9636	844228	86.990782ms	1.440517ms	132.023367ms
+dual-2-3-weighted-rrf-1	0.9400	0.9333	0.9636	844228	45.422528ms	1.087363ms	115.944833ms
+dual-3-5-sum-0.1	0.9188	0.9052	0.9545	844219	50.674067ms	1.210474ms	109.772154ms
+dual-3-5-sum-0.25	0.9188	0.9057	0.9545	844220	48.444757ms	650.232µs	110.602234ms
+dual-3-5-sum-0.5	0.9091	0.8985	0.9455	844219	59.940961ms	619.083µs	105.883557ms
+dual-3-5-sum-1	0.9212	0.9044	0.9455	844219	61.596271ms	940.587µs	144.429371ms
+dual-3-5-weighted-rrf-0.1	0.9370	0.9316	0.9545	844228	63.731514ms	1.493657ms	123.988139ms
+dual-3-5-weighted-rrf-0.25	0.9370	0.9317	0.9636	844229	53.491411ms	841.692µs	141.787988ms
+dual-3-5-weighted-rrf-0.5	0.9400	0.9353	0.9636	844228	52.076432ms	731.194µs	140.346359ms
+dual-3-5-weighted-rrf-1	0.9394	0.9334	0.9545	844228	51.134442ms	674.848µs	133.778727ms
+dual-4-3-sum-0.1	0.9370	0.9315	0.9545	844219	50.695326ms	564.521µs	94.579754ms
+dual-4-3-sum-0.25	0.9370	0.9315	0.9545	844220	42.514814ms	622.84µs	99.327205ms
+dual-4-3-sum-0.5	0.9370	0.9322	0.9545	844219	43.238464ms	647.117µs	94.17857ms
+dual-4-3-sum-1	0.9370	0.9322	0.9545	844219	48.114426ms	780.526µs	157.885417ms
+dual-4-3-weighted-rrf-0.1	0.9370	0.9315	0.9545	844228	71.49336ms	716.186µs	115.329327ms
+dual-4-3-weighted-rrf-0.25	0.9370	0.9322	0.9545	844229	80.516807ms	655.361µs	277.79426ms
+dual-4-3-weighted-rrf-0.5	0.9370	0.9320	0.9545	844228	69.235608ms	757.223µs	172.352013ms
+dual-4-3-weighted-rrf-1	0.9370	0.9312	0.9545	844228	103.798457ms	738.458µs	124.354817ms
+fields-3-2-1	0.8844	0.8884	0.9000	797972	42.416919ms	469.232µs	79.625911ms
+fields-4-1	0.5433	0.5786	0.6545	758232	37.031249ms	1.214742ms	71.627651ms
+fields-4-3-1	0.9000	0.9025	0.9273	797972	39.080649ms	496.553µs	83.412987ms
+fields-5-3-1	0.8644	0.8716	0.9000	797972	42.595705ms	1.050745ms	92.700621ms
+fields-8-3-1	0.7171	0.7472	0.8182	797972	38.126818ms	855.087µs	83.46164ms
+fields-identifier	0.9211	0.9198	0.9273	843318	40.502612ms	591.161µs	91.901189ms
+fields-inline-1	0.9370	0.9315	0.9545	832440	43.890508ms	430.63µs	101.483847ms
+fields-inline-1024	0.9370	0.9315	0.9545	833441	40.487704ms	460.215µs	101.426139ms
+fields-inline-16384	0.9370	0.9315	0.9545	833441	47.46244ms	420.871µs	93.957653ms
+fields-inline-262144	0.9370	0.9315	0.9545	843929	39.848092ms	1.436891ms	97.311006ms
+fields-inline-8192	0.9370	0.9315	0.9545	833441	41.812002ms	580.581µs	93.952554ms
+fields-tuned	0.9370	0.9315	0.9545	843929	43.347538ms	718.11µs	94.176996ms
+fields-unicode	0.9370	0.9315	0.9545	843930	39.514395ms	489.901µs	90.505937ms
+fields-unicode-full	0.9370	0.9315	0.9545	843935	42.50224ms	755.479µs	93.555458ms
+fusion-max-0.05	0.9370	0.9315	0.9545	1202857	113.897565ms	706.147µs	130.5884ms
+fusion-max-0.1	0.9370	0.9315	0.9545	1202856	59.040828ms	581.002µs	138.972085ms
+fusion-max-0.15	0.9370	0.9315	0.9545	1202857	58.023216ms	574.63µs	156.081627ms
+fusion-max-0.25	0.9370	0.9315	0.9545	1202857	76.730341ms	1.39951ms	185.836431ms
+fusion-max-0.5	0.9370	0.9315	0.9545	1202856	61.722167ms	614.545µs	141.260815ms
+fusion-max-1	0.9370	0.9315	0.9545	1202856	73.123403ms	630.505µs	134.29757ms
+fusion-max-2	0.9370	0.9292	0.9545	1202856	66.610574ms	656.504µs	143.570917ms
+fusion-max-4	0.7870	0.8025	0.9364	1202856	61.195879ms	596.661µs	135.754148ms
+fusion-sum-0.05	0.9097	0.8921	0.9636	1202857	58.706481ms	1.267783ms	136.466546ms
+fusion-sum-0.1	0.9097	0.8926	0.9636	1202856	57.23777ms	612.752µs	131.23212ms
+fusion-sum-0.15	0.9091	0.8922	0.9545	1202857	58.286912ms	921.581µs	132.2966ms
+fusion-sum-0.25	0.9182	0.8989	0.9545	1202857	63.370836ms	596.551µs	145.611501ms
+fusion-sum-0.5	0.9091	0.8918	0.9545	1202856	70.197915ms	555.324µs	130.182307ms
+fusion-sum-1	0.9006	0.8858	0.9545	1202856	59.794065ms	815.162µs	140.037237ms
+fusion-sum-2	0.8924	0.8791	0.9545	1202856	58.849069ms	780.446µs	147.038072ms
+fusion-sum-4	0.8703	0.8670	0.9545	1202856	60.402458ms	594.908µs	134.353727ms
+fusion-weighted-rrf-0.05	0.9370	0.9323	0.9545	1202866	59.977419ms	607.322µs	170.261183ms
+fusion-weighted-rrf-0.1	0.9394	0.9352	0.9545	1202865	88.652706ms	843.555µs	209.072838ms
+fusion-weighted-rrf-0.15	0.9455	0.9397	0.9636	1202866	73.160523ms	771.31µs	148.859315ms
+fusion-weighted-rrf-0.25	0.9258	0.9261	0.9545	1202866	61.424348ms	642.727µs	132.201622ms
+fusion-weighted-rrf-0.5	0.8890	0.8980	0.9455	1202865	66.431838ms	689.295µs	146.756043ms
+fusion-weighted-rrf-1	0.8583	0.8609	0.9273	1202865	59.900524ms	596.872µs	135.471236ms
+fusion-weighted-rrf-2	0.7499	0.7552	0.8545	1202865	65.752091ms	1.079418ms	150.225844ms
+fusion-weighted-rrf-4	0.7155	0.7223	0.8273	1202865	62.884592ms	659.84µs	140.114692ms
+max-fields-bm25	0.9000	0.9025	0.9273	1156899	56.06674ms	502.705µs	124.139201ms
+rrf-fields-bm25	0.8291	0.8510	0.9091	1156879	56.711852ms	546.948µs	132.00455ms
+sum-fields-bm25	0.8582	0.8677	0.9273	1156899	55.5984ms	539.144µs	127.215151ms
+weighted-rrf-fields-1-bm25-1	0.8291	0.8510	0.9091	1156908	67.064096ms	561.355µs	127.106166ms
+weighted-rrf-fields-1-bm25-2	0.7844	0.8010	0.9091	1156908	58.774208ms	1.509076ms	127.095125ms
+weighted-rrf-fields-2-bm25-1	0.8721	0.8875	0.9182	1156908	59.590131ms	641.585µs	127.342189ms
+# whole_pages=0 additional_queries=1
+# 242 sections, 17 queries, corpus d342039c101ccc9b8464c56d1f1bbd7ff186b23af2f9b9ecd8db6e030e6c4d18
+kind	engine	query	MRR@10	nDCG@10	Recall@5	IDs
+# baseline=true inline=0 index_bytes=808459 publish=103.726694ms newIndex=497.395µs queries=31.825877ms requests=209 p50_ms=2.63 p95_ms=40.77 reader_ms=94.2 fetched_bytes=443548
+query	previous	configure site	1.0000	1.0000	1.0000	quickstart#3-configure-your-site,site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#publish-the-index,site-search#try-it-locally,analytics#injecting-site-credentials,howto/bridgy-fed#connect-your-site,publishing#on-site-search,publishing#link-sites-across-environments
+query	previous	writing assistant	0.2500	0.4307	1.0000	skills,skills#install-the-skills,skills#try-a-draft,quickstart#5-set-up-a-writing-assistant-optional,image-generation#writing-a-gen-reference,personas#personas-the-writing-voice,personas#byline-writing-style-and-narration,personas,personas#creating--previewing,content#theme-hints-in-markdown
+query	previous	build publish	0.2500	0.4307	1.0000	build,build#follow-one-post-through-the-site,build#put-the-files-online,quickstart#8-build-and-publish,publishing#publishers,seo#check-a-build-before-publishing,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow
+query	previous	page types	1.0000	1.0000	1.0000	content#page-types,themes#page-types,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/github-pages,providers/github-pages#what-colophon-does,publishing#codeberg-pages,publishing#github-pages,publishing#gitlab-pages,seo#missing-pages
+query	previous	link environments	1.0000	1.0000	1.0000	publishing#link-sites-across-environments,content#links-wikilinks-and-images,publishing#override-destinations-with-linked-sites,howto/syndicate-command,howto/syndicate-command#connect-the-script,howto/syndicate-command#notes,howto/README#share-a-link-from-an-account-you-already-use,themes#silo-icons,syndication#bluesky,howto/webmentions#connect-a-receiver
+query	previous	object store assets	1.0000	1.0000	1.0000	publishing#routing-assets-to-an-object-store,skills,skills#install-the-skills,skills#try-a-draft,providers/s3,providers/s3#what-colophon-does,content#images-and-object-storage,quickstart,quickstart#1-install-colophon,quickstart#2-create-your-blog
+query	previous	eject themes	1.0000	1.0000	1.0000	themes#inspecting-and-ejecting-themes,themes#community-themes-contribthemes,themes,themes#analytics,themes#audio-player,themes#audio-video--downloads,themes#base-themes-inheriting-another-theme,themes#build-a-theme-step-by-step,themes#colour-preference,themes#enhancing-rich-blocks
+query	previous	theme selection	1.0000	1.0000	1.0000	themes#selecting-a-theme,themes#base-themes-inheriting-another-theme,themes#community-themes-contribthemes,themes,themes#analytics,themes#audio-player,themes#audio-video--downloads,themes#build-a-theme-step-by-step,themes#colour-preference,themes#enhancing-rich-blocks
+query	previous	source credits	1.0000	1.0000	1.0000	themes#source-credits,content#sources,content#how-file-references-resolve,manual-references#show-a-declaration-from-source,manual-references,manual-references#preserve-a-historical-reference,manual-references#publish-an-api-reference,manual-references#try-a-request,personas#finding-where-to-write--what-exists,publishing#search-across-two-colophon-sites
+query	previous	custom theme search	1.0000	1.0000	1.0000	site-search#add-search-to-a-custom-theme,themes#base-themes-inheriting-another-theme,automation,automation#1-connect-your-project,automation#2-choose-the-destination,automation#3-add-the-workflow,automation#4-verify-the-first-deployment,site-search,site-search#enable-search,site-search#publish-the-index
+query	previous	publish search index	1.0000	1.0000	1.0000	site-search#publish-the-index,publishing#publishers,seo#notify-search-engines-with-indexnow,publishing#routing-the-search-index,manual-authoring#published-manifests-and-embedding-inputs,site-search,site-search#add-search-to-a-custom-theme,site-search#enable-search,site-search#try-it-locally,automation
+query	previous	generate reading	1.0000	1.0000	1.0000	text-to-speech#generate-a-reading,image-generation#audio-readings-podcasts,image-generation#generation-order,content#pauses-in-generated-narration,image-generation#generating-images,image-generation,image-generation#a-single-custom-palette,image-generation#api-keys,image-generation#binding-inks-to-theme-colours,image-generation#choosing-a-tuning-strategy
+query	previous	local speech tool	1.0000	1.0000	1.0000	text-to-speech#use-another-local-speech-tool,image-generation#other-speech-and-image-tools,providers/local,providers/local#what-colophon-does,image-generation#local-generation,quickstart#7-preview-locally,site-search#try-it-locally,text-to-speech#run-piper-locally,publishing#automatic-local-discovery,image-generation#tuning-a-local-edition
+query	previous	manual navigation	0.5000	0.6309	1.0000	seo#versioned-manuals,manual-authoring#navigation-and-search,themes#standing-page-navigation,manual-authoring,manual-authoring#add-a-page,manual-authoring#body-identity-and-visibility,manual-authoring#change-one-page-in-a-release,manual-authoring#published-manifests-and-embedding-inputs,manual-references,manual-references#preserve-a-historical-reference
+query	previous	change release page	1.0000	1.0000	1.0000	manual-authoring#change-one-page-in-a-release,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/github-pages,providers/github-pages#what-colophon-does,groups#collect-release-notes-automatically,groups#template-reference,content#page-types,themes#page-types,publishing#codeberg-pages
+query	previous	missing pages seo	1.0000	1.0000	1.0000	seo#missing-pages,providers/cloudflare-pages,providers/cloudflare-pages#what-colophon-does,providers/github-pages,providers/github-pages#what-colophon-does,seo#the-seo-block,seo,seo#check-a-build-before-publishing,seo#defaults-vs-overrides,seo#homepage-titles-and-structured-data
+query	previous	check build	0.2500	0.4307	1.0000	build,build#follow-one-post-through-the-site,build#put-the-files-online,seo#check-a-build-before-publishing,quickstart#8-build-and-publish,providers/index#publish-and-check,publishing#check-publishing-compatibility,themes#build-a-theme-step-by-step,publishing#check-a-destination-before-deploying,howto/syndicate-bluesky#check-the-list-before-sending
+mean	previous	all	0.8382	0.8778	1.0000
+# baseline=false inline=0 index_bytes=855246 publish=50.259157ms newIndex=33.675013ms queries=49.825663ms requests=237 p50_ms=2.72 p95_ms=47.99 reader_ms=100.2 fetched_bytes=490766
+query	production	configure site	1.0000	1.0000	1.0000	quickstart#3-configure-your-site,publishing#link-sites-across-environments,publishing#override-destinations-with-linked-sites,site-search,publishing#search-across-two-colophon-sites,syndication#multi-language-sites-one-target-per-language,site-search#enable-search,analytics#injecting-site-credentials,site-search#add-search-to-a-custom-theme,site-search#publish-the-index
+query	production	writing assistant	1.0000	1.0000	1.0000	quickstart#5-set-up-a-writing-assistant-optional,skills,image-generation#writing-a-gen-reference,personas#personas-the-writing-voice,skills#install-the-skills,personas#byline-writing-style-and-narration,skills#try-a-draft,personas,personas#creating--previewing,content#theme-hints-in-markdown
+query	production	build publish	0.3333	0.5000	1.0000	build,seo#check-a-build-before-publishing,quickstart#8-build-and-publish,build#follow-one-post-through-the-site,build#put-the-files-online,publishing#publishers,manual-authoring#published-manifests-and-embedding-inputs,publishing#migrating-publisher-settings,publishing#run-any-cli-the-command-publisher,publishing#check-publishing-compatibility
+query	production	page types	1.0000	1.0000	1.0000	content#page-types,themes#page-types,manual-authoring#add-a-page,themes#standing-page-navigation,publishing#codeberg-pages,publishing#github-pages,providers/cloudflare-pages,publishing#gitlab-pages,themes#pagehtml-a-single-post,providers/cloudflare-pages#what-colophon-does
+query	production	link environments	1.0000	1.0000	1.0000	publishing#link-sites-across-environments,content#links-wikilinks-and-images,publishing#override-destinations-with-linked-sites,howto/syndicate-command,howto/README#share-a-link-from-an-account-you-already-use,howto/syndicate-command#connect-the-script,howto/syndicate-command#notes,howto/webmentions#connect-a-receiver,themes#silo-icons,themes#pagehtml-a-single-post
+query	production	object store assets	1.0000	1.0000	1.0000	publishing#routing-assets-to-an-object-store,providers/s3,providers/s3#what-colophon-does,content#images-and-object-storage,skills,skills#install-the-skills,skills#try-a-draft,quickstart,quickstart#1-install-colophon,quickstart#2-create-your-blog
+query	production	eject themes	1.0000	1.0000	1.0000	themes#inspecting-and-ejecting-themes,themes#community-themes-contribthemes,themes#base-themes-inheriting-another-theme,themes,themes#analytics,themes#audio-player,themes#favicons,themes#colour-preference,themes#glossary,themes#audio-video--downloads
+query	production	theme selection	1.0000	1.0000	1.0000	themes#selecting-a-theme,themes#base-themes-inheriting-another-theme,themes#theme-files,themes#community-themes-contribthemes,themes#supplying-your-own-theme,themes#matching-illustrations-to-theme-colours,themes#inspecting-and-ejecting-themes,themes#build-a-theme-step-by-step,content#theme-hints-in-markdown,content#read-hints-in-a-theme
+query	production	source credits	1.0000	1.0000	1.0000	themes#source-credits,content#sources,manual-references#show-a-declaration-from-source,manual-references,manual-references#preserve-a-historical-reference,manual-references#try-a-request,manual-references#publish-an-api-reference,content#how-file-references-resolve,publishing#search-across-two-colophon-sites,personas#finding-where-to-write--what-exists
+query	production	custom theme search	1.0000	1.0000	1.0000	site-search#add-search-to-a-custom-theme,themes#base-themes-inheriting-another-theme,themes#theme-files,themes#selecting-a-theme,themes#community-themes-contribthemes,themes#supplying-your-own-theme,themes#matching-illustrations-to-theme-colours,themes#build-a-theme-step-by-step,image-generation#a-single-custom-palette,themes#inspecting-and-ejecting-themes
+query	production	publish search index	1.0000	1.0000	1.0000	site-search#publish-the-index,seo#notify-search-engines-with-indexnow,publishing#routing-the-search-index,manual-authoring#published-manifests-and-embedding-inputs,publishing#publishers,publishing#migrating-publisher-settings,publishing#run-any-cli-the-command-publisher,site-search#enable-search,publishing#check-publishing-compatibility,site-search
+query	production	generate reading	1.0000	1.0000	1.0000	text-to-speech#generate-a-reading,image-generation#audio-readings-podcasts,content#pauses-in-generated-narration,image-generation#generation-order,image-generation#generating-images,image-generation,image-generation#a-single-custom-palette,image-generation#api-keys,image-generation#binding-inks-to-theme-colours,image-generation#choosing-a-tuning-strategy
+query	production	local speech tool	1.0000	1.0000	1.0000	text-to-speech#use-another-local-speech-tool,image-generation#other-speech-and-image-tools,text-to-speech#run-piper-locally,quickstart#7-preview-locally,site-search#try-it-locally,providers/local,providers/local#what-colophon-does,image-generation#local-generation,text-to-speech,publishing#automatic-local-discovery
+query	production	manual navigation	1.0000	1.0000	1.0000	manual-authoring#navigation-and-search,seo#versioned-manuals,themes#standing-page-navigation,manual-authoring,manual-authoring#add-a-page,manual-authoring#body-identity-and-visibility,manual-authoring#change-one-page-in-a-release,manual-references,manual-authoring#published-manifests-and-embedding-inputs,manual-references#preserve-a-historical-reference
+query	production	change release page	1.0000	1.0000	1.0000	manual-authoring#change-one-page-in-a-release,groups#collect-release-notes-automatically,image-generation#choosing-what-changes-on-one-image,syndication#editing-a-syndicated-copy-when-the-post-changes,content#page-types,themes#page-types,manual-authoring#add-a-page,themes#standing-page-navigation,providers/cloudflare-pages,providers/github-pages
+query	production	missing pages seo	1.0000	1.0000	1.0000	seo#missing-pages,seo#listing-pages-home-tags-authors,seo#the-seo-block,providers/cloudflare-pages,seo,publishing#codeberg-pages,providers/github-pages,publishing#github-pages,seo#defaults-vs-overrides,publishing#gitlab-pages
+query	production	check build	0.5000	0.6309	1.0000	build,seo#check-a-build-before-publishing,build#follow-one-post-through-the-site,build#put-the-files-online,quickstart#8-build-and-publish,themes#build-a-theme-step-by-step,providers/index#publish-and-check,publishing#check-publishing-compatibility,howto/syndicate-bluesky#check-the-list-before-sending,howto/syndicate-mastodon#check-the-list-before-sending
+mean	production	all	0.9314	0.9489	1.0000
+# baseline=false inline=1 index_bytes=843757 publish=44.376923ms newIndex=44.375741ms queries=32.416788ms requests=242 p50_ms=8.28 p95_ms=90.15 reader_ms=216.4 fetched_bytes=479277
+# baseline=false inline=8192 index_bytes=844758 publish=104.131535ms newIndex=56.93384ms queries=83.208226ms requests=238 p50_ms=7.06 p95_ms=54.40 reader_ms=170.4 fetched_bytes=480278
+# baseline=false inline=16384 index_bytes=844758 publish=118.604392ms newIndex=42.000468ms queries=28.888457ms requests=238 p50_ms=6.03 p95_ms=108.66 reader_ms=241.7 fetched_bytes=480278
+# baseline=false inline=262144 index_bytes=855246 publish=83.926636ms newIndex=66.629791ms queries=51.809661ms requests=237 p50_ms=7.48 p95_ms=87.85 reader_ms=229.2 fetched_bytes=490766
+strategy	MRR@10	nDCG@10	Recall@5	bytes	build	open	queries
+bm25	0.4173	0.5325	0.8235	745209	61.949416ms	418.116µs	44.180906ms
+dual-1-1-sum-0.1	0.8794	0.9087	1.0000	844219	43.971262ms	666.352µs	36.303111ms
+dual-1-1-sum-0.25	0.8794	0.9087	1.0000	844220	45.657731ms	558.179µs	37.999249ms
+dual-1-1-sum-0.5	0.8794	0.9087	1.0000	844219	51.131557ms	690.428µs	35.483291ms
+dual-1-1-sum-1	0.8794	0.9087	1.0000	844219	42.477455ms	538.853µs	34.657128ms
+dual-1-1-weighted-rrf-0.1	0.8794	0.9087	1.0000	844228	45.930062ms	742.996µs	40.063888ms
+dual-1-1-weighted-rrf-0.25	0.8794	0.9087	1.0000	844229	47.698636ms	754.127µs	39.090269ms
+dual-1-1-weighted-rrf-0.5	0.8529	0.8896	1.0000	844228	43.120744ms	694.455µs	35.679019ms
+dual-1-1-weighted-rrf-1	0.8480	0.8860	1.0000	844228	43.679703ms	1.688513ms	47.573251ms
+dual-2-3-sum-0.1	0.8794	0.9087	1.0000	844219	46.46616ms	563.158µs	38.563359ms
+dual-2-3-sum-0.25	0.8794	0.9087	1.0000	844220	50.399632ms	656.624µs	37.57973ms
+dual-2-3-sum-0.5	0.8794	0.9087	1.0000	844219	44.146571ms	550.485µs	34.372504ms
+dual-2-3-sum-1	0.8971	0.9231	1.0000	844219	44.858599ms	676.642µs	45.493422ms
+dual-2-3-weighted-rrf-0.1	0.8794	0.9087	1.0000	844228	56.509463ms	603.223µs	40.126887ms
+dual-2-3-weighted-rrf-0.25	0.8794	0.9087	1.0000	844229	44.508422ms	588.977µs	36.441341ms
+dual-2-3-weighted-rrf-0.5	0.8843	0.9128	1.0000	844228	42.606547ms	547.439µs	37.3503ms
+dual-2-3-weighted-rrf-1	0.8971	0.9231	1.0000	844228	46.148232ms	572.867µs	35.295318ms
+dual-3-5-sum-0.1	0.8794	0.9087	1.0000	844219	43.275053ms	566.665µs	35.186743ms
+dual-3-5-sum-0.25	0.8794	0.9087	1.0000	844220	49.502336ms	975.533µs	34.845512ms
+dual-3-5-sum-0.5	0.8971	0.9231	1.0000	844219	42.654558ms	548.862µs	35.005373ms
+dual-3-5-sum-1	0.9118	0.9349	1.0000	844219	43.43282ms	557.929µs	35.423088ms
+dual-3-5-weighted-rrf-0.1	0.8794	0.9087	1.0000	844228	43.899647ms	628.862µs	35.542402ms
+dual-3-5-weighted-rrf-0.25	0.8794	0.9087	1.0000	844229	44.676778ms	573.137µs	34.563834ms
+dual-3-5-weighted-rrf-0.5	0.8843	0.9128	1.0000	844228	41.700064ms	1.094838ms	35.835914ms
+dual-3-5-weighted-rrf-1	0.9314	0.9489	1.0000	844228	44.196065ms	570.141µs	34.740154ms
+dual-4-3-sum-0.1	0.8794	0.9087	1.0000	844219	43.150178ms	637.749µs	40.550493ms
+dual-4-3-sum-0.25	0.8794	0.9087	1.0000	844220	50.192082ms	617.921µs	40.571051ms
+dual-4-3-sum-0.5	0.8794	0.9087	1.0000	844219	48.549295ms	605.698µs	35.858286ms
+dual-4-3-sum-1	0.8794	0.9087	1.0000	844219	46.999443ms	602.422µs	37.219082ms
+dual-4-3-weighted-rrf-0.1	0.8794	0.9087	1.0000	844228	48.369036ms	843.294µs	36.792701ms
+dual-4-3-weighted-rrf-0.25	0.8794	0.9087	1.0000	844229	48.1958ms	640.113µs	37.769457ms
+dual-4-3-weighted-rrf-0.5	0.8794	0.9087	1.0000	844228	42.223858ms	644.17µs	40.379091ms
+dual-4-3-weighted-rrf-1	0.8794	0.9087	1.0000	844228	52.545264ms	712.859µs	38.454885ms
+fields-3-2-1	0.7990	0.8484	1.0000	797972	64.957398ms	625.506µs	45.326428ms
+fields-4-1	0.0831	0.1830	0.1176	758232	66.423193ms	836.773µs	42.803517ms
+fields-4-3-1	0.8382	0.8778	1.0000	797972	63.89885ms	655.131µs	50.603164ms
+fields-5-3-1	0.8382	0.8778	1.0000	797972	76.772071ms	812.506µs	57.686795ms
+fields-8-3-1	0.4394	0.5698	0.7647	797972	46.372484ms	598.044µs	44.173391ms
+fields-identifier	0.8794	0.9087	1.0000	843318	91.785244ms	1.050644ms	57.107487ms
+fields-inline-1	0.8794	0.9087	1.0000	832440	73.54156ms	902.085µs	68.104804ms
+fields-inline-1024	0.8794	0.9087	1.0000	833441	64.57524ms	739.099µs	67.391032ms
+fields-inline-16384	0.8794	0.9087	1.0000	833441	52.893327ms	561.284µs	51.360717ms
+fields-inline-262144	0.8794	0.9087	1.0000	843929	66.079758ms	644.411µs	50.406154ms
+fields-inline-8192	0.8794	0.9087	1.0000	833441	75.327236ms	1.535025ms	62.365798ms
+fields-tuned	0.8794	0.9087	1.0000	843929	68.350656ms	748.817µs	44.83272ms
+fields-unicode	0.8794	0.9087	1.0000	843930	46.148553ms	656.704µs	33.678128ms
+fields-unicode-full	0.8794	0.9087	1.0000	843935	44.934401ms	816.996µs	36.569151ms
+fusion-max-0.05	0.8794	0.9087	1.0000	1202857	72.916856ms	812.297µs	74.064583ms
+fusion-max-0.1	0.8794	0.9087	1.0000	1202856	90.302929ms	1.344677ms	103.324008ms
+fusion-max-0.15	0.8794	0.9087	1.0000	1202857	152.192753ms	887.598µs	73.136839ms
+fusion-max-0.25	0.8794	0.9087	1.0000	1202857	88.545717ms	771.871µs	83.87568ms
+fusion-max-0.5	0.8794	0.9087	1.0000	1202856	117.900941ms	880.304µs	104.768031ms
+fusion-max-1	0.8794	0.9087	1.0000	1202856	136.380307ms	1.796666ms	114.856079ms
+fusion-max-2	0.8794	0.9087	1.0000	1202856	107.293227ms	931.58µs	71.159303ms
+fusion-max-4	0.6196	0.6999	0.8824	1202856	74.461749ms	796.006µs	60.233632ms
+fusion-sum-0.05	0.8794	0.9087	1.0000	1202857	75.883171ms	875.335µs	61.628122ms
+fusion-sum-0.1	0.8794	0.9087	1.0000	1202856	110.993411ms	1.278663ms	114.11117ms
+fusion-sum-0.15	0.8794	0.9087	1.0000	1202857	137.792001ms	1.794973ms	98.242348ms
+fusion-sum-0.25	0.8824	0.9113	1.0000	1202857	161.322459ms	1.670569ms	112.146738ms
+fusion-sum-0.5	0.8824	0.9113	1.0000	1202856	149.624036ms	1.179807ms	102.540406ms
+fusion-sum-1	0.8529	0.8896	1.0000	1202856	121.91794ms	1.20296ms	71.785931ms
+fusion-sum-2	0.8431	0.8819	1.0000	1202856	83.733323ms	803.019µs	66.597562ms
+fusion-sum-4	0.7451	0.8109	1.0000	1202856	77.333066ms	988.768µs	63.793522ms
+fusion-weighted-rrf-0.05	0.8794	0.9087	1.0000	1202866	86.734002ms	753.446µs	70.087068ms
+fusion-weighted-rrf-0.1	0.8549	0.8911	1.0000	1202865	82.409605ms	1.20276ms	63.765199ms
+fusion-weighted-rrf-0.15	0.8647	0.8988	1.0000	1202866	97.138985ms	3.101969ms	68.749876ms
+fusion-weighted-rrf-0.25	0.8255	0.8694	1.0000	1202866	70.456954ms	839.006µs	58.082039ms
+fusion-weighted-rrf-0.5	0.7843	0.8382	0.9412	1202865	73.29093ms	1.205685ms	60.225276ms
+fusion-weighted-rrf-1	0.6882	0.7510	0.8824	1202865	86.573391ms	1.256681ms	65.10672ms
+fusion-weighted-rrf-2	0.5428	0.6260	0.8235	1202865	72.158903ms	801.216µs	59.981438ms
+fusion-weighted-rrf-4	0.5104	0.5867	0.7647	1202865	65.625204ms	789.534µs	57.373097ms
+max-fields-bm25	0.8382	0.8778	1.0000	1156899	97.132192ms	949.495µs	98.372012ms
+rrf-fields-bm25	0.6898	0.7676	0.9412	1156879	108.540791ms	1.291497ms	93.280664ms
+sum-fields-bm25	0.8186	0.8643	1.0000	1156899	72.454487ms	731.875µs	57.581849ms
+weighted-rrf-fields-1-bm25-1	0.6898	0.7676	0.9412	1156908	69.707264ms	601.12µs	47.699548ms
+weighted-rrf-fields-1-bm25-2	0.5868	0.6758	0.8824	1156908	62.053442ms	1.039844ms	57.482552ms
+weighted-rrf-fields-2-bm25-1	0.7892	0.8426	1.0000	1156908	103.046676ms	875.265µs	77.032881ms
+# whole_pages=1 additional_queries=0
+# 34 sections, 55 queries, corpus f8827c1ec89a55a9af5edd5d07f1374e503980994af0b840cee6f198cfd5a571
+kind	engine	query	MRR@10	nDCG@10	Recall@5	IDs
+# baseline=true inline=0 index_bytes=619631 publish=81.328575ms newIndex=312.507µs queries=39.429216ms requests=501 p50_ms=1.83 p95_ms=5.70 reader_ms=158.6 fetched_bytes=2940405
+query	previous	install colophon	0.5000	0.6309	1.0000	skills,quickstart,text-to-speech,automation,seo,providers/command,image-generation,publishing,manual-authoring,themes
+query	previous	start a blog	0.0000	0.0000	0.0000	image-generation,content,publishing,themes,personas,syndication,groups,text-to-speech,seo,manual-authoring
+query	previous	set byline	0.0000	0.0000	0.0000	site-search,seo,howto/bridgy-fed,personas,publishing,groups,content,providers/cloudflare-r2,providers/s3,image-generation
+query	previous	preview locally	0.5000	0.4934	1.0000	providers/local,writing,site-search,personas,quickstart,image-generation,seo,publishing,automation,content
+query	previous	write first post	1.0000	0.2754	0.5000	writing,syndication,howto/syndicate-command,publishing,howto/syndicate-bluesky,howto/syndicate-mastodon,howto/webmentions,howto/README,personas,image-generation
+query	previous	add picture	1.0000	1.0000	1.0000	writing,manual-authoring,themes,image-generation,publishing,content,README,groups,providers/cloudflare-r2,syndication
+query	previous	frontmatter	0.2500	0.4307	1.0000	manual-authoring,writing,text-to-speech,content,syndication,themes,personas,groups,seo,image-generation
+query	previous	post series	0.5000	0.6309	1.0000	syndication,content,howto/syndicate-bluesky,howto/syndicate-mastodon,howto/webmentions,writing,README,howto/README,howto/syndicate-command,groups
+query	previous	markdown support	0.5000	0.6309	1.0000	manual-authoring,content,skills,image-generation,text-to-speech,publishing,providers/index,groups,manual-references,syndication
+query	previous	glossary	1.0000	0.7967	1.0000	themes,content,personas,image-generation
+query	previous	redirect aliases	0.5000	0.6590	1.0000	providers/local,content,publishing,manual-references,groups,image-generation
+query	previous	tag subscriptions	0.3333	0.5000	1.0000	themes,groups,content,analytics,seo,build,personas,writing,syndication,howto/syndicate-command
+query	previous	release notes	1.0000	1.0000	1.0000	groups,manual-authoring,analytics,quickstart,publishing,personas,content,README,providers/command,providers/git
+query	previous	hide group	1.0000	1.0000	1.0000	groups,themes,content,site-search,manual-references,README,howto/webmentions,analytics,syndication,seo
+query	previous	theme hints	0.5000	0.6309	1.0000	themes,content,groups,image-generation,analytics,howto/webmentions,seo,site-search,manual-authoring,publishing
+query	previous	custom theme	1.0000	1.0000	1.0000	themes,automation,content,groups,image-generation,analytics,manual-authoring,seo,site-search,publishing
+query	previous	template variables	1.0000	1.0000	1.0000	themes,groups,content,seo,site-search,publishing,image-generation,providers/tigris,analytics,providers/cloudflare-pages
+query	previous	colour preference	0.2500	0.4307	1.0000	providers/cloudflare-pages,providers/cloudflare-r2,image-generation,themes,manual-references,howto/syndicate-mastodon,personas,manual-authoring,syndication,content
+query	previous	microformats	0.3333	0.5000	1.0000	howto/bridgy-fed,syndication,themes
+query	previous	audio player	1.0000	0.6885	1.0000	text-to-speech,image-generation,themes,content,groups,personas
+query	previous	run piper locally	0.2500	0.4307	1.0000	personas,providers/local,image-generation,text-to-speech,syndication,providers/command,publishing,manual-authoring,automation,howto/syndicate-command
+query	previous	speaking voice	1.0000	1.0000	1.0000	text-to-speech,personas,image-generation,content
+query	previous	attach recording	1.0000	1.0000	1.0000	text-to-speech,content,image-generation,themes,providers/tigris,publishing,groups
+query	previous	image generation	1.0000	1.0000	1.0000	image-generation,content,themes,providers/index,text-to-speech,seo,providers/cloudflare-r2,howto/syndicate-mastodon,personas,groups
+query	previous	palette correction	0.5000	0.6309	1.0000	groups,image-generation,themes
+query	previous	image cache	1.0000	1.0000	1.0000	image-generation,build,content,seo,themes,providers/cloudflare-r2,publishing,howto/webmentions,analytics,howto/syndicate-mastodon
+query	previous	site search	1.0000	1.0000	1.0000	site-search,manual-authoring,seo,publishing,personas,providers/index,content,howto/bridgy-fed,README,providers/cloudflare-r2
+query	previous	enable searhc	1.0000	1.0000	1.0000	site-search,manual-authoring,publishing,providers/cloudflare-r2,analytics,content,image-generation,manual-references,themes,seo
+query	previous	search across sites	0.3333	0.5000	1.0000	site-search,manual-authoring,publishing,seo,providers/index,content,themes,image-generation,personas,howto/bridgy-fed
+query	previous	routing search index	0.3333	0.5000	1.0000	manual-authoring,site-search,publishing,seo,providers/index,content,groups,analytics,themes,build
+query	previous	versioned manual	1.0000	1.0000	1.0000	manual-authoring,manual-references,seo,site-search,README,publishing,groups,themes,syndication,content
+query	previous	add manual page	1.0000	1.0000	1.0000	manual-authoring,providers/cloudflare-pages,providers/github-pages,themes,publishing,seo,README,content,groups,manual-references
+query	previous	embedding inputs	1.0000	1.0000	1.0000	manual-authoring,manual-references,content
+query	previous	api reference	1.0000	1.0000	1.0000	manual-references,image-generation,manual-authoring,personas,publishing,analytics,content,text-to-speech,themes,groups
+query	previous	show source declaration	0.3333	0.5000	1.0000	content,howto/webmentions,manual-references,personas,themes,publishing,syndication,image-generation,howto/syndicate-bluesky,writing
+query	previous	indexnow	1.0000	1.0000	1.0000	seo
+query	previous	structured data	0.5000	0.6309	1.0000	themes,seo,content,personas,howto/syndicate-command,howto/webmentions,image-generation,manual-authoring,syndication,publishing
+query	previous	site analytics	1.0000	0.9448	1.0000	analytics,site-search,seo,themes,personas,quickstart,publishing,syndication,howto/syndicate-mastodon,howto/syndicate-bluesky
+query	previous	opt out telemetry	1.0000	1.0000	1.0000	analytics,image-generation,content,themes,seo,howto/webmentions,personas,publishing,manual-authoring,syndication
+query	previous	publishing compatibility	0.3333	0.5000	1.0000	automation,build,publishing,README,providers/cloudflare-pages,skills,howto/bridgy-fed,quickstart,analytics,text-to-speech
+query	previous	publisher secrets	0.2500	0.4307	1.0000	automation,build,providers/index,publishing,analytics,providers/local,providers/command,providers/git,providers/github-pages,providers/cloudflare-pages
+query	previous	environment overrides	1.0000	1.0000	1.0000	publishing,automation,image-generation,seo,analytics,themes,text-to-speech,personas,howto/syndicate-mastodon,howto/syndicate-bluesky
+query	previous	local discovery	0.5000	0.6309	1.0000	providers/local,publishing,seo,build,providers/cloudflare-r2,image-generation,themes,site-search,text-to-speech,automation
+query	previous	websub	1.0000	1.0000	1.0000	publishing
+query	previous	github pages	1.0000	0.9448	1.0000	providers/github-pages,providers/cloudflare-pages,automation,publishing,analytics,providers/index,content,themes,howto/webmentions,syndication
+query	previous	gitlab pages	0.2500	0.4307	1.0000	providers/github-pages,providers/cloudflare-pages,providers/git,publishing,providers/index,themes,content,automation,groups,seo
+query	previous	cloudflare r2	1.0000	1.0000	1.0000	providers/cloudflare-r2,providers/cloudflare-pages,publishing,providers/index,providers/s3,analytics,content,automation,howto/webmentions
+query	previous	cloudfl	1.0000	1.0000	1.0000	providers/cloudflare-pages,providers/cloudflare-r2,publishing,automation,providers/index,providers/s3,analytics,content
+query	previous	s3 storage	1.0000	1.0000	1.0000	providers/s3,publishing,providers/index,content,providers/cloudflare-pages,providers/tigris,providers/cloudflare-r2,themes
+query	previous	tigirs	1.0000	1.0000	1.0000	providers/tigris,publishing,providers/index,manual-authoring,image-generation
+query	previous	deploy local directory	1.0000	1.0000	1.0000	providers/local,publishing,seo,build,providers/cloudflare-pages,site-search,providers/index,providers/command,providers/github-pages,image-generation
+query	previous	external command	1.0000	1.0000	1.0000	providers/command,publishing,providers/index,build,syndication,manual-references,personas,seo,howto/syndicate-command,content
+query	previous	mastodon	1.0000	1.0000	1.0000	howto/syndicate-mastodon,syndication,howto/README,howto/bridgy-fed,howto/syndicate-command,howto/webmentions,content,themes
+query	previous	bluesky	1.0000	1.0000	1.0000	howto/syndicate-bluesky,syndication,howto/README,howto/bridgy-fed,howto/syndicate-command,howto/webmentions,content,themes
+query	previous	webmentions	1.0000	0.9448	1.0000	howto/webmentions,howto/README,howto/bridgy-fed,themes,content
+mean	previous	all	0.7409	0.7694	0.9545
+# baseline=false inline=0 index_bytes=733179 publish=46.891039ms newIndex=31.664986ms queries=46.564104ms requests=523 p50_ms=1.69 p95_ms=3.98 reader_ms=146.3 fetched_bytes=2955935
+query	production	install colophon	0.5000	0.6309	1.0000	skills,quickstart,text-to-speech,automation,seo,providers/command,publishing,manual-authoring,image-generation,themes
+query	production	start a blog	0.0000	0.0000	0.0000	image-generation,content,publishing,themes,personas,syndication,text-to-speech,groups,seo,manual-authoring
+query	production	set byline	0.0000	0.0000	0.0000	personas,publishing,seo,providers/cloudflare-r2,providers/s3,groups,site-search,content,analytics,automation
+query	production	preview locally	0.3333	0.5197	1.0000	site-search,personas,quickstart,providers/local,writing,seo,publishing,image-generation,automation,content
+query	production	write first post	0.2500	0.3673	0.5000	syndication,howto/syndicate-command,publishing,writing,personas,content,image-generation,themes,quickstart,text-to-speech
+query	production	add picture	1.0000	1.0000	1.0000	writing,manual-authoring,themes,image-generation,publishing,groups,README,content,providers/cloudflare-r2,automation
+query	production	frontmatter	0.2500	0.4307	1.0000	manual-authoring,writing,text-to-speech,content,syndication,themes,personas,groups,seo,image-generation
+query	production	post series	1.0000	1.0000	1.0000	content,syndication,README,howto/syndicate-command,groups,themes,image-generation,manual-authoring,writing,personas
+query	production	markdown support	0.3333	0.5000	1.0000	manual-authoring,skills,content,image-generation,text-to-speech,providers/index,groups,manual-references,publishing,README
+query	production	glossary	1.0000	0.7967	1.0000	themes,content,personas,image-generation
+query	production	redirect aliases	1.0000	1.0000	1.0000	content,publishing,manual-references,providers/local,groups,image-generation
+query	production	tag subscriptions	0.3333	0.5000	1.0000	groups,themes,content,analytics,seo,build,personas,writing,syndication,howto/syndicate-command
+query	production	release notes	1.0000	1.0000	1.0000	groups,manual-authoring,analytics,quickstart,publishing,README,content,personas,providers/command,providers/git
+query	production	hide group	1.0000	1.0000	1.0000	groups,themes,content,site-search,manual-references,README,howto/webmentions,analytics,syndication,seo
+query	production	theme hints	1.0000	1.0000	1.0000	content,themes,groups,image-generation,analytics,howto/webmentions,seo,site-search,manual-authoring,README
+query	production	custom theme	1.0000	1.0000	1.0000	themes,content,groups,image-generation,analytics,manual-authoring,automation,site-search,seo,publishing
+query	production	template variables	1.0000	1.0000	1.0000	themes,groups,content,seo,site-search,publishing,providers/tigris,analytics,providers/cloudflare-pages,providers/cloudflare-r2
+query	production	colour preference	0.5000	0.6309	1.0000	image-generation,themes,howto/syndicate-mastodon,providers/cloudflare-pages,providers/cloudflare-r2,personas,manual-authoring,manual-references,syndication,content
+query	production	microformats	0.3333	0.5000	1.0000	howto/bridgy-fed,syndication,themes
+query	production	audio player	1.0000	1.0000	1.0000	themes,text-to-speech,image-generation,content,groups,personas
+query	production	run piper locally	1.0000	1.0000	1.0000	text-to-speech,providers/command,image-generation,syndication,automation,publishing,personas,manual-authoring,providers/local,howto/syndicate-command
+query	production	speaking voice	1.0000	1.0000	1.0000	text-to-speech,personas,image-generation,content
+query	production	attach recording	1.0000	1.0000	1.0000	text-to-speech,content,themes,image-generation,providers/tigris,groups,publishing
+query	production	image generation	1.0000	1.0000	1.0000	image-generation,content,providers/index,text-to-speech,themes,seo,providers/cloudflare-r2,howto/syndicate-mastodon,personas,groups
+query	production	palette correction	1.0000	1.0000	1.0000	image-generation,groups,themes
+query	production	image cache	1.0000	1.0000	1.0000	image-generation,content,seo,themes,providers/cloudflare-r2,howto/webmentions,publishing,analytics,howto/syndicate-mastodon,build
+query	production	site search	1.0000	1.0000	1.0000	site-search,seo,manual-authoring,publishing,personas,providers/index,howto/bridgy-fed,README,quickstart,content
+query	production	enable searhc	1.0000	1.0000	1.0000	site-search,manual-authoring,providers/cloudflare-r2,publishing,analytics,content,image-generation,seo,manual-references,themes
+query	production	search across sites	0.3333	0.5000	1.0000	site-search,manual-authoring,publishing,seo,providers/index,content,image-generation,themes,howto/bridgy-fed,README
+query	production	routing search index	0.2500	0.4307	1.0000	manual-authoring,seo,site-search,publishing,providers/index,groups,content,analytics,themes,build
+query	production	versioned manual	1.0000	1.0000	1.0000	manual-authoring,site-search,seo,README,manual-references,publishing,groups,themes,syndication,content
+query	production	add manual page	1.0000	1.0000	1.0000	manual-authoring,themes,publishing,groups,seo,README,content,writing,site-search,image-generation
+query	production	embedding inputs	1.0000	1.0000	1.0000	manual-authoring,manual-references,content
+query	production	api reference	1.0000	1.0000	1.0000	manual-references,image-generation,manual-authoring,personas,analytics,publishing,content,text-to-speech,automation,themes
+query	production	show source declaration	1.0000	1.0000	1.0000	manual-references,content,personas,themes,howto/webmentions,publishing,syndication,howto/syndicate-bluesky,image-generation,writing
+query	production	indexnow	1.0000	1.0000	1.0000	seo
+query	production	structured data	0.5000	0.6309	1.0000	themes,seo,content,personas,howto/syndicate-command,howto/webmentions,image-generation,manual-authoring,syndication,publishing
+query	production	site analytics	1.0000	0.9639	1.0000	analytics,seo,themes,site-search,personas,quickstart,publishing,syndication,howto/syndicate-mastodon,providers/index
+query	production	opt out telemetry	1.0000	1.0000	1.0000	analytics,image-generation,content,seo,themes,howto/webmentions,personas,publishing,manual-authoring,syndication
+query	production	publishing compatibility	1.0000	1.0000	1.0000	publishing,automation,build,README,providers/cloudflare-pages,skills,howto/bridgy-fed,quickstart,analytics,text-to-speech
+query	production	publisher secrets	0.2500	0.4307	1.0000	providers/index,automation,analytics,publishing,providers/local,providers/command,providers/git,providers/github-pages,providers/cloudflare-pages,build
+query	production	environment overrides	1.0000	1.0000	1.0000	publishing,automation,analytics,image-generation,howto/syndicate-mastodon,howto/syndicate-bluesky,providers/local,providers/command,themes,seo
+query	production	local discovery	1.0000	1.0000	1.0000	publishing,seo,build,providers/cloudflare-r2,providers/local,image-generation,site-search,text-to-speech,themes,automation
+query	production	websub	1.0000	1.0000	1.0000	publishing
+query	production	github pages	1.0000	0.9639	1.0000	providers/github-pages,automation,publishing,providers/cloudflare-pages,analytics,providers/index,howto/webmentions,themes,content,groups
+query	production	gitlab pages	0.3333	0.5000	1.0000	providers/github-pages,providers/git,publishing,providers/index,providers/cloudflare-pages,themes,automation,groups,content,seo
+query	production	cloudflare r2	1.0000	1.0000	1.0000	providers/cloudflare-r2,publishing,providers/cloudflare-pages,providers/index,providers/s3,automation,analytics,content,howto/webmentions
+query	production	cloudfl	1.0000	0.7967	1.0000	providers/cloudflare-r2,providers/cloudflare-pages,automation,publishing,providers/index,providers/s3,analytics,content
+query	production	s3 storage	1.0000	1.0000	1.0000	providers/s3,publishing,providers/index,content,providers/cloudflare-pages,providers/tigris,providers/cloudflare-r2,themes
+query	production	tigirs	1.0000	1.0000	1.0000	providers/tigris,publishing,providers/index,manual-authoring,image-generation
+query	production	deploy local directory	0.2500	0.4307	1.0000	publishing,seo,providers/cloudflare-pages,providers/local,build,site-search,providers/index,providers/command,providers/github-pages,automation
+query	production	external command	1.0000	1.0000	1.0000	providers/command,publishing,providers/index,build,syndication,manual-references,howto/syndicate-command,personas,seo,skills
+query	production	mastodon	1.0000	1.0000	1.0000	howto/syndicate-mastodon,syndication,howto/README,howto/bridgy-fed,howto/syndicate-command,howto/webmentions,content,themes
+query	production	bluesky	1.0000	1.0000	1.0000	howto/syndicate-bluesky,syndication,howto/README,howto/bridgy-fed,howto/syndicate-command,howto/webmentions,content,themes
+query	production	webmentions	1.0000	0.9448	1.0000	howto/webmentions,howto/README,howto/bridgy-fed,themes,content
+mean	production	all	0.7955	0.8267	0.9545
+# baseline=false inline=1 index_bytes=731983 publish=48.112434ms newIndex=33.073593ms queries=47.07796ms requests=527 p50_ms=1.65 p95_ms=6.22 reader_ms=158.9 fetched_bytes=2954739
+# baseline=false inline=8192 index_bytes=733179 publish=48.302241ms newIndex=35.874456ms queries=74.135247ms requests=523 p50_ms=1.84 p95_ms=5.79 reader_ms=203.2 fetched_bytes=2955935
+# baseline=false inline=16384 index_bytes=733179 publish=57.695123ms newIndex=33.552182ms queries=47.068532ms requests=523 p50_ms=1.68 p95_ms=4.01 reader_ms=155.7 fetched_bytes=2955935
+# baseline=false inline=262144 index_bytes=733179 publish=49.864136ms newIndex=31.96006ms queries=50.406365ms requests=523 p50_ms=1.85 p95_ms=3.93 reader_ms=155.8 fetched_bytes=2955935
+strategy	MRR@10	nDCG@10	Recall@5	bytes	build	open	queries
+bm25	0.7336	0.7705	0.9182	607508	33.91277ms	158.618µs	37.009029ms
+pages-1-k0.4-b0.25	0.7106	0.7549	0.9273	619469	139.647581ms	815.442µs	130.412125ms
+pages-1-k0.4-b0.75	0.7127	0.7591	0.9364	619469	46.579795ms	286.779µs	48.170074ms
+pages-1-k0.4-b1	0.7012	0.7513	0.9364	619468	36.607354ms	369.885µs	41.864683ms
+pages-1-k1.2-b0.25	0.7309	0.7656	0.9273	619469	33.669674ms	227.006µs	42.962076ms
+pages-1-k1.2-b0.75	0.7329	0.7746	0.9364	619469	33.723154ms	264.196µs	41.542578ms
+pages-1-k1.2-b1	0.7448	0.7860	0.9364	619468	35.140167ms	247.215µs	41.253144ms
+pages-1-k2.4-b0.25	0.7227	0.7646	0.9091	619469	35.381811ms	277.561µs	45.079605ms
+pages-1-k2.4-b0.75	0.7714	0.8065	0.9364	619469	36.945601ms	203.743µs	41.202579ms
+pages-1-k2.4-b1	0.7544	0.7945	0.9273	619468	41.532289ms	398.038µs	46.405007ms
+pages-1-k4-b0.25	0.7318	0.7659	0.9091	619469	34.728714ms	235.693µs	43.513051ms
+pages-1-k4-b0.75	0.7718	0.8061	0.9182	619469	35.735565ms	207.921µs	46.364691ms
+pages-1-k4-b1	0.7276	0.7753	0.8909	619468	132.603134ms	309.742µs	55.893638ms
+pages-1-k8-b0.25	0.7409	0.7779	0.9091	619469	38.557019ms	279.986µs	44.858882ms
+pages-1-k8-b0.75	0.7747	0.8105	0.9273	619469	41.704875ms	299.062µs	47.930223ms
+pages-1-k8-b1	0.7251	0.7696	0.9000	619468	66.637749ms	331.102µs	42.073407ms
+pages-2-k0.4-b0.25	0.7288	0.7586	0.9273	619469	101.015893ms	607.362µs	155.750953ms
+pages-2-k0.4-b0.75	0.7167	0.7579	0.9273	619469	37.138893ms	236.825µs	56.928152ms
+pages-2-k0.4-b1	0.7017	0.7490	0.9273	619468	35.094972ms	253.236µs	41.528191ms
+pages-2-k1.2-b0.25	0.7636	0.7933	0.9273	619469	36.602104ms	415.601µs	57.608029ms
+pages-2-k1.2-b0.75	0.7364	0.7738	0.9545	619469	33.101946ms	310.673µs	81.346209ms
+pages-2-k1.2-b1	0.7339	0.7721	0.9545	619468	34.238813ms	254.328µs	40.375225ms
+pages-2-k2.4-b0.25	0.7636	0.7991	0.9455	619469	34.864058ms	227.407µs	43.787347ms
+pages-2-k2.4-b0.75	0.7788	0.8142	0.9545	619469	33.206352ms	300.064µs	41.312396ms
+pages-2-k2.4-b1	0.7548	0.7967	0.9545	619468	43.444413ms	281.449µs	46.670826ms
+pages-2-k4-b0.25	0.7530	0.7896	0.9455	619469	40.396234ms	227.708µs	42.66606ms
+pages-2-k4-b0.75	0.7855	0.8188	0.9545	619469	34.10409ms	202.511µs	40.975273ms
+pages-2-k4-b1	0.7323	0.7807	0.9182	619468	36.419962ms	285.487µs	42.783571ms
+pages-2-k8-b0.25	0.7453	0.7826	0.9364	619469	41.988728ms	248.738µs	49.488952ms
+pages-2-k8-b0.75	0.7618	0.8012	0.9545	619469	33.701504ms	316.424µs	39.40927ms
+pages-2-k8-b1	0.7101	0.7587	0.9182	619468	35.030571ms	212.099µs	44.215632ms
+pages-3-k0.4-b0.25	0.7242	0.7555	0.9273	619469	117.046869ms	1.59614ms	104.620598ms
+pages-3-k0.4-b0.75	0.7318	0.7641	0.9273	619469	49.521883ms	427.975µs	46.362737ms
+pages-3-k0.4-b1	0.7077	0.7448	0.9273	619468	33.418241ms	217.679µs	42.955834ms
+pages-3-k1.2-b0.25	0.7394	0.7671	0.9273	619469	44.421499ms	295.224µs	45.552133ms
+pages-3-k1.2-b0.75	0.7515	0.7792	0.9545	619469	39.939216ms	258.396µs	45.543598ms
+pages-3-k1.2-b1	0.7330	0.7638	0.9545	619468	34.463785ms	270.638µs	39.329309ms
+pages-3-k2.4-b0.25	0.7742	0.7926	0.9455	619469	36.309053ms	227.237µs	43.342381ms
+pages-3-k2.4-b0.75	0.7673	0.7954	0.9545	619469	33.925053ms	342.373µs	43.655659ms
+pages-3-k2.4-b1	0.7436	0.7864	0.9364	619468	35.724745ms	616.408µs	44.988224ms
+pages-3-k4-b0.25	0.7955	0.8221	0.9455	619469	34.421447ms	215.395µs	42.135042ms
+pages-3-k4-b0.75	0.7627	0.7997	0.9545	619469	34.906308ms	229.932µs	43.242964ms
+pages-3-k4-b1	0.7271	0.7710	0.9182	619468	35.494623ms	226.075µs	41.971535ms
+pages-3-k8-b0.25	0.7848	0.8180	0.9455	619469	38.696421ms	263.956µs	52.76003ms
+pages-3-k8-b0.75	0.7673	0.8037	0.9545	619469	39.098446ms	208.151µs	42.569629ms
+pages-3-k8-b1	0.7191	0.7674	0.9273	619468	48.900717ms	715.324µs	48.069084ms
+pages-4-k0.4-b0.25	0.7047	0.7382	0.9091	619469	206.733341ms	457.62µs	98.483334ms
+pages-4-k0.4-b0.75	0.7138	0.7480	0.9091	619469	34.223695ms	224.562µs	41.183193ms
+pages-4-k0.4-b1	0.7094	0.7453	0.9091	619468	36.331095ms	223.089µs	39.705055ms
+pages-4-k1.2-b0.25	0.7394	0.7671	0.9273	619469	39.253097ms	248.427µs	41.959232ms
+pages-4-k1.2-b0.75	0.7409	0.7694	0.9545	619469	36.580384ms	283.082µs	45.918141ms
+pages-4-k1.2-b1	0.7315	0.7627	0.9545	619468	33.711752ms	206.909µs	40.678605ms
+pages-4-k2.4-b0.25	0.7545	0.7787	0.9455	619469	43.317544ms	285.045µs	46.241879ms
+pages-4-k2.4-b0.75	0.7597	0.7833	0.9545	619469	33.882884ms	394.731µs	54.767661ms
+pages-4-k2.4-b1	0.7512	0.7813	0.9364	619468	34.11449ms	219.212µs	40.003386ms
+pages-4-k4-b0.25	0.7773	0.7957	0.9455	619469	36.602395ms	242.035µs	42.420048ms
+pages-4-k4-b0.75	0.7739	0.7977	0.9545	619469	34.66831ms	221.617µs	42.093734ms
+pages-4-k4-b1	0.7208	0.7664	0.9182	619468	34.826878ms	219.672µs	48.056991ms
+pages-4-k8-b0.25	0.8015	0.8232	0.9455	619469	33.307723ms	221.186µs	42.151654ms
+pages-4-k8-b0.75	0.7552	0.7929	0.9545	619469	44.683492ms	281.829µs	103.20583ms
+pages-4-k8-b1	0.7034	0.7578	0.9273	619468	38.860238ms	367.661µs	55.937982ms
+pages-5-k0.4-b0.25	0.7129	0.7446	0.9091	619469	86.756496ms	386.607µs	83.142425ms
+pages-5-k0.4-b0.75	0.7168	0.7503	0.9091	619469	33.214468ms	206.098µs	41.096039ms
+pages-5-k0.4-b1	0.7034	0.7410	0.9091	619468	34.083071ms	208.382µs	39.801767ms
+pages-5-k1.2-b0.25	0.7133	0.7452	0.9273	619469	34.078001ms	260.74µs	39.352643ms
+pages-5-k1.2-b0.75	0.7218	0.7545	0.9364	619469	35.664443ms	209.914µs	41.849906ms
+pages-5-k1.2-b1	0.7155	0.7502	0.9364	619468	33.24738ms	227.798µs	44.853731ms
+pages-5-k2.4-b0.25	0.7424	0.7696	0.9455	619469	35.611372ms	438.635µs	45.691706ms
+pages-5-k2.4-b0.75	0.7376	0.7667	0.9545	619469	46.596396ms	296.627µs	60.709338ms
+pages-5-k2.4-b1	0.7382	0.7715	0.9364	619468	34.936223ms	242.886µs	42.69829ms
+pages-5-k4-b0.25	0.7742	0.7933	0.9455	619469	33.711352ms	234.641µs	69.411151ms
+pages-5-k4-b0.75	0.7542	0.7825	0.9545	619469	32.884989ms	211.126µs	39.418547ms
+pages-5-k4-b1	0.7214	0.7603	0.9182	619468	6.816449753s	284.314µs	56.376986ms
+pages-5-k8-b0.25	0.7833	0.8005	0.9455	619469	37.702112ms	218.902µs	40.812938ms
+pages-5-k8-b0.75	0.7573	0.7859	0.9545	619469	52.667005ms	766.35µs	115.505013ms
+pages-5-k8-b1	0.6956	0.7484	0.9273	619468	57.189614ms	242.696µs	41.940567ms
+pages-8-k0.4-b0.25	0.7274	0.7598	0.9091	619469	41.263955ms	223.099µs	47.318442ms
+pages-8-k0.4-b0.75	0.7199	0.7568	0.9091	619469	34.894294ms	219.693µs	40.730983ms
+pages-8-k0.4-b1	0.7070	0.7480	0.9273	619468	35.198798ms	229.401µs	41.127107ms
+pages-8-k1.2-b0.25	0.7305	0.7622	0.9091	619469	33.508992ms	249.399µs	42.953089ms
+pages-8-k1.2-b0.75	0.7300	0.7649	0.9364	619469	34.835083ms	309.802µs	45.256187ms
+pages-8-k1.2-b1	0.7203	0.7579	0.9364	619468	33.115281ms	303.34µs	42.576211ms
+pages-8-k2.4-b0.25	0.7317	0.7632	0.9273	619469	34.310217ms	208.632µs	42.560441ms
+pages-8-k2.4-b0.75	0.7275	0.7628	0.9364	619469	44.897543ms	359.486µs	55.756019ms
+pages-8-k2.4-b1	0.7190	0.7607	0.9182	619468	39.131367ms	313.129µs	44.424905ms
+pages-8-k4-b0.25	0.7468	0.7749	0.9455	619469	33.395528ms	203.803µs	39.997335ms
+pages-8-k4-b0.75	0.7347	0.7674	0.9545	619469	59.472744ms	588.125µs	59.540331ms
+pages-8-k4-b1	0.7093	0.7500	0.9000	619468	38.95652ms	245.301µs	44.636473ms
+pages-8-k8-b0.25	0.7615	0.7859	0.9455	619469	38.645004ms	439.696µs	51.662948ms
+pages-8-k8-b0.75	0.7397	0.7721	0.9545	619469	78.077508ms	306.396µs	62.419663ms
+pages-8-k8-b1	0.7098	0.7525	0.9273	619468	37.629746ms	263.655µs	83.69271ms
+pages-max-0.1-k2.4	0.7788	0.8142	0.9545	733179	54.48488ms	330.13µs	66.329378ms
+pages-max-0.1-k4	0.7855	0.8188	0.9545	733179	56.86908ms	587.494µs	90.564401ms
+pages-max-0.1-k8	0.7618	0.8012	0.9545	733179	65.187552ms	331.303µs	76.405825ms
+pages-max-0.25-k2.4	0.7788	0.8142	0.9545	733180	57.628056ms	1.020978ms	113.197244ms
+pages-max-0.25-k4	0.7855	0.8188	0.9545	733180	56.813135ms	459.574µs	78.639481ms
+pages-max-0.25-k8	0.7618	0.8012	0.9545	733180	52.61752ms	306.947µs	64.478811ms
+pages-max-0.5-k2.4	0.7788	0.8142	0.9545	733179	49.327879ms	288.291µs	73.03512ms
+pages-max-0.5-k4	0.7855	0.8188	0.9545	733179	57.655668ms	297.469µs	67.810472ms
+pages-max-0.5-k8	0.7618	0.8012	0.9545	733179	55.532699ms	309.692µs	69.525575ms
+pages-max-1-k2.4	0.7788	0.8105	0.9545	733179	46.865411ms	402.085µs	62.162438ms
+pages-max-1-k4	0.7855	0.8151	0.9545	733179	49.384535ms	283.142µs	62.774849ms
+pages-max-1-k8	0.7709	0.8043	0.9545	733179	66.612611ms	409.921µs	82.849364ms
+pages-max-2-k2.4	0.7809	0.8093	0.9364	733179	50.57395ms	768.314µs	64.160783ms
+pages-max-2-k4	0.7900	0.8167	0.9182	733179	50.303502ms	283.012µs	62.795898ms
+pages-max-2-k8	0.7929	0.8190	0.9273	733179	100.138093ms	500.611µs	190.544058ms
+pages-sum-0.1-k2.4	0.7788	0.8142	0.9545	733179	53.587092ms	380.295µs	70.668513ms
+pages-sum-0.1-k4	0.7870	0.8201	0.9545	733179	49.658881ms	286.438µs	67.86807ms
+pages-sum-0.1-k8	0.7709	0.8080	0.9545	733179	54.389571ms	359.986µs	85.519852ms
+pages-sum-0.25-k2.4	0.7939	0.8245	0.9545	733180	48.256625ms	284.014µs	72.798105ms
+pages-sum-0.25-k4	0.8021	0.8304	0.9545	733180	58.874288ms	372.81µs	71.919643ms
+pages-sum-0.25-k8	0.7891	0.8202	0.9545	733180	53.817416ms	432.884µs	71.386121ms
+pages-sum-0.5-k2.4	0.7955	0.8266	0.9545	733179	54.379071ms	333.546µs	73.7593ms
+pages-sum-0.5-k4	0.8012	0.8312	0.9545	733179	48.437465ms	586.261µs	72.05617ms
+pages-sum-0.5-k8	0.7845	0.8139	0.9545	733179	50.615288ms	330.451µs	69.266408ms
+pages-sum-1-k2.4	0.7955	0.8267	0.9545	733179	55.42651ms	932.713µs	66.597532ms
+pages-sum-1-k4	0.7912	0.8215	0.9545	733179	48.752838ms	294.613µs	62.210157ms
+pages-sum-1-k8	0.7852	0.8141	0.9545	733179	71.404856ms	517.743µs	116.68578ms
+pages-sum-2-k2.4	0.7936	0.8254	0.9455	733179	48.725527ms	523.985µs	60.95073ms
+pages-sum-2-k4	0.7912	0.8176	0.9455	733179	49.889715ms	303.741µs	64.891346ms
+pages-sum-2-k8	0.7852	0.8143	0.9545	733179	58.188049ms	477.697µs	90.607012ms
+pages-weighted-rrf-0.1-k2.4	0.7894	0.8214	0.9545	733188	49.354138ms	277.131µs	68.971082ms
+pages-weighted-rrf-0.1-k4	0.7961	0.8260	0.9545	733188	60.272256ms	271.009µs	60.868927ms
+pages-weighted-rrf-0.1-k8	0.7724	0.8087	0.9545	733188	64.811065ms	325.672µs	85.287615ms
+pages-weighted-rrf-0.25-k2.4	0.7864	0.8197	0.9545	733189	84.639367ms	411.483µs	73.50912ms
+pages-weighted-rrf-0.25-k4	0.7870	0.8200	0.9545	733189	50.053853ms	317.086µs	61.044918ms
+pages-weighted-rrf-0.25-k8	0.7694	0.8063	0.9545	733189	52.243247ms	352.993µs	68.515657ms
+pages-weighted-rrf-0.5-k2.4	0.7864	0.8199	0.9545	733188	47.682426ms	301.366µs	65.732397ms
+pages-weighted-rrf-0.5-k4	0.7839	0.8176	0.9545	733188	50.384103ms	293.692µs	75.696572ms
+pages-weighted-rrf-0.5-k8	0.7770	0.8116	0.9545	733188	49.189168ms	413.938µs	71.990557ms
+pages-weighted-rrf-1-k2.4	0.7839	0.8128	0.9273	733188	46.486829ms	485.833µs	62.091044ms
+pages-weighted-rrf-1-k4	0.7906	0.8172	0.9364	733188	47.90799ms	386.797µs	66.652816ms
+pages-weighted-rrf-1-k8	0.7936	0.8203	0.9364	733188	63.123985ms	1.299582ms	88.105441ms
+pages-weighted-rrf-2-k2.4	0.7862	0.8140	0.9273	733188	49.639004ms	328.297µs	71.988904ms
+pages-weighted-rrf-2-k4	0.7932	0.8190	0.9273	733188	47.723403ms	295.445µs	63.456881ms
+pages-weighted-rrf-2-k8	0.7932	0.8194	0.9273	733188	159.62339ms	596.19µs	175.122678ms
+# whole_pages=1 additional_queries=1
+# 34 sections, 17 queries, corpus f8827c1ec89a55a9af5edd5d07f1374e503980994af0b840cee6f198cfd5a571
+kind	engine	query	MRR@10	nDCG@10	Recall@5	IDs
+# baseline=true inline=0 index_bytes=619631 publish=87.106827ms newIndex=271.61µs queries=15.704873ms requests=207 p50_ms=2.67 p95_ms=37.94 reader_ms=92.2 fetched_bytes=1017366
+query	previous	configure site	0.1429	0.3333	0.0000	site-search,seo,personas,analytics,themes,publishing,quickstart,image-generation,manual-authoring,groups
+query	previous	writing assistant	0.5000	0.6309	1.0000	skills,quickstart,personas,writing,content,seo,README,build,howto/webmentions,text-to-speech
+query	previous	build publish	0.0000	0.0000	0.0000	build,automation,publishing,content,seo,providers/index,text-to-speech,analytics,site-search,providers/github-pages
+query	previous	page types	0.2000	0.3869	1.0000	providers/cloudflare-pages,providers/github-pages,groups,themes,content,writing,manual-references,seo,providers/index,manual-authoring
+query	previous	link environments	0.2500	0.4307	1.0000	howto/webmentions,howto/syndicate-command,syndication,publishing,themes,content,groups,build,howto/bridgy-fed,seo
+query	previous	object store assets	0.2500	0.4307	1.0000	skills,providers/s3,quickstart,publishing,howto/syndicate-bluesky,howto/syndicate-mastodon,manual-authoring,content,manual-references,howto/README
+query	previous	eject themes	1.0000	1.0000	1.0000	themes,howto/webmentions,content,analytics,seo,image-generation,publishing
+query	previous	theme selection	1.0000	1.0000	1.0000	themes,image-generation,content,analytics,howto/webmentions,seo,groups,site-search,manual-authoring,publishing
+query	previous	source credits	0.2000	0.3869	1.0000	manual-references,content,personas,publishing,themes,image-generation,analytics,howto/webmentions,manual-authoring,providers/local
+query	previous	custom theme search	0.3333	0.5000	1.0000	themes,automation,site-search,manual-authoring,content,publishing,groups,seo,image-generation,analytics
+query	previous	publish search index	0.3333	0.5000	1.0000	manual-authoring,seo,site-search,automation,publishing,build,analytics,providers/index,content,providers/git
+query	previous	generate reading	0.5000	0.6309	1.0000	image-generation,text-to-speech,README,content,groups,themes,seo,manual-authoring,howto/webmentions,providers/github-pages
+query	previous	local speech tool	0.5000	0.6309	1.0000	providers/local,text-to-speech,image-generation,personas,providers/index,seo,publishing,build,content,themes
+query	previous	manual navigation	1.0000	1.0000	1.0000	manual-authoring,manual-references,site-search,themes,content,groups,seo,publishing,syndication,skills
+query	previous	change release page	0.5000	0.6309	1.0000	groups,manual-authoring,providers/cloudflare-pages,providers/github-pages,publishing,analytics,image-generation,themes,README,content
+query	previous	missing pages seo	1.0000	1.0000	1.0000	seo,providers/cloudflare-pages,providers/github-pages,themes,content,publishing,providers/index,providers/s3,image-generation,automation
+query	previous	check build	0.1250	0.3155	0.0000	build,publishing,content,automation,text-to-speech,skills,image-generation,seo,syndication,providers/index
+mean	previous	all	0.4609	0.5769	0.8235
+# baseline=false inline=0 index_bytes=733179 publish=47.851235ms newIndex=35.427167ms queries=16.417543ms requests=221 p50_ms=3.86 p95_ms=37.12 reader_ms=105.1 fetched_bytes=1068399
+query	production	configure site	0.1429	0.3333	0.0000	seo,personas,site-search,analytics,publishing,themes,quickstart,manual-authoring,groups,image-generation
+query	production	writing assistant	0.5000	0.6309	1.0000	skills,quickstart,personas,writing,content,seo,README,build,howto/webmentions,text-to-speech
+query	production	build publish	0.0000	0.0000	0.0000	publishing,content,providers/index,seo,build,analytics,automation,text-to-speech,providers/github-pages,providers/cloudflare-pages
+query	production	page types	0.3333	0.5000	1.0000	groups,themes,content,providers/cloudflare-pages,providers/github-pages,writing,manual-references,seo,providers/index,publishing
+query	production	link environments	0.3333	0.5000	1.0000	howto/webmentions,syndication,publishing,themes,content,groups,howto/syndicate-command,howto/bridgy-fed,build,seo
+query	production	object store assets	1.0000	1.0000	1.0000	publishing,providers/s3,manual-references,manual-authoring,content,personas,providers/cloudflare-r2,image-generation,skills,providers/index
+query	production	eject themes	1.0000	1.0000	1.0000	themes,howto/webmentions,content,analytics,seo,image-generation,publishing
+query	production	theme selection	1.0000	1.0000	1.0000	themes,content,image-generation,analytics,howto/webmentions,groups,seo,site-search,manual-authoring,README
+query	production	source credits	0.2500	0.4307	1.0000	content,personas,publishing,themes,manual-references,analytics,howto/webmentions,manual-authoring,image-generation,providers/local
+query	production	custom theme search	0.3333	0.5000	1.0000	manual-authoring,themes,site-search,content,publishing,groups,seo,image-generation,analytics,providers/cloudflare-r2
+query	production	publish search index	0.2500	0.4307	1.0000	manual-authoring,seo,publishing,site-search,providers/index,analytics,build,providers/git,content,providers/local
+query	production	generate reading	1.0000	1.0000	1.0000	text-to-speech,image-generation,README,content,groups,themes,seo,manual-authoring,providers/github-pages,howto/webmentions
+query	production	local speech tool	1.0000	1.0000	1.0000	text-to-speech,image-generation,personas,providers/index,seo,build,publishing,providers/local,content,providers/command
+query	production	manual navigation	1.0000	1.0000	1.0000	manual-authoring,site-search,content,groups,themes,seo,manual-references,publishing,syndication,skills
+query	production	change release page	0.5000	0.6309	1.0000	groups,manual-authoring,analytics,publishing,themes,image-generation,README,providers/cloudflare-pages,content,seo
+query	production	missing pages seo	1.0000	1.0000	1.0000	seo,themes,providers/cloudflare-pages,providers/github-pages,publishing,providers/index,content,providers/s3,automation,groups
+query	production	check build	0.1250	0.3155	0.0000	publishing,content,automation,skills,text-to-speech,build,image-generation,seo,providers/index,syndication
+mean	production	all	0.5746	0.6631	0.8235
+# baseline=false inline=1 index_bytes=731983 publish=48.843831ms newIndex=38.81327ms queries=16.41075ms requests=225 p50_ms=2.73 p95_ms=46.29 reader_ms=97.8 fetched_bytes=1067203
+# baseline=false inline=8192 index_bytes=733179 publish=47.640949ms newIndex=35.856634ms queries=17.046365ms requests=221 p50_ms=2.80 p95_ms=37.40 reader_ms=95.0 fetched_bytes=1068399
+# baseline=false inline=16384 index_bytes=733179 publish=117.106564ms newIndex=95.668096ms queries=32.944371ms requests=221 p50_ms=6.66 p95_ms=68.33 reader_ms=182.1 fetched_bytes=1068399
+# baseline=false inline=262144 index_bytes=733179 publish=88.722012ms newIndex=44.258163ms queries=21.580856ms requests=221 p50_ms=2.94 p95_ms=39.91 reader_ms=99.7 fetched_bytes=1068399
+strategy	MRR@10	nDCG@10	Recall@5	bytes	build	open	queries
+bm25	0.5084	0.6143	0.8235	607508	35.826918ms	180.88µs	12.402537ms
+pages-1-k0.4-b0.25	0.4958	0.5899	0.8235	619469	32.977975ms	323.117µs	13.628392ms
+pages-1-k0.4-b0.75	0.5278	0.6268	0.8235	619469	37.391067ms	358.273µs	15.839036ms
+pages-1-k0.4-b1	0.5286	0.6277	0.8235	619468	39.593567ms	242.346µs	14.840239ms
+pages-1-k1.2-b0.25	0.4742	0.5749	0.8235	619469	34.636211ms	212.018µs	14.206017ms
+pages-1-k1.2-b0.75	0.5158	0.6196	0.8235	619469	33.370633ms	210.595µs	18.243123ms
+pages-1-k1.2-b1	0.5182	0.6220	0.8235	619468	38.996665ms	261.632µs	14.669428ms
+pages-1-k2.4-b0.25	0.4859	0.5845	0.8235	619469	36.41292ms	424.117µs	14.94751ms
+pages-1-k2.4-b0.75	0.5746	0.6631	0.8235	619469	36.810647ms	289.353µs	17.385792ms
+pages-1-k2.4-b1	0.5613	0.6548	0.8824	619468	34.470569ms	226.175µs	13.594468ms
+pages-1-k4-b0.25	0.5251	0.6139	0.8235	619469	36.175895ms	235.343µs	16.159919ms
+pages-1-k4-b0.75	0.5534	0.6486	0.8824	619469	42.207019ms	330.02µs	13.772042ms
+pages-1-k4-b1	0.5825	0.6692	0.8235	619468	55.543441ms	570.933µs	24.558983ms
+pages-1-k8-b0.25	0.5647	0.6565	0.8235	619469	36.751116ms	212.049µs	16.80451ms
+pages-1-k8-b0.75	0.5525	0.6478	0.8235	619469	34.3802ms	634.092µs	15.582985ms
+pages-1-k8-b1	0.6001	0.6665	0.7059	619468	39.653039ms	293.291µs	13.800465ms
+pages-2-k0.4-b0.25	0.4761	0.5738	0.7647	619469	36.151689ms	217.298µs	14.492566ms
+pages-2-k0.4-b0.75	0.5484	0.6403	0.8235	619469	34.201865ms	277.081µs	13.831984ms
+pages-2-k0.4-b1	0.5462	0.6386	0.8235	619468	34.200441ms	371.588µs	14.522091ms
+pages-2-k1.2-b0.25	0.4497	0.5554	0.8235	619469	35.206362ms	269.236µs	15.078186ms
+pages-2-k1.2-b0.75	0.5344	0.6321	0.8235	619469	38.561888ms	301.587µs	17.77809ms
+pages-2-k1.2-b1	0.5270	0.6268	0.8235	619468	41.679187ms	258.806µs	16.855546ms
+pages-2-k2.4-b0.25	0.4761	0.5768	0.8235	619469	34.765915ms	326.013µs	16.231854ms
+pages-2-k2.4-b0.75	0.5638	0.6538	0.8235	619469	38.671655ms	232.687µs	19.545151ms
+pages-2-k2.4-b1	0.5279	0.6276	0.8824	619468	38.162177ms	247.184µs	16.680527ms
+pages-2-k4-b0.25	0.5153	0.6062	0.8235	619469	34.377936ms	212.208µs	13.302389ms
+pages-2-k4-b0.75	0.5387	0.6360	0.8235	619469	40.911343ms	283.563µs	20.98687ms
+pages-2-k4-b1	0.5589	0.6494	0.7647	619468	50.504412ms	539.995µs	41.240452ms
+pages-2-k8-b0.25	0.5588	0.6395	0.8235	619469	36.71111ms	291.288µs	14.028283ms
+pages-2-k8-b0.75	0.5358	0.6335	0.8235	619469	42.659679ms	302.639µs	16.70314ms
+pages-2-k8-b1	0.5944	0.6616	0.7059	619468	35.460159ms	270.338µs	16.113642ms
+pages-3-k0.4-b0.25	0.4595	0.5613	0.8235	619469	35.74226ms	353.064µs	16.629451ms
+pages-3-k0.4-b0.75	0.4778	0.5877	0.8235	619469	35.360221ms	261.131µs	15.964201ms
+pages-3-k0.4-b1	0.4855	0.5941	0.8235	619468	49.59918ms	363.323µs	21.774931ms
+pages-3-k1.2-b0.25	0.4840	0.5807	0.8235	619469	41.287601ms	297.028µs	14.544974ms
+pages-3-k1.2-b0.75	0.4511	0.5688	0.8235	619469	87.736881ms	341.221µs	30.657373ms
+pages-3-k1.2-b1	0.4535	0.5716	0.8235	619468	55.825251ms	547.079µs	23.543194ms
+pages-3-k2.4-b0.25	0.4908	0.5867	0.8235	619469	33.766367ms	303.15µs	14.158868ms
+pages-3-k2.4-b0.75	0.5148	0.6163	0.8235	619469	35.01335ms	326.113µs	13.427935ms
+pages-3-k2.4-b1	0.5279	0.6276	0.8824	619468	43.423164ms	608.784µs	21.003451ms
+pages-3-k4-b0.25	0.5006	0.5944	0.8235	619469	35.399024ms	607.542µs	14.333226ms
+pages-3-k4-b0.75	0.5240	0.6243	0.8235	619469	35.11974ms	211.518µs	13.463702ms
+pages-3-k4-b1	0.5295	0.6277	0.7647	619468	65.555146ms	741.614µs	31.558377ms
+pages-3-k8-b0.25	0.5490	0.6318	0.8235	619469	35.037525ms	224.392µs	14.941409ms
+pages-3-k8-b0.75	0.5260	0.6258	0.8235	619469	43.374162ms	257.304µs	14.6651ms
+pages-3-k8-b1	0.5551	0.6322	0.7059	619468	38.033406ms	214.222µs	19.76269ms
+pages-4-k0.4-b0.25	0.4399	0.5477	0.8235	619469	37.776672ms	288.051µs	13.978689ms
+pages-4-k0.4-b0.75	0.4484	0.5665	0.8235	619469	35.757999ms	424.197µs	16.975371ms
+pages-4-k0.4-b1	0.4511	0.5681	0.7647	619468	37.1684ms	726.776µs	15.374112ms
+pages-4-k1.2-b0.25	0.4477	0.5539	0.8235	619469	33.931496ms	447.852µs	14.496092ms
+pages-4-k1.2-b0.75	0.4609	0.5769	0.8235	619469	43.088104ms	332.175µs	15.349646ms
+pages-4-k1.2-b1	0.4192	0.5458	0.8235	619468	55.940467ms	321.604µs	23.138053ms
+pages-4-k2.4-b0.25	0.4594	0.5640	0.8235	619469	34.771345ms	234.37µs	13.483059ms
+pages-4-k2.4-b0.75	0.4216	0.5475	0.8235	619469	34.168371ms	606.39µs	15.033201ms
+pages-4-k2.4-b1	0.4250	0.5507	0.8824	619468	43.649499ms	237.446µs	14.99534ms
+pages-4-k4-b0.25	0.4810	0.5790	0.8235	619469	34.108659ms	241.343µs	17.129632ms
+pages-4-k4-b0.75	0.4897	0.5985	0.8235	619469	65.111372ms	406.003µs	23.726399ms
+pages-4-k4-b1	0.4461	0.5648	0.7647	619468	43.017832ms	236.194µs	14.794854ms
+pages-4-k8-b0.25	0.5049	0.5984	0.8235	619469	34.119189ms	273.504µs	14.823227ms
+pages-4-k8-b0.75	0.5246	0.6244	0.8235	619469	51.843509ms	621.308µs	15.358993ms
+pages-4-k8-b1	0.5502	0.6281	0.7059	619468	34.982923ms	281.479µs	14.168737ms
+pages-5-k0.4-b0.25	0.4423	0.5486	0.7647	619469	33.393015ms	404.49µs	15.91585ms
+pages-5-k0.4-b0.75	0.4802	0.5891	0.7647	619469	40.89897ms	237.997µs	14.467639ms
+pages-5-k0.4-b1	0.4781	0.5874	0.7647	619468	33.726932ms	208.241µs	15.42618ms
+pages-5-k1.2-b0.25	0.4477	0.5539	0.8235	619469	39.317679ms	616.538µs	16.058999ms
+pages-5-k1.2-b0.75	0.4805	0.5902	0.7647	619469	40.469994ms	259.909µs	19.779191ms
+pages-5-k1.2-b1	0.4437	0.5632	0.7647	619468	36.094812ms	241.023µs	14.433885ms
+pages-5-k2.4-b0.25	0.4545	0.5599	0.8235	619469	36.605823ms	202.661µs	15.333456ms
+pages-5-k2.4-b0.75	0.4461	0.5651	0.8235	619469	38.464335ms	221.256µs	13.846571ms
+pages-5-k2.4-b1	0.4495	0.5683	0.8824	619468	36.461281ms	246.484µs	15.179276ms
+pages-5-k4-b0.25	0.4496	0.5563	0.8235	619469	37.346885ms	540.255µs	14.915571ms
+pages-5-k4-b0.75	0.4358	0.5591	0.8235	619469	64.739984ms	406.174µs	26.869154ms
+pages-5-k4-b1	0.4412	0.5608	0.7647	619468	36.707884ms	248.658µs	14.180429ms
+pages-5-k8-b0.25	0.4951	0.5906	0.8235	619469	33.503472ms	936.83µs	17.462947ms
+pages-5-k8-b0.75	0.4511	0.5692	0.8235	619469	33.863579ms	304.281µs	17.983275ms
+pages-5-k8-b1	0.5110	0.5987	0.7059	619468	36.945631ms	204.234µs	14.089438ms
+pages-8-k0.4-b0.25	0.4717	0.5703	0.7647	619469	35.71624ms	342.223µs	15.49557ms
+pages-8-k0.4-b0.75	0.4802	0.5891	0.7647	619469	34.456202ms	226.095µs	14.503396ms
+pages-8-k0.4-b1	0.4781	0.5874	0.7647	619468	34.707625ms	232.797µs	15.229781ms
+pages-8-k1.2-b0.25	0.4698	0.5688	0.7647	619469	35.675474ms	235.503µs	14.044313ms
+pages-8-k1.2-b0.75	0.4780	0.5878	0.7647	619469	44.833975ms	265.108µs	17.995017ms
+pages-8-k1.2-b1	0.4412	0.5608	0.7647	619468	33.953608ms	212.219µs	14.007905ms
+pages-8-k2.4-b0.25	0.4765	0.5748	0.7647	619469	35.09826ms	398.429µs	14.39923ms
+pages-8-k2.4-b0.75	0.4388	0.5584	0.7647	619469	34.805559ms	216.697µs	15.162514ms
+pages-8-k2.4-b1	0.4422	0.5615	0.8235	619468	35.614529ms	226.406µs	14.959854ms
+pages-8-k4-b0.25	0.4839	0.5816	0.8235	619469	44.745178ms	276.59µs	14.876227ms
+pages-8-k4-b0.75	0.4456	0.5647	0.7647	619469	48.815718ms	260.199µs	16.316573ms
+pages-8-k4-b1	0.4363	0.5564	0.7059	619468	34.347499ms	207.77µs	15.661271ms
+pages-8-k8-b0.25	0.4804	0.5807	0.8235	619469	33.16692ms	427.404µs	14.378892ms
+pages-8-k8-b0.75	0.4314	0.5531	0.7647	619469	36.114239ms	209.383µs	15.973289ms
+pages-8-k8-b1	0.4228	0.5314	0.6471	619468	33.78443ms	203.953µs	15.422212ms
+pages-max-0.1-k2.4	0.5638	0.6538	0.8235	733179	50.916055ms	399.18µs	23.145206ms
+pages-max-0.1-k4	0.5387	0.6360	0.8235	733179	59.34799ms	557.207µs	29.603502ms
+pages-max-0.1-k8	0.5358	0.6335	0.8235	733179	46.923172ms	272.051µs	22.82768ms
+pages-max-0.25-k2.4	0.5638	0.6538	0.8235	733180	58.809669ms	544.694µs	24.792001ms
+pages-max-0.25-k4	0.5387	0.6360	0.8235	733180	63.789267ms	354.757µs	26.656485ms
+pages-max-0.25-k8	0.5358	0.6335	0.8235	733180	50.107135ms	368.272µs	21.406188ms
+pages-max-0.5-k2.4	0.5638	0.6538	0.8235	733179	78.394274ms	552.859µs	46.922841ms
+pages-max-0.5-k4	0.5387	0.6360	0.8235	733179	52.160183ms	372.359µs	25.787081ms
+pages-max-0.5-k8	0.5358	0.6335	0.8235	733179	49.999383ms	285.567µs	22.094401ms
+pages-max-1-k2.4	0.5638	0.6538	0.8235	733179	64.04628ms	661.614µs	29.114955ms
+pages-max-1-k4	0.5387	0.6360	0.8235	733179	57.185787ms	533.713µs	26.881237ms
+pages-max-1-k8	0.5377	0.6353	0.8824	733179	48.698388ms	290.496µs	21.951683ms
+pages-max-2-k2.4	0.5746	0.6631	0.8235	733179	52.193486ms	337.955µs	29.763073ms
+pages-max-2-k4	0.5534	0.6486	0.8824	733179	47.436706ms	396.415µs	22.323291ms
+pages-max-2-k8	0.5515	0.6470	0.8824	733179	47.309528ms	299.743µs	22.155106ms
+pages-sum-0.1-k2.4	0.5638	0.6538	0.8235	733179	55.446679ms	386.807µs	22.258229ms
+pages-sum-0.1-k4	0.5387	0.6360	0.8235	733179	57.110196ms	512.413µs	32.311803ms
+pages-sum-0.1-k8	0.5358	0.6335	0.8235	733179	49.909002ms	282.47µs	21.532896ms
+pages-sum-0.25-k2.4	0.5638	0.6538	0.8235	733180	59.32125ms	461.477µs	24.953133ms
+pages-sum-0.25-k4	0.5387	0.6360	0.8235	733180	71.864552ms	553.6µs	29.961606ms
+pages-sum-0.25-k8	0.5377	0.6353	0.8824	733180	45.322243ms	414.128µs	21.890317ms
+pages-sum-0.5-k2.4	0.5638	0.6538	0.8235	733179	70.560842ms	758.406µs	36.150797ms
+pages-sum-0.5-k4	0.5387	0.6360	0.8235	733179	79.735905ms	431.451µs	32.487192ms
+pages-sum-0.5-k8	0.5377	0.6353	0.8824	733179	47.796282ms	288.522µs	22.787735ms
+pages-sum-1-k2.4	0.5746	0.6631	0.8235	733179	83.711566ms	656.494µs	27.285877ms
+pages-sum-1-k4	0.5515	0.6468	0.8235	733179	58.073455ms	339.007µs	25.149773ms
+pages-sum-1-k8	0.5456	0.6419	0.8824	733179	45.724669ms	276.289µs	22.162038ms
+pages-sum-2-k2.4	0.5746	0.6631	0.8235	733179	50.204838ms	397.187µs	24.146778ms
+pages-sum-2-k4	0.5515	0.6468	0.8235	733179	60.370532ms	605.147µs	25.170091ms
+pages-sum-2-k8	0.5534	0.6486	0.8824	733179	48.273659ms	294.193µs	24.292473ms
+pages-weighted-rrf-0.1-k2.4	0.5638	0.6538	0.8235	733188	52.692493ms	398.408µs	28.190226ms
+pages-weighted-rrf-0.1-k4	0.5387	0.6360	0.8235	733188	67.108004ms	604.316µs	32.988674ms
+pages-weighted-rrf-0.1-k8	0.5358	0.6335	0.8235	733188	46.302355ms	423.516µs	21.563694ms
+pages-weighted-rrf-0.25-k2.4	0.5638	0.6538	0.8235	733189	55.621598ms	339.007µs	24.122583ms
+pages-weighted-rrf-0.25-k4	0.5387	0.6360	0.8235	733189	58.913665ms	460.084µs	25.710046ms
+pages-weighted-rrf-0.25-k8	0.5358	0.6335	0.8235	733189	46.389528ms	277.221µs	21.093661ms
+pages-weighted-rrf-0.5-k2.4	0.5667	0.6564	0.8235	733188	68.491924ms	407.997µs	38.508768ms
+pages-weighted-rrf-0.5-k4	0.5417	0.6386	0.8235	733188	54.923466ms	334.789µs	25.892249ms
+pages-weighted-rrf-0.5-k8	0.5417	0.6386	0.8235	733188	51.943927ms	551.136µs	23.075295ms
+pages-weighted-rrf-1-k2.4	0.5681	0.6577	0.8235	733188	55.557217ms	348.895µs	29.916561ms
+pages-weighted-rrf-1-k4	0.5485	0.6445	0.8824	733188	52.985393ms	315.834µs	24.108066ms
+pages-weighted-rrf-1-k8	0.5387	0.6360	0.8235	733188	46.671248ms	385.685µs	21.606926ms
+pages-weighted-rrf-2-k2.4	0.5741	0.6629	0.8235	733188	59.610474ms	331.503µs	25.325914ms
+pages-weighted-rrf-2-k4	0.5545	0.6496	0.8824	733188	52.432124ms	299.663µs	21.744554ms
+pages-weighted-rrf-2-k8	0.5515	0.6470	0.8824	733188	51.902098ms	295.365µs	22.394145ms

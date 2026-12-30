@@ -2,10 +2,14 @@ package publish
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/jmylchreest/colophon/internal/core"
 )
@@ -85,5 +89,62 @@ func TestRunTransactionalUploadsAllNoDeletes(t *testing.T) {
 	}
 	if res.Total != 2 {
 		t.Errorf("total=%d, want 2", res.Total)
+	}
+}
+
+type checkingBackend struct {
+	*fakeBackend
+	check func(context.Context, string, []byte) (bool, error)
+}
+
+func (b *checkingBackend) ObjectMatches(ctx context.Context, name string, data []byte) (bool, error) {
+	return b.check(ctx, name, data)
+}
+
+func TestConcurrentSidecarChecks(t *testing.T) {
+	tree := fstest.MapFS{"a.html": {}, "z.html": {}}
+	f := &checkingBackend{fakeBackend: &fakeBackend{enumerable: true, have: core.State{}}}
+	for i := range 50 {
+		name := fmt.Sprintf("chapter%02d.ogg.json", i)
+		tree[name] = &fstest.MapFile{Data: []byte(name)}
+		f.have[name] = MD5Hex(tree[name].Data)
+	}
+	var calls, active atomic.Int32
+	ready := make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	f.check = func(ctx context.Context, name string, data []byte) (bool, error) {
+		current := active.Add(1)
+		defer active.Add(-1)
+		if current > 4 || string(data) != name {
+			t.Errorf("unexpected sidecar read %q with %d active", name, current)
+		}
+		if calls.Add(1) == 4 {
+			close(ready)
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-ready:
+			return name != "chapter02.ogg.json" && name != "chapter17.ogg.json", nil
+		}
+	}
+	if _, err := Run(ctx, tree, f); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 50 || active.Load() != 0 || strings.Join(f.puts, ",") != "a.html,chapter02.ogg.json,chapter17.ogg.json,z.html" {
+		t.Fatalf("reads=%d still active=%d uploads=%v", calls.Load(), active.Load(), f.puts)
+	}
+	denied := errors.New("read denied")
+	f.puts = nil
+	f.check = func(ctx context.Context, name string, _ []byte) (bool, error) {
+		if name == "chapter00.ogg.json" {
+			return false, denied
+		}
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
+	if _, err := Run(ctx, tree, f); !errors.Is(err, denied) || len(f.puts) != 0 {
+		t.Fatalf("read failure: %v, uploads=%v", err, f.puts)
 	}
 }

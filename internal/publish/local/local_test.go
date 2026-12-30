@@ -11,6 +11,7 @@ import (
 	"github.com/jmylchreest/colophon/internal/config"
 	"github.com/jmylchreest/colophon/internal/core"
 	"github.com/jmylchreest/colophon/internal/publish"
+	"github.com/jmylchreest/colophon/internal/publish/compat"
 )
 
 func BenchmarkDeployedMedia(b *testing.B) {
@@ -129,5 +130,108 @@ func TestLocalHeaderConflictLeavesDestinationIntact(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, "attachment.txt")); !os.IsNotExist(err) {
 		t.Fatalf("expected no attachment upload, got %v", err)
+	}
+}
+
+func TestRepublishAudioSidecar(t *testing.T) {
+	p, dest := newLocal(t, true)
+	const name = "reading.ogg.json"
+	const want = `{"sha256":"digest"}`
+	tree := fstest.MapFS{"reading.ogg": {Data: []byte("recording")}, name: {Data: []byte(want)}}
+	file := filepath.Join(dest, name)
+	check := func(uploads int) {
+		t.Helper()
+		res, err := publish.Run(t.Context(), tree, p)
+		b, readErr := os.ReadFile(file)
+		if err != nil || res.Uploaded != uploads || readErr != nil || string(b) != want {
+			t.Fatalf("uploaded=%d want=%d, error=%v read=%v correct=%t", res.Uploaded, uploads, err, readErr, string(b) == want)
+		}
+	}
+	check(2)
+	check(0)
+	if err := os.WriteFile(file, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+}
+
+// If the recording reaches the destination but the sidecar fails, an older
+// publisher must still refuse to prune the recording or expose its master.
+func TestFailedOpusUpgradeKeepsWriterMinimum(t *testing.T) {
+	p, dest := newLocal(t, true)
+	ctx := t.Context()
+	previous := []byte(`{"generator":"colophon","version":"v0.0.53","format":1,"minimum_writer":1}`)
+	if err := p.WriteManifest(ctx, previous); err != nil {
+		t.Fatal(err)
+	}
+	deployment, err := publish.Preflight(ctx, p, "dev", false, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const recording = "reading.ogg"
+	files := fstest.MapFS{
+		recording:           {Data: []byte("Opus")},
+		recording + ".json": {Data: []byte("{}")},
+	}
+	if err := os.Mkdir(filepath.Join(dest, recording+".json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := deployment.Deploy(ctx, core.DeliveryTree{FS: files}, nil); err == nil {
+		t.Fatal("expected the sidecar write to fail")
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, recording)); err != nil || !bytes.Equal(got, files[recording].Data) {
+		t.Fatalf("recording was not uploaded before failure: %v", err)
+	}
+	data, err := p.ReadManifest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := compat.Decode(data)
+	if err != nil || site.Allows(1) || !site.Allows(compat.Current().Format) {
+		t.Fatalf("lost writer protection during upload: %+v, %v", site.Compatibility, err)
+	}
+}
+
+func TestRepublishCannotFollowLinkToPrivateCache(t *testing.T) {
+	p, dest := newLocal(t, true)
+	private := filepath.Join(t.TempDir(), "recording.ogg.json")
+	want := []byte(`{"model":"private"}`)
+	if err := os.WriteFile(private, want, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const name = "recording.ogg.json"
+	if err := os.Symlink(private, filepath.Join(dest, name)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	tree := fstest.MapFS{name: {Data: []byte(`{"sha256":"digest"}`)}}
+	if _, err := publish.Run(t.Context(), tree, p); err == nil {
+		t.Error("published through a link to the private cache")
+	}
+	if data, err := os.ReadFile(private); err != nil || !bytes.Equal(data, want) {
+		t.Errorf("private cache metadata changed, read error %v", err)
+	}
+}
+
+func TestRepublishCannotWriteSidecarOverRecording(t *testing.T) {
+	p, dest := newLocal(t, true)
+	const recording = "reading.ogg"
+	const sidecar = recording + ".json"
+	data := []byte("recording")
+	if err := os.WriteFile(filepath.Join(dest, recording), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(recording, filepath.Join(dest, sidecar)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	tree := fstest.MapFS{recording: {Data: data}, sidecar: {Data: []byte("{}")}}
+	if _, err := publish.Run(t.Context(), tree, p); err == nil {
+		t.Error("sidecar aliases the recording inside the same destination")
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, recording)); err != nil || !bytes.Equal(got, data) {
+		t.Errorf("recording changed, read error %v", err)
 	}
 }

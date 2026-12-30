@@ -1,9 +1,8 @@
 // Custom audio player for posts with `audio`/`audio_file`. Progressive enhancement: the
 // markup ships a native <audio controls>; this upgrades it to a themed play/pause + scrubbable
-// waveform. Waveform peaks come from, in order: a precomputed <audio>.json sidecar (recorded
-// clips, or older builds), a localStorage cache, else computed in-browser from the audio itself
-// (Web Audio decodeAudioData) on first play and cached — so generated readings need no second
-// server render. Until peaks exist, a live visualiser (same-origin) or a resting shape shows.
+// waveform. Waveform peaks come from a public <audio>.json sidecar or a localStorage cache.
+// When neither supplies peaks, the browser computes and caches them on first play with
+// Web Audio decodeAudioData. Until then a live visualiser or a resting shape shows.
 // Bars map linearly to time, so clicking/dragging seeks accurately.
 (function () {
   var PLAY = 'M7 4v16l13-8z';
@@ -45,10 +44,19 @@
 
     var peaks = null, mode = 'idle', analyser = null, freq = null, raf = 0, computed = false;
 
-    fetch(src + '.json', { cache: 'force-cache' })
+    // A refreshed reading can keep its URL. Revalidate the small sidecar
+    // and use the recording digest when present, even if it has no peaks.
+    var peakKey = src, digest = '';
+    var waveformReady = fetch(src + '.json', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { adoptPeaks(d && d.peaks && d.peaks.length ? d.peaks : cachedPeaks(src)); })
-      .catch(function () { adoptPeaks(cachedPeaks(src)); });
+      .catch(function () { return null; })
+      .then(function (d) {
+        if (d && typeof d.sha256 === 'string' && /^[a-f0-9]{64}$/.test(d.sha256)) {
+          digest = d.sha256;
+          peakKey = 'sha256.' + digest;
+        }
+        adoptPeaks(d && d.peaks && d.peaks.length ? d.peaks : cachedPeaks(peakKey));
+      });
 
     function adoptPeaks(pk) {
       if (pk && pk.length) { peaks = pk; mode = 'static'; }
@@ -59,7 +67,7 @@
     btn.addEventListener('click', function () { audio.paused ? audio.play() : audio.pause(); });
     audio.addEventListener('play', function () {
       glyph.setAttribute('d', PAUSE); btn.setAttribute('aria-label', labelPause);
-      computePeaks(); // derive the real waveform from the audio (once), now that it's being fetched
+      waveformReady.then(computePeaks); // immediate playback may race the sidecar request
       if (mode === 'live') { resumeCtx(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
     });
     audio.addEventListener('pause', function () {
@@ -165,7 +173,7 @@
       var x = canvas.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
       return { x: x, w: w, h: h };
     }
-    // computePeaks fetches the audio (served from cache after playback starts) and decodes it with
+    // computePeaks fetches the audio after playback starts and decodes it with
     // the browser's native codec to a real 120-bar waveform — no second server render. Runs at most
     // once; result is cached in localStorage so return visits are instant. Cross-origin needs CORS
     // (our object store sends it); on any failure the live/idle visual just stays.
@@ -174,15 +182,28 @@
       computed = true;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !window.fetch) return;
-      fetch(src, { cache: 'force-cache' })
-        .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
-        .then(function (buf) { return buf ? decode(new AC(), buf) : null; })
+      var cacheable = !digest;
+      fetch(src, { cache: digest ? 'no-cache' : 'force-cache' })
+        .then(function (r) { return r.status === 200 ? r.arrayBuffer() : null; })
+        .then(function (buf) {
+          if (!buf) return null;
+          // A CDN can serve the old recording after the new sidecar arrives.
+          // Hash before decodeAudioData takes ownership of the buffer.
+          if (!digest || !window.crypto?.subtle) return decode(new AC(), buf);
+          return window.crypto.subtle.digest('SHA-256', buf).then(function (sum) {
+            var hex = Array.from(new Uint8Array(sum), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+            if (hex !== digest) return null;
+            cacheable = true;
+            return decode(new AC(), buf);
+          });
+        })
         .then(function (audioBuffer) {
           if (!audioBuffer) return;
           var pk = reduce(audioBuffer);
           if (!pk) return;
           peaks = pk; mode = 'static'; cancelAnimationFrame(raf);
-          cachePeaks(src, pk); draw();
+          if (cacheable) cachePeaks(peakKey, pk);
+          draw();
         })
         .catch(function () {});
     }

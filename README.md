@@ -173,10 +173,12 @@ colophon skills detect    # list detected harnesses + per-skill status (installe
 colophon skills install   # install or update the skills into the detected harnesses
 ```
 
-Skills go to the tool-neutral `~/.agents/skills/` (read by **Codex, opencode, Cursor, Copilot**),
-plus `~/.claude/skills/` (**Claude Code**) and `~/.gemini/skills/` (**Gemini CLI**). Each installed
-file carries a version marker, so re-running `install` updates stale copies and won't overwrite
-local edits without `--force`. Scope with `--harness=…`, `--dir=PATH`, or `--all`.
+Skills go to the tool-neutral `~/.agents/skills/` (read by **Codex, opencode, Cursor, Copilot,
+Gemini CLI, Antigravity App and Antigravity CLI**), plus `~/.gemini/config/skills/` for the
+**Antigravity IDE** and `~/.claude/skills/` for **Claude Code**. Existing Colophon skills in
+Gemini CLI's former `~/.gemini/skills/` location remain managed until removed. Each installed file
+carries a version marker, so re-running `install` updates stale copies and won't overwrite local
+edits without `--force`. Scope with `--harness=…`, `--dir=PATH`, or `--all`.
 
 For **Claude Code**, `install` asks whether to use the self-updating marketplace plugin or copy
 files (set `--claude=marketplace|files|skip` to choose non-interactively). The plugin (this repo

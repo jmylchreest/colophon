@@ -1,0 +1,44 @@
+indicis: v0.0.11-0.20261222230829-350c07b861e8
+colophon: 4cf9c16 (working tree)
+go: go1.27.5-X:nodwarf5
+cgo: 0
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 7 26884356 ns/op 1987787 B/op 3171 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 7 29585199 ns/op 308757 output-B/op 829748 B/op 2071 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 165 1527865 ns/op 71021 B/op 300 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 15 12271568 ns/op 1296316 B/op 2650 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 18 12552936 ns/op 308757 output-B/op 747623 B/op 2038 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 414 507960 ns/op 71162 B/op 300 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 15 12529340 ns/op 1296253 B/op 2649 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 15 13429465 ns/op 308757 output-B/op 758074 B/op 2042 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 369 585361 ns/op 71163 B/op 300 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 16 12031102 ns/op 1258419 B/op 2620 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 15 13970984 ns/op 308757 output-B/op 758086 B/op 2042 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 348 582921 ns/op 71162 B/op 300 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 14 13202801 ns/op 1339506 B/op 2682 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 14 13066055 ns/op 308757 output-B/op 762498 B/op 2044 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 406 541212 ns/op 71162 B/op 300 allocs/op
+PASS

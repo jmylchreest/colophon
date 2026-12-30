@@ -15,7 +15,7 @@ type orderedSpeech struct{ calls *[]string }
 
 func (f orderedSpeech) Generate(_ context.Context, req generate.SpeechRequest) (generate.SpeechResult, error) {
 	*f.calls = append(*f.calls, "speech "+req.Text)
-	return generate.SpeechResult{Bytes: []byte{1, 2}, SampleRate: 16000}, nil
+	return generate.SpeechResult{Bytes: []byte{1, 2}, SampleRate: 16000, Source: "raw"}, nil
 }
 
 type orderedImages struct{ calls *[]string }

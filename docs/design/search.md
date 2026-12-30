@@ -1,13 +1,12 @@
 # Design: static search
 
-> Colophon now builds and queries static indexes with [Indicis Go search](https://github.com/jmylchreest/indicis/tree/go/v0.0.5/go/search).
+> Colophon builds public search with [Indicis static v3](https://github.com/jmylchreest/indicis/tree/v0.3.1/go/search).
 > Earlier Colophon search releases remain available through their existing Go module tags.
-> Both implementations use the static v1 wire format.
+> The v3 collection shares document metadata and projections while retaining the static v1 shard and card formats.
 
 Goal: public-site search that is **fully static** (no server, no external service), **low
 bandwidth** (never load the whole index into the browser), and **incremental-friendly** (a
-content edit rewrites a handful of files, not the index). The same engine powers the
-`colophon search` CLI and persona exemplar retrieval.
+content edit rewrites a handful of files, not the index). The CLI builds the same static snapshot in memory and skips the passage files used for browser snippets.
 
 The design borrows its *architecture* from [Pagefind](https://github.com/Pagefind/pagefind)
 (MIT — reviewed, not vendored) — build-from-output, a sharded word index, per-page fragments,
@@ -24,35 +23,58 @@ reverse-engineered emitter chasing every release. So: borrow the ideas, own the 
 
 ## Surfaces and engine sharing
 
-One analyzer + one BM25 definition, three surfaces:
+Colophon uses the Indicis **static v3 collection** API for the public site.
+The Go publisher builds the collection and native readers score the same
+published plans as the browser reader. The general ranked store, hybrid vector
+search and history indexes are separate Indicis APIs.
 
-| Surface | Where | Consumes |
-|---|---|---|
-| **Public site search** | browser, vanilla JS | the static sharded index we emit |
-| **`colophon search`** | Go CLI | the same in-memory inverted index, server-side |
-| **Persona exemplars** (§8) | Go | the same analyzer + BM25 (zero-config default) |
+| Surface | Index and ranking |
+|---|---|
+| Public site | The v3 scoring plan depends on whether the site contains manual sections. The site can enable a trigram index for typos. |
+| Manual | Each release has its own index of sections. The site index includes the latest release. |
+| Federated widget | Each source ranks independently. The widget takes each source’s first hit in configuration order, then each second hit, and so on. |
+| `colophon search` | Each invocation builds an in-memory index with typo matching enabled. A version filter restricts the corpus to one manual release. |
+| Persona exemplars | A separate Go scorer uses its own tokenization and BM25 with k1 = 1.5 and b = 0.75. With no topic terms it prefers newer documents. |
 
-The browser **never** runs Go/Bleve/WASM — it reads our static files with a small JS scorer.
-Bleve's on-disk (Scorch) format has no JS reader and isn't shippable; if Bleve is used at all
-it stays **build/CLI-side only**. The reusable core is **hand-rolled and stdlib-only** (see
-Packaging) so the inverted index *is* the shared structure across all three surfaces.
+Each snapshot uses the simple analyser. For whole pages the default plan adds
+full-document BM25 to the best matching field, with title weight 2 and body
+weight 1. Both engines use k1 = 2.4 and b = 0.75.
 
-The one hard correctness rule: the **analyzer must be identical** in the Go builder and the JS
-reader, or a query for "running" won't match an indexed "run". The analyzer is therefore
-specified once (below) and implemented twice against that spec.
+A site containing manual sections and each versioned manual use reciprocal
+rank fusion. One engine favours page titles and the other favours headings.
+Their weights for page title, heading, body and full display title are
+5:4:1:4 and 3:5:1:4. Both use k1 = 0.4 and b = 0.25. The display title
+allows terms from the page and section to match together. Both engines reuse
+the same four stored projections. Non-manual titles stay intact.
+
+Indicis 0.3.0 adds [paged v4 snapshots](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-pages.md)
+for large single-engine BM25 publications. Colophon uses compact v3 because
+both plans need fusion. The default 64 KiB per-column threshold keeps small
+metadata columns inline. Larger ones use separate objects.
+
+Colophon defines field preferences and expected results in the
+[documentation relevance suite](../../benchmarks/indicis/relevance/README.md).
+Indicis builds the indexes and scores the queries. Run `just relevance` to
+compare v3 BM25, field weights and fusion plans on the corpus.
 
 ## Packaging and updates
 
-The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with cgo disabled.
-Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
-Indicis builds the index and ranks queries. The [v1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static-format.md)
-defines the public files. The browser loads only the shards it needs and fetches result
-cards in groups of up to four after ranking.
+The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with
+`github.com/jmylchreest/indicis/embed/go` at the same module version and cgo
+disabled. The builder calls `search.BuildCompact`, then uses
+`assets.FromManifests(engines.All, manifest)` to publish only matching browser
+modules. The federated widget keeps Indicis’s standalone bundle so remote
+collections can load independently. Indicis loads its bundled native library
+from a temporary directory.
 
-The Go module supplies the matching browser reader through `search/browser.Bytes()`.
-Colophon serves this module locally, including for federated queries. The reader
-loads posting shards in batches of four and ranks across sources before fetching cards.
-The JavaScript analyser export is `analyse`. The manifest key remains `analyzer`.
+Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
+Indicis builds the index and ranks queries. The [v3 specification](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md)
+defines the collection manifest and metadata columns. The browser loads only
+the shards it needs and fetches result cards after ranking.
+
+The embed module supplies `reader.js`, the scorer and selected engine modules.
+Colophon serves them beside the local manifest. Federation uses the standalone
+`search.js` bundle from the same module. The manifest key remains `analyzer`.
 
 For fuzzy results the widget passes each card’s `match` to the title highlighter,
 snippet formatter and occurrence counter. Each source can match a different
@@ -71,19 +93,23 @@ documents retain their passages. Ranking still uses the full text.
 
 Run the reader and widget tests with `node --test internal/build/assets/search*.test.mjs`
 and the Go tests with `go test ./...`. The fixtures under `internal/build/testdata/search-v1`
-retain historical publications for cross-version tests.
+retain historical publications for compatibility checks. Run `just relevance`
+to rerun the corpus comparison and keep its output with the benchmarks.
 
 ### Engine API
 
-The site builder passes `[]search.Doc` to `search.Build`. A writer with
-`Put(name string, data []byte) error` routes files to the selected publisher.
-The CLI constructs an in-memory index with `search.NewIndex` and calls
-`Index.Search`. To query published files, use `search.Open` or
-`search.OpenManifest` for a deployment-specific manifest name.
+The site builder passes `[]search.Doc` to `search.BuildCompact` with one
+`search.Collection`. A writer with `Put(name string, data []byte) error`
+routes files to the selected publisher. Colophon publishes reader assets before
+the v3 manifest so a deployment can switch formats without racing the new reader.
+The CLI opens the in-memory objects through `search.OpenBudgetedSource`,
+calls `Reader.Search` and releases the snapshot with `Reader.Close`. A zero
+cache budget avoids retaining decoded objects after the single query.
+Use `search.OpenLazyManifest` to query a named deployment on disk.
 
 ## The analyzer (the contract)
 
-Both implementations follow the [simple-1 specification](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static-format.md#the-analyser-simple-1).
+The v3 `simple` analyser preserves the [simple-1 behaviour](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -174,16 +200,10 @@ bool` (and later `Semantic …`) accordingly.
 
 ### Fuzzy / typo-tolerance (n-gram + Levenshtein)
 
-The optional `fuzzy` type is a **character-trigram index** (`trigram → terms`), sharded by
-trigram range like everything else. Query path, when enabled and an exact match yields too few
-hits: decompose the query term into trigrams → fetch those trigram shards → gather candidate
-terms by trigram overlap → keep those within a bounded **Levenshtein** distance (computed in JS
-over the small candidate set) → fetch the candidates' postings shards → BM25, optionally
-down-weighted by edit distance. Trigrams derive from the *same* analyzer output, so there's no
-new analysis contract. Opt-in because it roughly doubles index size.
-
-Two near-free relatives of lexical-range sharding: **prefix/autocomplete** (shards are sorted, so
-a prefix hits one/few shards via binary search) and **substring** (falls out of the trigram index).
+For each token the reader first looks for exact and prefix matches. Only
+when neither exists does it use the optional trigram index to find candidate
+terms, filter them by bounded prefix edit distance and score their postings
+with BM25. Edit distance controls eligibility. It does not discount the score.
 
 ## Sharding — fixed lexical ranges
 
@@ -313,8 +333,8 @@ MiniLM stays the higher-quality opt-in fallback.
 | Filenames | Content-addressed | Incremental publish + immutable CDN caching |
 | Doc IDs | Stable (URL-derived) | Edits don't renumber → postings stay stable |
 | Serialization | Canonical, gzip mtime=0 | Identical content → identical bytes (determinism) |
-| Analyzer | Simple (no stemming) v1 | Trivial Go/JS parity; golden-vector tested |
-| Packaging | Tagged Indicis Go module and embedded ES module | Independent releases and static browser support |
+| Analyzer | V3 `simple` (simple-1 behaviour) | Trivial Go/JS parity; golden-vector tested |
+| Packaging | Matching Indicis Go and embed/go modules | Independent releases and static browser support |
 | Engine deps | Hand-rolled, stdlib-only | Adoptable library; Bleve (if any) stays CLI-side |
 | Semantic | CLI-side only | Public semantic needs a model at query time (§8) |
 
@@ -326,7 +346,7 @@ MiniLM stays the higher-quality opt-in fallback.
       terms — all other files byte-identical.
 - [ ] A query loads the manifest + only the shards for its terms (verified by fetch count), and
       fetches fragments only for displayed results.
-- [ ] BM25 ranking from the JS reader matches the Go `Index.Search` ranking on a shared fixture.
+- [x] BM25 ranking from the JS reader matches the Go `Index.Search` ranking on a shared fixture.
 - [ ] The shared analyzer golden-vector fixture passes in **both** Go and JS suites.
 - [ ] `colophon search --json` returns ranked results from the same engine (replaces the stub).
 - [ ] With JS disabled, the search UI degrades to a working archive link.
@@ -337,9 +357,9 @@ MiniLM stays the higher-quality opt-in fallback.
 The last standalone release remains available with
 `go get github.com/jmylchreest/colophon/search@v0.0.40`.
 New integrations should use the
-[Indicis static search guide](https://github.com/jmylchreest/indicis/blob/go/v0.0.5/docs/static.md).
+[Indicis v3 static search guide](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md).
 Go callers migrating custom code should use `Analyse`, `Analyser` and
-`SimpleAnalyserID`. The default static format remains v1.
+`SimpleAnalyserID`. Colophon’s public site uses the v3 compact collection format.
 
 ## Out of scope (future)
 

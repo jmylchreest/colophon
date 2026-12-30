@@ -64,17 +64,23 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 	// A term beyond the initial preview must be reachable from each manifest,
 	// including an older manual release absent from the current site index.
 	manifest := searchManifestName("demo", "")
+	for _, asset := range []string{"reader.js", "scorer.js", "fields.js", "search.js"} {
+		if read("_search/"+asset) == "" {
+			t.Errorf("missing search reader asset %q", asset)
+		}
+	}
 	for name, needle := range map[string]string{manifest: "newsneedle", "manual-1-" + manifest: "manualneedle"} {
 		var index struct {
-			Docs map[string]struct{ Frag string }
+			Version   int      `json:"v"`
+			Fragments []string `json:"fragments"`
 		}
-		if err := json.Unmarshal([]byte(read("_search/"+name)), &index); err != nil {
-			t.Fatal(err)
+		if err := json.Unmarshal([]byte(read("_search/"+name)), &index); err != nil || index.Version != 3 {
+			t.Fatalf("%s version = %d, err = %v", name, index.Version, err)
 		}
 		var passages strings.Builder
-		for _, doc := range index.Docs {
+		for _, fragment := range index.Fragments {
 			var card struct{ Passages string }
-			if err := json.Unmarshal([]byte(read("_search/"+doc.Frag)), &card); err != nil {
+			if err := json.Unmarshal([]byte(read("_search/"+fragment)), &card); err != nil {
 				t.Fatal(err)
 			}
 			if card.Passages == "" {
@@ -154,7 +160,11 @@ func TestMixedManualBuildAndSearch(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		got := ix.Search(tc.query, 5)
+		got, searchErr := ix.Search(tc.query, 5)
+		ix.Close()
+		if searchErr != nil {
+			t.Fatal(searchErr)
+		}
 		if tc.url == "" {
 			if len(got) != 0 {
 				t.Errorf("%+v: %+v", tc, got)
@@ -265,7 +275,11 @@ func TestColophonManualExample(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		hits := ix.Search("getFeed", 1)
+		hits, searchErr := ix.Search("getFeed", 1)
+		ix.Close()
+		if searchErr != nil {
+			t.Fatal(searchErr)
+		}
 		expected := prefix + manualRoute(version, "reference/feed") + "#"
 		if len(hits) != 1 || !strings.HasPrefix(hits[0].URL, expected) {
 			t.Fatalf("%s search: %+v", version, hits)
@@ -410,7 +424,11 @@ func TestGitManualPlanMatchesPublishedPagesAndSearch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := ix.Search("unreleased", 10)
+		got, searchErr := ix.Search("unreleased", 10)
+		ix.Close()
+		if searchErr != nil {
+			t.Fatal(searchErr)
+		}
 		if (tc.want == "" && len(got) != 0) || (tc.want != "" && (len(got) != 1 || got[0].URL != tc.want)) {
 			t.Errorf("search %s = %v", tc.version, got)
 		}
@@ -473,7 +491,11 @@ func TestBuildReleaseImportedAfterSoftwareTag(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows := idx.Search("historicalonly", 10)
+		rows, searchErr := idx.Search("historicalonly", 10)
+		idx.Close()
+		if searchErr != nil {
+			t.Fatal(searchErr)
+		}
 		if version == "dev" {
 			if len(rows) != 0 {
 				t.Errorf("dev includes the archived page: %+v", rows)

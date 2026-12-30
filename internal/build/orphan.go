@@ -11,6 +11,27 @@ import (
 	"github.com/jmylchreest/colophon/internal/generate"
 )
 
+// Each environment can select a different transcript, voice or format for
+// the same post. Keep their jobs separate because output URLs can coincide.
+func (ar *audioResolver) inspectEnvironmentProfiles(envs []config.Environment) error {
+	seen := map[string]bool{"": true, "default": true}
+	for _, env := range envs {
+		name := strings.TrimSpace(env.SpeechProfile)
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		other := newAudioResolver(ar.speechGen, name, ar.root, ar.basePath, ar.baseURL, ar.router,
+			false, false, ar.voiceFor, ar.defaultLang, ar.acronyms, ar.defaultAudioOn, ar.log)
+		other.inspectAudio = true
+		if err := other.resolved("").resolveErr; err != nil {
+			return err
+		}
+		ar.inspectProfiles = append(ar.inspectProfiles, other)
+	}
+	return nil
+}
+
 // OrphanedGenerated returns files in the generated-asset cache (AI images, TTS audio, and
 // their sidecars) that no current content references — left behind by an edited prompt, a
 // changed style/model/voice, or a deleted post. It computes the live set by running the
@@ -28,13 +49,17 @@ func OrphanedGenerated(cfg *config.Config) ([]string, error) {
 		return nil, nil
 	}
 
+	if _, err := speechCacheProfiles(cfg.Generation.Speech); err != nil {
+		return nil, err
+	}
+
 	tmp, err := os.MkdirTemp("", "colophon-orphan-")
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	// Drafts/embargoed included so their (still-referenced) assets aren't seen as orphans.
-	res, err := Run(cfg, Options{OutDir: tmp, IncludeDrafts: true, GenerateAI: false, Log: clog.Discard()})
+	res, err := Run(cfg, Options{OutDir: tmp, IncludeDrafts: true, inspectAudio: true, Log: clog.Discard()})
 	if err != nil {
 		return nil, err
 	}
@@ -62,17 +87,42 @@ func OrphanedGenerated(cfg *config.Config) ([]string, error) {
 	return orphans, nil
 }
 
-// PruneGenerated deletes each orphan file and its sidecar. Missing files are ignored.
+// PruneGenerated keeps lossless masters even for deleted posts and old cache names.
 func PruneGenerated(orphans []string) error {
+	_, err := PruneGeneratedWithOptions(orphans, false)
+	return err
+}
+
+// PruneGeneratedWithOptions returns the number of pruned assets. Only an
+// explicit opt-in allows deletion of unreferenced, identifiable WAV masters.
+func PruneGeneratedWithOptions(orphans []string, removeWAV bool) (int, error) {
+	pruned := 0
 	for _, p := range orphans {
+		if strings.EqualFold(filepath.Ext(p), ".wav") {
+			if !removeWAV {
+				continue
+			}
+			dir := filepath.Dir(p)
+			if real, err := filepath.EvalSymlinks(dir); err != nil || real != dir {
+				continue
+			}
+			m, err := readWAVMaster(p)
+			if err != nil {
+				return pruned, err
+			}
+			if m == nil || m.Provider == "" || generate.ValidateSpeechAudio("wav", m.audio) != nil {
+				continue
+			}
+		}
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-			return err
+			return pruned, err
 		}
 		if err := os.Remove(p + ".json"); err != nil && !os.IsNotExist(err) {
-			return err
+			return pruned, err
 		}
+		pruned++
 	}
-	return nil
+	return pruned, nil
 }
 
 // generatedCacheDirs is the set of cache directories generation writes to (image and/or

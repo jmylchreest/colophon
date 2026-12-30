@@ -2,7 +2,7 @@
 # Publish a prepared pair of PKGBUILDs. Retrying skips identical commits.
 set -euo pipefail
 : "${AUR_EMAIL:?}" "${AUR_USERNAME:?}"
-cd "$(dirname "$0")"
+cd "${1:?provide the prepared package directory from prepare.sh}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 read_version() {

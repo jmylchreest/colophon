@@ -316,3 +316,20 @@ func TestManagedAccessRequiresOptIn(t *testing.T) {
 		}
 	}
 }
+
+func TestRepublishAudioSidecarMissingAfterList(t *testing.T) {
+	p, store := newTestPublisher(t)
+	tree := fstest.MapFS{
+		"reading.mp3":      {Data: []byte("recording")},
+		"reading.mp3.json": {Data: []byte(`{"sha256":"digest"}`)},
+	}
+	// The fake store lists both ETags but returns 404 for an object GET.
+	// Repair only the JSON while leaving the matching audio untouched.
+	for key, file := range tree {
+		store.objects["/b/"+key] = publish.MD5Hex(file.Data)
+	}
+	res, err := publish.Run(t.Context(), tree, p)
+	if err != nil || res.Uploaded != 1 || res.Bytes != int64(len(tree["reading.mp3.json"].Data)) {
+		t.Fatalf("repair: %+v, error=%v", res, err)
+	}
+}

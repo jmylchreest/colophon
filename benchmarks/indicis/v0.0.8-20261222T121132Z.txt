@@ -1,0 +1,34 @@
+indicis: v0.0.8
+colophon: 4cf9c1696a94e27c682b5144679aacbbbfb5e924
+go: go1.27.5-X:nodwarf5
+cgo: 0
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/publish/fuzzy=false 34 9735686 ns/op 296563 output-B/op 847045 B/op 2157 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 39 10043171 ns/op 296563 output-B/op 669558 B/op 2036 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 38 10248726 ns/op 296563 output-B/op 669561 B/op 2036 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 39 9968841 ns/op 296563 output-B/op 669573 B/op 2036 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 36 9571946 ns/op 296563 output-B/op 669566 B/op 2036 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 37 9362991 ns/op 296563 output-B/op 669563 B/op 2036 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 9435328 ns/op 303476 output-B/op 693681 B/op 2245 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 9672224 ns/op 303476 output-B/op 693692 B/op 2246 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 9707013 ns/op 303476 output-B/op 717329 B/op 2247 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 36 10517706 ns/op 303476 output-B/op 693678 B/op 2246 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 34 10047343 ns/op 303476 output-B/op 693680 B/op 2246 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 9545569 ns/op 303476 output-B/op 717330 B/op 2247 allocs/op
+BenchmarkIndicis/cli/release 7956 43947 ns/op 23283 B/op 60 allocs/op
+BenchmarkIndicis/cli/release 9013 41787 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/release 9064 42124 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/release 8865 44342 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/release 8415 42481 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/release 8746 47919 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 8602 47382 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 7033 43545 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 8511 46758 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 9128 46772 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 8392 42906 ns/op 23282 B/op 60 allocs/op
+BenchmarkIndicis/cli/releaze 8746 41707 ns/op 23282 B/op 60 allocs/op
+PASS
+ok github.com/jmylchreest/colophon/internal/build 8.940s

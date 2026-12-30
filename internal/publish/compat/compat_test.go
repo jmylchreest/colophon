@@ -23,6 +23,25 @@ func TestMatrix(t *testing.T) {
 	}
 }
 
+// Format 1 can prune native Opus files or publish the private WAV in their place.
+// Check the manifest an older publisher reads on both new and upgraded sites.
+func TestOpusManifestRejectsWAVOnlyWriter(t *testing.T) {
+	for _, previous := range []Compatibility{{}, {Format: 1, MinimumWriter: 1}, {Format: 2, MinimumWriter: 1}} {
+		site := SiteManifest{Compatibility: previous}
+		data, err := site.Next("dev").Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		deployed, err := Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if deployed.Allows(1) || !deployed.Allows(Current().Format) {
+			t.Errorf("unsafe writer minimum after upgrading %+v to %+v", previous, deployed.Compatibility)
+		}
+	}
+}
+
 func TestHistoryValidation(t *testing.T) {
 	const first = "formats:\n  - {format: 1, minimum_writer: 1, introduced: v0.0.50, reason: Initial}\n"
 	const next = "  - {format: 2, minimum_writer: 2, introduced: v0.0.51, reason: Change}\n"

@@ -18,12 +18,13 @@ type SpeechRequest struct {
 	Pronunciation []Pronunciation // provider-agnostic overrides; nil when none apply
 }
 
-// SpeechResult is generated audio. The bytes are raw mono 16-bit little-endian PCM at
-// SampleRate Hz; the caller wraps them in a container (WAV). MIME describes the raw bytes.
+// SpeechResult describes the actual provider response. Only raw PCM needs
+// an external sample rate. Compressed responses retain their containers.
 type SpeechResult struct {
 	Bytes      []byte
-	MIME       string // raw sample format, e.g. "audio/L16"
-	SampleRate int    // PCM sample rate in Hz
+	MIME       string
+	SampleRate int
+	Source     string
 }
 
 // SpeechGenerator turns text into spoken audio. Implementations are provider drivers
@@ -38,6 +39,8 @@ type SpeechSettings struct {
 	Driver            string
 	Model             string
 	Voice             string
+	Source            string
+	Output            string
 	OutputDir         string
 	PronunciationDict core.PronunciationDicts // per-language pronunciation dictionary refs ("" key = site default language)
 	BaseURL           string
@@ -95,6 +98,8 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 		Driver:            p.driver,
 		Model:             firstNonEmpty(g.Model, p.defaultModel),
 		Voice:             firstNonEmpty(g.Voice, p.defaultVoice),
+		Output:            speechFormat(g.Output),
+		Source:            speechFormat(g.Source),
 		OutputDir:         firstNonEmpty(g.OutputDir, DefaultOutputDir),
 		PronunciationDict: g.PronunciationDict,
 		Reuse:             strings.ToLower(strings.TrimSpace(g.Reuse)),
@@ -103,6 +108,9 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 		APIKey:            strings.TrimSpace(g.APIKey),
 		Concurrency:       g.Concurrency,
 		Transcript:        g.Transcript,
+	}
+	if err := s.resolveFormats(); err != nil {
+		return SpeechSettings{}, err
 	}
 	if s.Concurrency <= 0 {
 		s.Concurrency = defaultConcurrency(s.Driver)
@@ -122,20 +130,20 @@ func ResolveSpeech(g core.SpeechGen) (SpeechSettings, error) {
 }
 
 // NewSpeech constructs the speech generator for these settings. Both local
-// drivers receive narration on stdin. Piper writes a temporary WAV file and
-// colophon-speech writes WAV to stdout. Both must supply mono 16-bit PCM.
+// drivers receive narration on stdin. Piper writes a temporary WAV file.
+// colophon-speech writes one complete recording to stdout.
 func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
 	if s.Driver == driverCommand || s.Driver == driverPiper {
-		return localSpeech{piper: s.Driver == driverPiper}, nil
+		return localSpeech{piper: s.Driver == driverPiper, source: s.Source}, nil
 	}
 	if s.APIKey == "" {
 		return nil, fmt.Errorf("provider %q: no API key (set api_key or the provider's env var)", s.Provider)
 	}
 	switch s.Driver {
 	case driverMiniMax:
-		return &minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, retry: s.Retry}, nil
+		return &minimaxSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, retry: s.Retry, source: s.Source, output: s.Output}, nil
 	case driverElevenLabs:
-		return &elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator, retry: s.Retry}, nil
+		return &elevenLabsSpeech{endpoint: s.BaseURL + s.APIPath, apiKey: s.APIKey, locator: s.elevenLabsLocator, retry: s.Retry, source: s.Source, output: s.Output}, nil
 	default:
 		return nil, fmt.Errorf("unknown speech driver %q", s.Driver)
 	}
@@ -145,19 +153,24 @@ func NewSpeech(s SpeechSettings) (SpeechGenerator, error) {
 // This is the published, renderer-independent identity, so the audio URL is stable when the
 // provider/model/voice change and only moves when the text itself changes.
 func SpeechContentStem(label, text string, pronunciation []Pronunciation) string {
-	var extra map[string]string
-	if len(pronunciation) > 0 {
-		extra = map[string]string{"pron": pronunciationKey(pronunciation)}
-	}
-	return promptSlug(label) + "-" + CacheKey("", "", text, "", extra)
+	return SpeechStem("", "", "", label, text, pronunciation)
 }
 
 // SpeechStem is the pre-split single-hash cache name (content+render in one key). Retained so a
 // build can find and adopt audio cached by an older colophon during the move to content naming.
 func SpeechStem(provider, model, voice, label, text string, pronunciation []Pronunciation) string {
-	var extra map[string]string
+	return SpeechSourceStem(provider, model, voice, label, text, pronunciation, "")
+}
+
+// SpeechSourceStem distinguishes native Opus from a conversion by the same
+// renderer. An empty source preserves the original renderer key.
+func SpeechSourceStem(provider, model, voice, label, text string, pronunciation []Pronunciation, source string) string {
+	extra := map[string]string{}
 	if len(pronunciation) > 0 {
-		extra = map[string]string{"pron": pronunciationKey(pronunciation)}
+		extra["pron"] = pronunciationKey(pronunciation)
+	}
+	if source != "" {
+		extra["source"] = source
 	}
 	return promptSlug(label) + "-" + CacheKey(provider, model, text, voice, extra)
 }

@@ -48,25 +48,48 @@ func runLocal(ctx context.Context, name, input string, env []string, args ...str
 	return out, nil
 }
 
-type localSpeech struct{ piper bool }
+type localSpeech struct {
+	piper  bool
+	source string
+}
 
 func (g localSpeech) Generate(ctx context.Context, r SpeechRequest) (SpeechResult, error) {
 	text := applySayAliases(NormalizeSpeechPauses(r.Text, driverCommand, r.Model), r.Pronunciation)
+	// Piper and the original command contract supply a WAV, even when the
+	// caller wants its raw samples. Never interpret a command's stdout as
+	// headerless PCM because the sample rate would be unknown.
+	format := g.source
+	if format == "" || format == "raw" {
+		format = "wav"
+	}
 	var b []byte
 	var err error
 	if g.piper {
 		b, err = piperWAV(ctx, text, r.Model, r.Voice)
 	} else {
-		b, err = runLocal(ctx, "colophon-speech", text, []string{"COLOPHON_MODEL=" + r.Model, "COLOPHON_VOICE=" + r.Voice})
+		b, err = runLocal(ctx, "colophon-speech", text, []string{"COLOPHON_MODEL=" + r.Model, "COLOPHON_VOICE=" + r.Voice, "COLOPHON_SOURCE=" + format})
 	}
 	if err != nil {
 		return SpeechResult{}, err
 	}
-	pcm, rate, ch, ok := wav.PCM16(b)
-	if !ok || ch != 1 {
-		return SpeechResult{}, fmt.Errorf("expected a non-empty mono 16-bit PCM WAV from speech generator")
+	if !g.piper && format == "wav" && bytes.HasPrefix(b, []byte("OggS")) {
+		format = "ogg"
 	}
-	return SpeechResult{Bytes: pcm, SampleRate: rate, MIME: "audio/L16"}, nil
+	if err := ValidateSpeechAudio(format, b); err != nil {
+		return SpeechResult{}, fmt.Errorf("speech generator: %w", err)
+	}
+	result := SpeechResult{Source: format, MIME: SourceMIME(format), Bytes: b}
+	if format == "wav" {
+		pcm, rate, ch, _ := wav.PCM16(b)
+		result.SampleRate = rate
+		if g.source == "raw" {
+			if ch != 1 {
+				return SpeechResult{}, fmt.Errorf("raw speech requires mono WAV input")
+			}
+			result.Bytes, result.Source, result.MIME = pcm, "raw", SourceMIME("raw")
+		}
+	}
+	return result, nil
 }
 
 func piperWAV(ctx context.Context, text, model, voice string) (audio []byte, err error) {

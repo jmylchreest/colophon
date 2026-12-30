@@ -29,7 +29,8 @@ function attachSearch(federation) {
   // Use the same strategy to select a passage and to centre the visible text.
   const snippetStrategy = 'density';
   let reader = null;
-  let lib = null; // the reader module, also exposing highlight()/snippet()/countMatches()
+  let lib = null; // the reader module and its text-tools loader
+  const textTools = new Map();
   let hits = [];
   let active = -1;
 
@@ -153,12 +154,25 @@ function attachSearch(federation) {
         status = 'Search unavailable for ' + unavailable.join(', ') + '.';
         if (!results.length && unavailable.length < 1 + federation.sources.length) status = 'No results in available sources. ' + status;
       }
-      render(results, q, status);
+      const tools = await Promise.all(results.map(hit => toolsFor(hit.match ?? q)));
+      if (mine !== seq) return;
+      render(results, q, status, tools);
     } catch {
       if (mine === seq) render([], q, 'Search is unavailable.');
     } finally {
       if (mine === seq) pending = undefined;
     }
+  }
+
+  async function toolsFor(match) {
+    if (typeof lib.loadTextTools !== 'function') return lib;
+    const analyser = typeof match === 'object' && match?.analyser || 'simple-1';
+    if (!textTools.has(analyser)) {
+      const pending = lib.loadTextTools({analyser});
+      textTools.set(analyser, pending);
+      pending.catch(() => textTools.delete(analyser));
+    }
+    return textTools.get(analyser);
   }
 
   // appendSegments renders { text, mark } segments from the reader as text + <mark>, building DOM
@@ -175,7 +189,7 @@ function attachSearch(federation) {
     }
   }
 
-  function render(results, q, status = '') {
+  function render(results, q, status = '', tools = []) {
     list.textContent = '';
     hits = [];
     active = -1;
@@ -184,6 +198,7 @@ function attachSearch(federation) {
     empty.hidden = !message;
     empty.textContent = message;
     results.forEach((r, i) => {
+      const text = tools[i] ?? lib;
       const a = document.createElement('a');
       a.href = r.url;
       a.className = 'search-hit';
@@ -195,12 +210,12 @@ function attachSearch(federation) {
       const match = r.match ?? q;
       const title = document.createElement('span');
       title.className = 'search-hit-title';
-      appendSegments(title, lib.highlight(r.title || r.url, match));
+      appendSegments(title, text.highlight(r.title || r.url, match));
 
       const preview = r.text || r.excerpt || '';
       const ex = document.createElement('span');
       ex.className = 'search-hit-excerpt';
-      appendSegments(ex, lib.snippet(preview, match, {snippetStrategy}));
+      appendSegments(ex, text.snippet(preview, match, {snippetStrategy}));
 
       a.append(title, ex);
       if (federation) {
@@ -211,7 +226,7 @@ function attachSearch(federation) {
       }
 
       // Occurrence count, shown only when a result matches more than once.
-      const n = lib.countMatches(preview, match);
+      const n = text.countMatches(preview, match);
       if (n > 1) {
         const count = document.createElement('span');
         count.className = 'search-hit-count';

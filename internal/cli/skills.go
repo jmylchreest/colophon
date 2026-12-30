@@ -54,7 +54,7 @@ func (c *SkillsDetectCmd) Run() error {
 	}
 	detected := skills.Detect(home)
 	if len(detected) == 0 {
-		fmt.Println("No supported agent harness detected (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI).")
+		fmt.Println("No supported agent harness detected (Claude Code, Codex, opencode, Cursor, Copilot, Gemini CLI, Antigravity).")
 		fmt.Println("Run `colophon skills install --dir <path>` or `--all` to install anyway.")
 		return nil
 	}
@@ -66,7 +66,7 @@ func (c *SkillsDetectCmd) Run() error {
 
 // SkillsInstallCmd installs/updates the embedded skills.
 type SkillsInstallCmd struct {
-	Harness []string `help:"Install only for these harness ids (claude,codex,opencode,cursor,copilot,gemini)"`
+	Harness []string `help:"Install only for these harness ids (claude,codex,opencode,cursor,copilot,gemini,antigravity)"`
 	Dir     string   `help:"Install into a specific directory instead of detected harnesses"`
 	All     bool     `help:"Install for every supported harness, detected or not"`
 	Claude  string   `help:"How to install for Claude Code: ask|marketplace|files|skip" default:"ask" enum:"ask,marketplace,files,skip"`
@@ -95,7 +95,7 @@ func (c *SkillsInstallCmd) Run() error {
 		if targetIsClaude(t) && c.handleClaude(home, t) {
 			continue // marketplace/skip/already-installed — nothing to copy
 		}
-		actions, err := skills.Install(t.Dir, version, emb, c.Force, c.DryRun)
+		actions, err := t.Install(version, emb, c.Force, c.DryRun)
 		if err != nil {
 			return err
 		}
@@ -175,7 +175,7 @@ func printClaudeMarketplace(t skills.Target) {
 
 // SkillsUninstallCmd removes colophon-managed skills.
 type SkillsUninstallCmd struct {
-	Harness []string `help:"Uninstall only for these harness ids"`
+	Harness []string `help:"Uninstall only from directories specific to these harness ids, keeping shared skills"`
 	Dir     string   `help:"Uninstall from a specific directory"`
 	All     bool     `help:"Consider every supported harness, detected or not"`
 	Force   bool     `help:"Also remove locally-modified or unmanaged skills"`
@@ -196,6 +196,10 @@ func (c *SkillsUninstallCmd) Run() error {
 		return nil
 	}
 	for _, t := range targets {
+		if len(c.Harness) > 0 && !c.All && t.Shared {
+			fmt.Printf("%s is shared by multiple tools. Skipping it. To remove skills for all of them, use --dir ~/.agents/skills.\n\n", t.Dir)
+			continue
+		}
 		actions, err := skills.Uninstall(t.Dir, emb, c.Force, c.DryRun)
 		if err != nil {
 			return err

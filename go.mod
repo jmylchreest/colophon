@@ -16,9 +16,21 @@ require (
 	lukechampine.com/blake3 v1.5.3
 )
 
-require github.com/jmylchreest/indicis/go v0.0.5
+require (
+	github.com/gen2brain/mp3 v0.1.2
+	github.com/jmylchreest/indicis/embed/go v0.3.1
+	github.com/jmylchreest/indicis/go v0.3.1
+	github.com/pion/opus v0.2.0
+)
 
-require github.com/stretchr/testify v1.12.1 // indirect
+require (
+	github.com/ebitengine/purego v0.10.2 // indirect
+	github.com/jmylchreest/indicis-go/lib/darwin_amd64 v0.3.1 // indirect
+	github.com/jmylchreest/indicis-go/lib/darwin_arm64 v0.3.1 // indirect
+	github.com/jmylchreest/indicis-go/lib/linux_amd64 v0.3.1 // indirect
+	github.com/jmylchreest/indicis-go/lib/linux_arm64 v0.3.1 // indirect
+	github.com/jmylchreest/indicis-go/lib/windows_amd64 v0.3.1 // indirect
+)
 
 require (
 	dario.cat/mergo v1.0.2 // indirect

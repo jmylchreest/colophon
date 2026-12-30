@@ -29,7 +29,7 @@ jobs:
 
       - name: Extract version
         id: version
-        uses: jmylchreest/gha-extract-git-version@v1
+        uses: jmylchreest/gha-extract-git-version@4dd16f8fe33387e385fc272b89a5ba122bcf0be0
 
       - name: Check if build should be skipped
         id: skip
@@ -200,12 +200,13 @@ jobs:
           done
 
   aur:
-    name: Arch User Repository
     needs: [prepare, release]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.prepare.outputs.is_release == 'true'
+    if: needs.prepare.outputs.is_release == 'true'
+    permissions:
+      contents: write
     uses: ./.github/workflows/aur.yml
     with:
-      tag: ${{ github.ref_name }}
+      release-tag: ${{ github.ref_name }}
     secrets:
       AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
       AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
