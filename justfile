@@ -20,6 +20,36 @@ build:
 test:
     go test -race ./...
 
+# Compare the published static plans with historical baselines.
+bench-indicis:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CGO_ENABLED=0 GOWORK=off
+    task_cache="${HOME}/.cache/codex/colophon-bench-indicis"
+    mkdir -p "$task_cache"
+    scratch=$(mktemp -d "$task_cache/run.XXXXXX")
+    trap 'rm -rf "$scratch"' EXIT
+    mkdir -p "$scratch/tmp"
+    export TMPDIR="$scratch/tmp"
+    cp go.mod go.sum "$scratch/"
+    modfile="$scratch/go.mod"
+    command -v node >/dev/null || { echo "Node is required to check browser rankings" >&2; exit 1; }
+    selected=$(go list -modfile="$modfile" -m -f '{{{{.Version}}' github.com/jmylchreest/indicis/go)
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    result="benchmarks/indicis/$selected-$stamp.txt"
+    mkdir -p benchmarks/indicis
+    {
+        echo "indicis: $selected"
+        echo "colophon: $(git rev-parse HEAD)"
+        echo "go: $(go env GOVERSION)"
+        echo "cgo: 0"
+        go test -modfile="$modfile" -run '^TestIndicisRanking$' -count=1 ./internal/build
+        go test -modfile="$modfile" -run '^$' -bench '^(BenchmarkIndicis|BenchmarkIndicisV3|BenchmarkIndicisOpen)$' -benchmem -count=6 -benchtime=300ms -cpu=1 ./internal/build
+    } | awk '{$1=$1; print}' | tee "$scratch/result"
+    grep -q '^BenchmarkIndicis/' "$scratch/result"
+    (set -C; cat "$scratch/result" > "$result")
+    echo "Saved $result"
+
 # run JavaScript search parity and browser rendering tests
 test-js:
     node --test internal/build/assets/search*.test.mjs
@@ -97,3 +127,27 @@ release:
     echo "Pushing main and $latest to origin…"
     git push origin main
     git push origin "$latest"
+
+# Compare the pinned static plans on sections and whole pages.
+relevance:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CGO_ENABLED=0 GOWORK=off COLOPHON_RELEVANCE=1
+    mkdir -p "$HOME/.cache/codex"
+    scratch=$(mktemp -d "$HOME/.cache/codex/colophon-relevance.XXXXXX")
+    trap 'rm -rf "$scratch"' EXIT
+    export TMPDIR="$scratch"
+    result="benchmarks/indicis/relevance/$(go list -m -f '{{{{.Version}}' github.com/jmylchreest/indicis/go)-$(date -u +%Y%m%dT%H%M%SZ).tsv"
+    {
+      echo "# Colophon $(git rev-parse HEAD)"
+      echo "# $(go version), Node $(node --version)"
+      for pages in '' 1; do
+        for check in '' 1; do
+          echo "# whole_pages=${pages:-0} additional_queries=${check:-0}"
+          COLOPHON_PAGES=$pages COLOPHON_CHECK=$check go test -v -count=1 -run '^(TestRelevanceScores|TestSearchRelevance|TestSearchV3Strategies)$' ./internal/build | tee "$scratch/run" | grep -v '^query' >&2
+          awk '/search_relevance_test.go:/{print "# " substr($0,index($0,": ")+2)} /^(kind|query|mean|strategy|bm25|fields-|rrf-|weighted-rrf|sum-|max-|fusion-|dual-|pages-)/' "$scratch/run"
+        done
+      done
+    } > "$scratch/result"
+    (set -C; cat "$scratch/result" > "$result")
+    echo "Saved $result"

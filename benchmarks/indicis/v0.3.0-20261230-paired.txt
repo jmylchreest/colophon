@@ -1,0 +1,64 @@
+indicis: v0.3.0
+colophon: 4cf9c16 (working tree)
+go: go1.27.5-X:nodwarf5
+cgo: 0
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 9 21302454 ns/op 4102954 B/op 3053 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 15 13343738 ns/op 308757 output-B/op 756632 B/op 2021 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 391 574405 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/production-sections 14 15171183 ns/op 313510 output-B/op 809615 B/op 2248 allocs/op
+BenchmarkIndicisV3/warmQuery/production-sections 261 798296 ns/op 72018 B/op 301 allocs/op
+BenchmarkIndicisV3/publish/production-pages 12 17710750 ns/op 314955 output-B/op 754593 B/op 1826 allocs/op
+BenchmarkIndicisV3/warmQuery/production-pages 333 651335 ns/op 67384 B/op 249 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 12 15666299 ns/op 3470332 B/op 2602 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 18 11586557 ns/op 308757 output-B/op 746460 B/op 2020 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 494 575767 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/production-sections 13 15059073 ns/op 313510 output-B/op 816116 B/op 2248 allocs/op
+BenchmarkIndicisV3/warmQuery/production-sections 284 718339 ns/op 72017 B/op 301 allocs/op
+BenchmarkIndicisV3/publish/production-pages 12 16963129 ns/op 314955 output-B/op 754590 B/op 1826 allocs/op
+BenchmarkIndicisV3/warmQuery/production-pages 286 684265 ns/op 67385 B/op 249 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 8 22530660 ns/op 4419199 B/op 3277 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 15 13567201 ns/op 308757 output-B/op 756651 B/op 2021 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 435 507257 ns/op 71175 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/production-sections 14 15610853 ns/op 313510 output-B/op 810010 B/op 2249 allocs/op
+BenchmarkIndicisV3/warmQuery/production-sections 255 814996 ns/op 72019 B/op 301 allocs/op
+BenchmarkIndicisV3/publish/production-pages 13 17225324 ns/op 314955 output-B/op 748822 B/op 1825 allocs/op
+BenchmarkIndicisV3/warmQuery/production-pages 336 604232 ns/op 67384 B/op 249 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 10 18142057 ns/op 3849717 B/op 2870 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 16 12790116 ns/op 308757 output-B/op 752823 B/op 2021 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 408 528029 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/production-sections 16 16227216 ns/op 313510 output-B/op 799302 B/op 2248 allocs/op
+BenchmarkIndicisV3/warmQuery/production-sections 316 696882 ns/op 72018 B/op 301 allocs/op
+BenchmarkIndicisV3/publish/production-pages 12 16801209 ns/op 314955 output-B/op 755084 B/op 1827 allocs/op
+BenchmarkIndicisV3/warmQuery/production-pages 350 624854 ns/op 67386 B/op 249 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 7 25995881 ns/op 4825854 B/op 3567 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 14 15514118 ns/op 308757 output-B/op 761050 B/op 2022 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 374 574765 ns/op 71163 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/production-sections 10 18782234 ns/op 313510 output-B/op 844154 B/op 2250 allocs/op
+BenchmarkIndicisV3/warmQuery/production-sections 214 939106 ns/op 72019 B/op 301 allocs/op
+BenchmarkIndicisV3/publish/production-pages 9 22733953 ns/op 314955 output-B/op 779535 B/op 1826 allocs/op
+BenchmarkIndicisV3/warmQuery/production-pages 330 666171 ns/op 67384 B/op 249 allocs/op
+PASS

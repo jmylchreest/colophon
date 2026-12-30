@@ -3,11 +3,12 @@ package build
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
+	assets "github.com/jmylchreest/indicis/embed/go"
 	"github.com/jmylchreest/indicis/go/search"
-	"github.com/jmylchreest/indicis/go/search/browser"
 
 	"github.com/jmylchreest/colophon/internal/core"
 )
@@ -149,11 +150,46 @@ func TestPublishSearchDiscovery(t *testing.T) {
 			}
 			js := string(files["search-ui.js"])
 			if tc.federation {
-				if !bytes.Equal(files["search-reader.js"], browser.Bytes()) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
+				if !bytes.Equal(files["search-reader.js"], []byte(assets.Standalone()["search.js"])) || !strings.Contains(js, `"discover":"https://manual.example/app/"`) || !strings.Contains(js, remote.URL) || strings.Contains(js, "<guides>") {
 					t.Error("unexpected federation bootstrap or missing local reader")
 				}
 			} else if files["search-reader.js"] != nil || !strings.Contains(js, "attachSearch(null)") {
 				t.Error("unexpected single-site assets")
+			}
+		})
+	}
+}
+
+func TestSnapshotPlans(t *testing.T) {
+	pageDoc := search.Doc{ID: "post", Title: "Build · Notes", Body: "preview"}
+	section := search.Doc{ID: "manual:guide#publish", Title: "Guide · Publish", Body: "preview"}
+	for _, tc := range []struct {
+		name   string
+		docs   []search.Doc
+		fusion string
+	}{
+		{"pages", []search.Doc{pageDoc}, search.Sum},
+		{"manual", []search.Doc{section}, search.RRF},
+		{"mixed", []search.Doc{pageDoc, section}, search.RRF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			collection, _ := snapshotPlan(tc.docs)
+			if plan := collection.Plans["default"]; plan.Fusion != tc.fusion || len(plan.Engines) != 2 {
+				t.Fatalf("plan = %+v", plan)
+			}
+			if tc.name == "mixed" && collection.Engines["page"].Fields[0].Text["post"] != pageDoc.Title {
+				t.Fatal("ordinary title was split")
+			}
+			idx, err := newCLIIndex(tc.docs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer idx.Close()
+			if hits, err := idx.Search("previow", 10); err != nil || len(hits) != len(tc.docs) {
+				t.Fatalf("typo results: %v, %v", hits, err)
+			}
+			if _, err := idx.Search(strings.Repeat("a", 4097), 10); !errors.Is(err, search.ErrLimit) {
+				t.Fatalf("oversized query: %v", err)
 			}
 		})
 	}

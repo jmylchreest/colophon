@@ -33,11 +33,15 @@ func (c *SearchCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	defer ix.Close()
 	limit := c.Limit
 	if limit <= 0 {
 		limit = 20
 	}
-	results := ix.Search(c.Query, limit)
+	results, err := ix.Search(c.Query, limit)
+	if err != nil {
+		return err
+	}
 	if c.JSON {
 		return writeJSON(results)
 	}

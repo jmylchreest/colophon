@@ -1,0 +1,125 @@
+indicis: v0.0.11-0.20261222230829-350c07b861e8
+colophon: 4cf9c1696a94e27c682b5144679aacbbbfb5e924
+go: go1.27.5-X:nodwarf5
+cgo: 0
+ok github.com/jmylchreest/colophon/internal/build 0.244s
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/publish/fuzzy=false 31 10636875 ns/op 296563 output-B/op 961613 B/op 2242 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 36 9736614 ns/op 296563 output-B/op 669578 B/op 2030 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 33 9624270 ns/op 296563 output-B/op 669569 B/op 2030 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 38 9584297 ns/op 296563 output-B/op 693217 B/op 2031 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 37 9469356 ns/op 296563 output-B/op 669570 B/op 2030 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 38 10164453 ns/op 296563 output-B/op 669567 B/op 2030 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 33 11333680 ns/op 303476 output-B/op 693687 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 36 9926862 ns/op 303476 output-B/op 693683 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 34 9683694 ns/op 303476 output-B/op 720108 B/op 2240 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 9858420 ns/op 303476 output-B/op 693682 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 33 10842602 ns/op 303476 output-B/op 693688 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 38 10103917 ns/op 303476 output-B/op 693682 B/op 2239 allocs/op
+BenchmarkIndicis/buildAndQuery 42 8595718 ns/op 691650 B/op 2200 allocs/op
+BenchmarkIndicis/buildAndQuery 43 8657052 ns/op 691124 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 44 9035404 ns/op 691122 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 43 8574319 ns/op 691124 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 34 10274467 ns/op 691125 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 32 10621080 ns/op 691131 B/op 2192 allocs/op
+BenchmarkIndicis/cli/release 6766 50760 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 7646 52713 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 7600 48059 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 7898 50191 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 7558 60661 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 7981 48051 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 6954 50426 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 6391 53374 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7860 49553 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7654 45688 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 8294 45471 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 8552 43598 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicisV3/publish/bm25 34 9924603 ns/op 303311 output-B/op 682110 B/op 1736 allocs/op
+BenchmarkIndicisV3/publish/bm25 37 9744576 ns/op 303311 output-B/op 654924 B/op 1727 allocs/op
+BenchmarkIndicisV3/publish/bm25 36 10526426 ns/op 303311 output-B/op 654919 B/op 1727 allocs/op
+BenchmarkIndicisV3/publish/bm25 36 10103764 ns/op 303311 output-B/op 654923 B/op 1727 allocs/op
+BenchmarkIndicisV3/publish/bm25 32 9912325 ns/op 303311 output-B/op 683002 B/op 1728 allocs/op
+BenchmarkIndicisV3/publish/bm25 36 10126072 ns/op 303311 output-B/op 679883 B/op 1728 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1682 215957 ns/op 58870 B/op 188 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1748 219629 ns/op 58871 B/op 188 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1554 235501 ns/op 58871 B/op 188 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1659 216033 ns/op 58871 B/op 188 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1692 217562 ns/op 58871 B/op 188 allocs/op
+BenchmarkIndicisV3/warmQuery/bm25 1590 225192 ns/op 58871 B/op 188 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 34 10555367 ns/op 308757 output-B/op 722454 B/op 2020 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 33 10672108 ns/op 308757 output-B/op 695480 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 33 11608562 ns/op 308757 output-B/op 723076 B/op 2019 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 34 10863189 ns/op 308757 output-B/op 695485 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 34 11021994 ns/op 308757 output-B/op 695485 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 27 11287598 ns/op 308757 output-B/op 695482 B/op 2018 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 685 459098 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 823 500564 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 816 452903 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 849 437818 ns/op 71641 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 752 465877 ns/op 71641 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 896 425458 ns/op 71641 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 33 10557187 ns/op 308757 output-B/op 723220 B/op 2019 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 34 11179580 ns/op 308757 output-B/op 695485 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 28 12341211 ns/op 308757 output-B/op 695486 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 31 12308834 ns/op 308757 output-B/op 695486 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 31 12573079 ns/op 308757 output-B/op 695486 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-3-2-1 28 12115308 ns/op 308757 output-B/op 695486 B/op 2018 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 624 552597 ns/op 71643 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 711 522096 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 640 514287 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 652 513673 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 763 540914 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-3-2-1 602 563111 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 33 10396390 ns/op 308757 output-B/op 723220 B/op 2019 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 34 10519995 ns/op 308757 output-B/op 695485 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 33 10973408 ns/op 308757 output-B/op 695480 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 27 12580256 ns/op 308757 output-B/op 729209 B/op 2019 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 32 12118894 ns/op 308757 output-B/op 695486 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-5-3-1 26 13011060 ns/op 308757 output-B/op 730501 B/op 2019 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 837 429319 ns/op 71641 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 819 456680 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 856 477085 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 818 457746 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 763 478459 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-5-3-1 798 447789 ns/op 71642 B/op 300 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 33 10526127 ns/op 307058 output-B/op 713063 B/op 1876 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 33 10654915 ns/op 307058 output-B/op 685337 B/op 1875 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 33 10840915 ns/op 307058 output-B/op 712932 B/op 1876 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 36 10667554 ns/op 307058 output-B/op 685337 B/op 1875 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 33 10459990 ns/op 307058 output-B/op 712932 B/op 1876 allocs/op
+BenchmarkIndicisV3/publish/fields-4-1 32 10605878 ns/op 307058 output-B/op 685337 B/op 1875 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 680 454079 ns/op 66937 B/op 258 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 780 444538 ns/op 66937 B/op 258 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 864 365801 ns/op 66936 B/op 258 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 1029 344615 ns/op 66936 B/op 258 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 1038 349744 ns/op 66936 B/op 258 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-1 958 373548 ns/op 66936 B/op 258 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 26 12292612 ns/op 315742 output-B/op 747692 B/op 2059 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 26 12360644 ns/op 315742 output-B/op 712524 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 28 13304867 ns/op 315742 output-B/op 712390 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 22 14040344 ns/op 315742 output-B/op 712394 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 25 14449754 ns/op 315742 output-B/op 712392 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/rrf-fields-bm25 24 14838053 ns/op 315742 output-B/op 712382 B/op 2057 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 544 733755 ns/op 77146 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 340 904747 ns/op 77146 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 513 896192 ns/op 77146 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 470 746669 ns/op 77145 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 477 737427 ns/op 77145 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/rrf-fields-bm25 526 637837 ns/op 77146 B/op 333 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 27 12336930 ns/op 315771 output-B/op 746193 B/op 2058 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 30 12926776 ns/op 315771 output-B/op 712418 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 19 15904037 ns/op 315771 output-B/op 760445 B/op 2059 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 28 12329987 ns/op 315771 output-B/op 712428 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 28 12769324 ns/op 315771 output-B/op 712428 B/op 2057 allocs/op
+BenchmarkIndicisV3/publish/weighted-rrf-fields-2-bm25-1 28 13736717 ns/op 315771 output-B/op 712428 B/op 2057 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 519 683228 ns/op 77691 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 567 663580 ns/op 77690 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 454 788773 ns/op 77691 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 609 636517 ns/op 77691 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 568 637292 ns/op 77690 B/op 333 allocs/op
+BenchmarkIndicisV3/warmQuery/weighted-rrf-fields-2-bm25-1 578 675709 ns/op 77690 B/op 333 allocs/op
+PASS
+ok github.com/jmylchreest/colophon/internal/build 42.097s
