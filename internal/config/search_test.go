@@ -37,3 +37,63 @@ func TestRemoteSearchSources(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectInvalidSearchTuning(t *testing.T) {
+	for _, bad := range []string{
+		"ranking: {profile: bogus}",
+		"ranking: {pages: {engine: bogus}}",
+		"ranking: {pages: {k1: -1}}",
+		"ranking: {manual: {b: 1.2}}",
+		"ranking: {pages: {weights: {heading: 2}}}",
+		"ranking: {manual: {weights: {title: 0}}}",
+		"ranking: {pages: {engine: bm25, weights: {title: 2}}}",
+		"ranking: {manual: {fusion: sum, engines: [{engine: fields}]}}",
+		"ranking: {manual: {fusion: weighted-rrf, fusion_weights: [1]}}",
+		"ranking: {pages: {engine: fields, engines: [{engine: bm25}]}}",
+		"ranking: {pages: {wieghts: {title: 4}}}",
+		"storage: {format: unknown}",
+		"storage: {inline_bytes: -1}",
+		"storage: {format: paged, inline_bytes: 100}",
+		"snippets: {strategy: bogus}",
+	} {
+		_, err := Load(writeProject(t, "sites:\n  - id: test\n    search:\n      mode: lexical\n      "+bad+"\n", ""))
+		if err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+func TestLoadSearchTuning(t *testing.T) {
+	cfg, err := Load(writeProject(t, `sites:
+  - id: journal
+    search:
+      mode: lexical
+      ranking:
+        profile: auto
+        pages: {engine: fields, weights: {title: 7}, k1: 1.7, b: 0}
+        manual:
+          fusion: weighted-rrf
+          fusion_weights: [2, 1]
+          engines:
+            - weights: {title: 6}
+            - engine: bm25f
+              weights: {heading: 8}
+      storage: {format: compact, inline_bytes: 4096, passages: false}
+      snippets: {strategy: coverage}
+`, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Sites[0].Search
+	pages, err := s.Ranking.Resolve(false)
+	if err != nil || pages.B != 0 || pages.K1 != 1.7 || pages.Engines[0].Engine != "fields" || pages.Engines[0].Weights["title"] != 7 || pages.Engines[0].Weights["body"] != 1 {
+		t.Fatal(pages, err)
+	}
+	manual, err := s.Ranking.Resolve(true)
+	if err != nil || manual.Fusion != "weighted-rrf" || manual.FusionWeights[0] != 2 || manual.Engines[0].Weights["title"] != 6 || manual.Engines[1].Weights["heading"] != 8 || manual.Engines[1].Engine != "bm25f" {
+		t.Fatal(manual, err)
+	}
+	if s.Storage.InlineBytes != 4096 || s.Storage.Passages == nil || *s.Storage.Passages || s.Snippets.Strategy != "coverage" {
+		t.Fatalf("%+v", s)
+	}
+}

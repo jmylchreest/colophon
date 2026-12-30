@@ -122,9 +122,13 @@ func (o *SlidesOverride) Apply(base SlidesConfig) SlidesConfig {
 //	  mode: lexical     # off (default) | lexical    [semantic reserved]
 //	  fuzzy: true       # typo-tolerant matching (trigram + Levenshtein); larger index
 type SearchConfig struct {
-	Mode    string         `yaml:"mode,omitempty"`
-	Fuzzy   bool           `yaml:"fuzzy,omitempty"`
-	Sources []SearchSource `yaml:"sources,omitempty"`
+	Ranking  SearchRanking  `yaml:"ranking,omitempty"`
+	Storage  SearchStorage  `yaml:"storage,omitempty"`
+	Snippets SearchSnippets `yaml:"snippets,omitempty"`
+	Unknown  map[string]any `yaml:",remain" json:"-"`
+	Mode     string         `yaml:"mode,omitempty"`
+	Fuzzy    bool           `yaml:"fuzzy,omitempty"`
+	Sources  []SearchSource `yaml:"sources,omitempty"`
 }
 
 // SearchSource identifies a separately published visitor index and the site that owns its hits.

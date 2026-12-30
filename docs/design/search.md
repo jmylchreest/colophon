@@ -1,6 +1,6 @@
 # Design: static search
 
-> Colophon builds public search with [Indicis static v3](https://github.com/jmylchreest/indicis/tree/v0.3.1/go/search).
+> Colophon builds public search with [Indicis static v3](https://github.com/jmylchreest/indicis/tree/v0.3.2/go/search).
 > Earlier Colophon search releases remain available through their existing Go module tags.
 > The v3 collection shares document metadata and projections while retaining the static v1 shard and card formats.
 
@@ -30,15 +30,17 @@ search and history indexes are separate Indicis APIs.
 
 | Surface | Index and ranking |
 |---|---|
-| Public site | The v3 scoring plan depends on whether the site contains manual sections. The site can enable a trigram index for typos. |
+| Public site | The default scoring plan depends on whether the site contains manual sections. The site can enable a trigram index for typos. |
 | Manual | Each release has its own index of sections. The site index includes the latest release. |
 | Federated widget | Each source ranks independently. The widget takes each source’s first hit in configuration order, then each second hit, and so on. |
 | `colophon search` | Each invocation builds an in-memory index with typo matching enabled. A version filter restricts the corpus to one manual release. |
 | Persona exemplars | A separate Go scorer uses its own tokenization and BM25 with k1 = 1.5 and b = 0.75. With no topic terms it prefers newer documents. |
 
-Each snapshot uses the simple analyser. For whole pages the default plan adds
-full-document BM25 to the best matching field, with title weight 2 and body
-weight 1. Both engines use k1 = 2.4 and b = 0.75.
+[Site search settings](../site-search.md#tune-ranking) override the default plans per site.
+Each snapshot uses the simple analyser. By default, whole pages use BM25F to combine
+term frequencies across title and body with weights 4 and 1. The engine
+uses k1 = 2.4 and b = 0.75. Deploy the matching Indicis 0.3.2 reader with
+the snapshot so it recognises the scoring mode.
 
 A site containing manual sections and each versioned manual use reciprocal
 rank fusion. One engine favours page titles and the other favours headings.
@@ -47,9 +49,9 @@ Their weights for page title, heading, body and full display title are
 allows terms from the page and section to match together. Both engines reuse
 the same four stored projections. Non-manual titles stay intact.
 
-Indicis 0.3.0 adds [paged v4 snapshots](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-pages.md)
-for large single-engine BM25 publications. Colophon uses compact v3 because
-both plans need fusion. The default 64 KiB per-column threshold keeps small
+Indicis 0.3.2 supports streamed v5 collections with fusion. Compact v3
+keeps the measured snapshots smaller and supports both ranking plans.
+The default 64 KiB per-column threshold keeps small
 metadata columns inline. Larger ones use separate objects.
 
 Colophon defines field preferences and expected results in the
@@ -61,14 +63,15 @@ compare v3 BM25, field weights and fusion plans on the corpus.
 
 The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with
 `github.com/jmylchreest/indicis/embed/go` at the same module version and cgo
-disabled. The builder calls `search.BuildCompact`, then uses
+disabled. The builder calls `search.BuildCompact` by default or
+`search.BuildPagedCollection` for paged v5, then uses
 `assets.FromManifests(engines.All, manifest)` to publish only matching browser
 modules. The federated widget keeps Indicis’s standalone bundle so remote
 collections can load independently. Indicis loads its bundled native library
 from a temporary directory.
 
 Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
-Indicis builds the index and ranks queries. The [v3 specification](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md)
+Indicis builds the index and ranks queries. The [v3 specification](https://github.com/jmylchreest/indicis/blob/v0.3.2/docs/static-v3.md)
 defines the collection manifest and metadata columns. The browser loads only
 the shards it needs and fetches result cards after ranking.
 
@@ -98,18 +101,18 @@ to rerun the corpus comparison and keep its output with the benchmarks.
 
 ### Engine API
 
-The site builder passes `[]search.Doc` to `search.BuildCompact` with one
+By default, the site builder passes `[]search.Doc` to `search.BuildCompact` with one
 `search.Collection`. A writer with `Put(name string, data []byte) error`
 routes files to the selected publisher. Colophon publishes reader assets before
 the v3 manifest so a deployment can switch formats without racing the new reader.
-The CLI opens the in-memory objects through `search.OpenBudgetedSource`,
-calls `Reader.Search` and releases the snapshot with `Reader.Close`. A zero
-cache budget avoids retaining decoded objects after the single query.
+The CLI calls `search.QueryCompact` with the same plan and typo matching
+enabled. Indicis builds, queries and releases the private snapshot in one
+call, avoiding a copy of every encoded object into a Go map.
 Use `search.OpenLazyManifest` to query a named deployment on disk.
 
 ## The analyzer (the contract)
 
-The v3 `simple` analyser preserves the [simple-1 behaviour](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-format.md#the-analyser-simple-1).
+The v3 `simple` analyser preserves the [simple-1 behaviour](https://github.com/jmylchreest/indicis/blob/v0.3.2/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -357,7 +360,7 @@ MiniLM stays the higher-quality opt-in fallback.
 The last standalone release remains available with
 `go get github.com/jmylchreest/colophon/search@v0.0.40`.
 New integrations should use the
-[Indicis v3 static search guide](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md).
+[Indicis v3 static search guide](https://github.com/jmylchreest/indicis/blob/v0.3.2/docs/static-v3.md).
 Go callers migrating custom code should use `Analyse`, `Analyser` and
 `SimpleAnalyserID`. Colophon’s public site uses the v3 compact collection format.
 

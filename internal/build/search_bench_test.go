@@ -2,6 +2,7 @@ package build
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -48,7 +49,15 @@ func BenchmarkIndicis(b *testing.B) {
 	// The CLI builds a fresh index for each invocation, even for a single hit.
 	b.Run("buildAndQuery", func(b *testing.B) {
 		for b.Loop() {
-			idx, err := newCLIIndex(docs)
+			hits, err := queryCLI(docs, "rollback page0042", 20)
+			if err != nil || len(hits) != 20 || hits[0].ID != docs[42].ID {
+				b.Fatal("expected the matching page to rank first")
+			}
+		}
+	})
+	b.Run("previousBuildAndQuery", func(b *testing.B) {
+		for b.Loop() {
+			idx, err := openMemorySnapshot(docs)
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -59,8 +68,8 @@ func BenchmarkIndicis(b *testing.B) {
 			}
 		}
 	})
-	b.Run("cli", func(b *testing.B) {
-		idx, err := newCLIIndex(docs)
+	b.Run("reusedReader", func(b *testing.B) {
+		idx, err := openMemorySnapshot(docs)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -170,4 +179,24 @@ func BenchmarkIndicisOpen(b *testing.B) {
 			}
 		})
 	}
+}
+
+// Retain the previous path to benchmark repeated queries on a single snapshot.
+func openMemorySnapshot(docs []search.Doc) (*search.Reader, error) {
+	files := snapshotFiles{}
+	if _, err := buildSnapshot(docs, files, search.BuildOptions{Fuzzy: true}); err != nil {
+		return nil, err
+	}
+	return search.OpenBudgetedSource(files.load, "manifest.json", 0)
+}
+
+type snapshotFiles map[string][]byte
+
+func (f snapshotFiles) Put(name string, data []byte) error { f[name] = data; return nil }
+func (f snapshotFiles) load(name string) ([]byte, error) {
+	data, ok := f[name]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return data, nil
 }

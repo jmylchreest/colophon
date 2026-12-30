@@ -1,0 +1,24 @@
+indicis: v0.3.2
+go: go1.26.12
+cgo: 0
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/buildAndQuery 48 12810423 ns/op 332732 B/op 168 allocs/op
+BenchmarkIndicis/buildAndQuery 43 11925646 ns/op 318740 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 50 11104512 ns/op 318729 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 60 11832889 ns/op 318733 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 52 11445345 ns/op 318731 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 58 11756667 ns/op 318731 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 50 11633156 ns/op 318729 B/op 167 allocs/op
+BenchmarkIndicis/buildAndQuery 56 11855115 ns/op 318731 B/op 167 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 49 12858643 ns/op 658666 B/op 1196 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 51 14735147 ns/op 657909 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 37 16204166 ns/op 657915 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 36 16682687 ns/op 657910 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 39 15070520 ns/op 657914 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 54 12531037 ns/op 657909 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 49 14150689 ns/op 657919 B/op 1184 allocs/op
+BenchmarkIndicis/previousBuildAndQuery 49 13921068 ns/op 657921 B/op 1184 allocs/op
+PASS
