@@ -116,6 +116,12 @@ different canonical URL stay out of the sitemap. If a date only controls
 the order of your guides, `seo.omit_dates: true` leaves it out of JSON-LD,
 Open Graph and the sitemap. It still controls sorting and feeds.
 
+## Versioned manuals
+
+Each manual edition keeps its own canonical URL and sitemap entry, even when two editions share a chapter. Colophon includes the edition in the page title, search description and social previews so readers can identify the version before opening a link. The structured data also includes a `version` field.
+
+For example, a chapter called “Installation” in the Guide site's v1.2 manual has the browser title “Installation · v1.2 · Guide”. Its description starts with “Guide (v1.2) · ” followed by the chapter description or, if absent, the chapter title. The heading on the page stays “Installation”.
+
 ## Missing pages
 
 Add `404.html` to the root of your theme to build a custom error page.
