@@ -13,6 +13,9 @@ import (
 // ValidateSearchSources also runs after environment overrides, since an environment
 // can change the local label shown next to results.
 func ValidateSearchSources(site core.Site) error {
+	if err := site.Search.ValidateTuning(); err != nil {
+		return &core.ValidationError{Field: "sites." + site.ID + ".search", Msg: err.Error()}
+	}
 	if len(site.Search.Sources) == 0 {
 		return nil
 	}

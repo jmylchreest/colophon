@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -44,7 +46,7 @@ func writeSearchDocuments(write func(string, []byte) error, pages []page, manual
 	docs := append(pagesToSearchDocs(pages, basePath), manual...)
 	manifestName := searchManifestName(site.ID, env)
 	indexWriter := manifestLastWriter{write: write, manifest: manifestName}
-	man, err := buildSnapshot(docs, &indexWriter, publicSearchOptions(manifestName, site.Search.FuzzyEnabled()))
+	man, err := publishSnapshot(docs, &indexWriter, manifestName, site.Search)
 	if err != nil {
 		return err
 	}
@@ -90,51 +92,100 @@ func (w *manifestLastWriter) publishManifest() error {
 	return w.write(searchBase+"/"+w.manifest, w.data)
 }
 
-// Keep the CLI and every published release on the same static scoring plan.
-func buildSnapshot(docs []search.Doc, dst search.Writer, opts search.BuildOptions) (*search.Manifest, error) {
-	collection, params := snapshotPlan(docs)
-	opts.BM25 = params
-	return search.BuildCompact(docs, dst, opts, collection, search.CompactOptions{})
+func publishSnapshot(docs []search.Doc, dst search.Writer, name string, cfg core.SearchConfig) (*search.Manifest, error) {
+	opts := publicSearchOptions(name, cfg.FuzzyEnabled())
+	if cfg.Storage.Passages != nil {
+		opts.Passages = *cfg.Storage.Passages
+	}
+	return configuredSnapshot(docs, dst, opts, cfg)
 }
 
-// Whole pages benefit from combining term frequencies across title and body.
-// For manual sections the relevance suite favours two rankings over shared fields.
-func snapshotPlan(docs []search.Doc) (search.Collection, search.Params) {
-	if !slices.ContainsFunc(docs, func(d search.Doc) bool { return strings.HasPrefix(d.ID, "manual:") }) {
-		return search.Collection{
-			Engines: map[string]search.Engine{
-				"fields": {Type: search.BM25F, Fields: []search.Field{
-					{Name: "title", Weight: 4, Source: "title"},
-					{Name: "body", Weight: 1, Source: "body"},
-				}},
-			},
-			Plans: map[string]search.Plan{"default": {Engines: []string{"fields"}}},
-		}, search.Params{K1: 2.4, B: 0.75}
+func configuredSnapshot(docs []search.Doc, dst search.Writer, opts search.BuildOptions, cfg core.SearchConfig) (*search.Manifest, error) {
+	collection, params, err := configuredPlan(docs, cfg.Ranking)
+	if err != nil {
+		return nil, err
 	}
-	titles := make(map[string]string, len(docs))
-	headings := make(map[string]string, len(docs))
-	for _, doc := range docs {
-		titles[doc.ID] = doc.Title
-		headings[doc.ID] = ""
-		if strings.HasPrefix(doc.ID, "manual:") {
-			titles[doc.ID] = pageTitleFromSearchTitle(doc.Title)
-			headings[doc.ID] = headingFromSearchTitle(doc.Title)
+	opts.BM25 = params
+	if cfg.Storage.Format != "paged" {
+		return search.BuildCompact(docs, dst, opts, collection, search.CompactOptions{InlineBytes: uint32(cfg.Storage.InlineBytes)})
+	}
+	scratch, err := os.MkdirTemp("", "colophon-search-pages-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(scratch) }()
+	// The paged writer consumes custom projections alongside each document.
+	fields := map[string]map[string]string{}
+	for _, eng := range collection.Engines {
+		for i, f := range eng.Fields {
+			if f.Source == "custom" {
+				fields[f.Name] = f.Text
+				eng.Fields[i].Text = nil
+			}
 		}
 	}
-	// Both engines share physical projections. The full title catches queries
-	// spanning the page and heading, while each part can win independently.
-	fields := func(title, heading float64) search.Engine {
-		return search.Engine{Type: search.Fields, Fields: []search.Field{
-			{Name: "title", Weight: title, Source: "custom", Text: titles},
-			{Name: "heading", Weight: heading, Source: "custom", Text: headings},
-			{Name: "body", Weight: 1, Source: "body"},
-			{Name: "full", Weight: 4, Source: "title"},
-		}}
+	i := 0
+	return search.BuildPagedCollection(func() (search.PagedDocument, error) {
+		if i == len(docs) {
+			return search.PagedDocument{}, io.EOF
+		}
+		doc := docs[i]
+		i++
+		values := map[string]string{}
+		for k, v := range fields {
+			values[k] = v[doc.ID]
+		}
+		return search.PagedDocument{Doc: doc, Fields: values}, nil
+	}, scratch, dst, opts, collection, search.CompactOptions{})
+}
+
+func configuredPlan(docs []search.Doc, ranking core.SearchRanking) (search.Collection, search.Params, error) {
+	manual := slices.ContainsFunc(docs, func(d search.Doc) bool { return strings.HasPrefix(d.ID, "manual:") })
+	resolved, err := ranking.Resolve(manual)
+	if err != nil {
+		return search.Collection{}, search.Params{}, err
 	}
-	return search.Collection{
-		Engines: map[string]search.Engine{"page": fields(5, 4), "section": fields(3, 5)},
-		Plans:   map[string]search.Plan{"default": {Engines: []string{"page", "section"}, Fusion: search.RRF}},
-	}, search.Params{K1: 0.4, B: 0.25}
+	fields := []search.Field{{Name: "title", Source: "title"}, {Name: "body", Source: "body"}}
+	if manual && slices.ContainsFunc(resolved.Engines, func(e core.SearchEngine) bool { return e.Engine != search.BM25 }) {
+		titles := make(map[string]string, len(docs))
+		headings := make(map[string]string, len(docs))
+		for _, doc := range docs {
+			titles[doc.ID] = doc.Title
+			headings[doc.ID] = ""
+			if strings.HasPrefix(doc.ID, "manual:") {
+				titles[doc.ID] = pageTitleFromSearchTitle(doc.Title)
+				headings[doc.ID] = headingFromSearchTitle(doc.Title)
+			}
+		}
+
+		fields = []search.Field{
+			{Name: "title", Source: "custom", Text: titles},
+			{Name: "heading", Source: "custom", Text: headings},
+			{Name: "body", Source: "body"},
+			{Name: "full", Source: "title"},
+		}
+	}
+	plan := search.Plan{Fusion: resolved.Fusion, Weights: resolved.FusionWeights}
+	scorers := map[string]search.Engine{}
+	for i, e := range resolved.Engines {
+		name := "fields"
+		if len(resolved.Engines) > 1 {
+			name = fmt.Sprintf("engine%d", i+1)
+			if manual && i < 2 {
+				name = []string{"page", "section"}[i]
+			}
+		}
+		engine := search.Engine{Type: e.Engine}
+		if e.Engine != search.BM25 {
+			for _, field := range fields {
+				field.Weight = e.Weights[field.Name]
+				engine.Fields = append(engine.Fields, field)
+			}
+		}
+		scorers[name] = engine
+		plan.Engines = append(plan.Engines, name)
+	}
+	return search.Collection{Engines: scorers, Plans: map[string]search.Plan{"default": plan}}, search.Params{K1: resolved.K1, B: resolved.B}, nil
 }
 
 func pageTitleFromSearchTitle(title string) string {
@@ -194,6 +245,9 @@ func writeSearchUI(write func(string, []byte) error, site core.Site, indexBase, 
 		if err != nil {
 			return err
 		}
+	}
+	if strategy := site.Search.Snippets.Strategy; strategy != "" {
+		configJSON = fmt.Appendf(configJSON, ", %q", strategy)
 	}
 	ui := fmt.Appendf(nil, "%s\nattachSearch(%s);\n", searchUIJS, configJSON)
 	if err := write("search-ui.js", ui); err != nil {
@@ -259,9 +313,17 @@ func pagesToSearchDocs(pages []page, basePath string) []search.Doc {
 	return docs
 }
 
-// SearchForVersion runs one CLI query, independently of public search settings.
+// SearchForVersion uses the site ranking even when public search is disabled.
 // An empty version selects site pages and the current manual.
 func SearchForVersion(cfg *config.Config, opts Options, version, query string, limit int) ([]search.Result, error) {
+	docs, err := searchDocumentsForVersion(cfg, opts, version)
+	if err != nil {
+		return nil, err
+	}
+	return configuredQuery(docs, query, limit, cfg.Sites[0].Search.Ranking)
+}
+
+func searchDocumentsForVersion(cfg *config.Config, opts Options, version string) ([]search.Doc, error) {
 	if len(cfg.Sites) == 0 {
 		return nil, fmt.Errorf("no sites configured")
 	}
@@ -284,7 +346,7 @@ func SearchForVersion(cfg *config.Config, opts Options, version, query string, l
 	if manuals != nil {
 		for _, r := range manuals.releases {
 			if r.version == version {
-				return queryCLI(r.searchDocs, query, limit)
+				return r.searchDocs, nil
 			}
 		}
 		current = manuals.latest().searchDocs
@@ -296,13 +358,16 @@ func SearchForVersion(cfg *config.Config, opts Options, version, query string, l
 	if err != nil {
 		return nil, err
 	}
-	return queryCLI(append(pagesToSearchDocs(pages, basePath), current...), query, limit)
+	return append(pagesToSearchDocs(pages, basePath), current...), nil
 }
 
 // QueryCompact keeps the single-use snapshot inside Indicis and avoids
 // copying every encoded object into Go before scoring one query.
-func queryCLI(docs []search.Doc, query string, limit int) ([]search.Result, error) {
-	collection, params := snapshotPlan(docs)
+func configuredQuery(docs []search.Doc, query string, limit int, ranking core.SearchRanking) ([]search.Result, error) {
+	collection, params, err := configuredPlan(docs, ranking)
+	if err != nil {
+		return nil, err
+	}
 	opts := search.BuildOptions{Fuzzy: true, BM25: params}
 	return search.QueryCompact(docs, opts, collection, search.CompactOptions{}, query, limit, "default")
 }

@@ -4,7 +4,8 @@
 // Enter opens the active (or first) hit, Escape closes. Progressive enhancement: it does nothing
 // without JS, and the toggle is .js-gated in CSS.
 // The build appends attachSearch(null) or the site's public source configuration.
-function attachSearch(federation) {
+// Use the same strategy to select a passage and to centre the visible text.
+function attachSearch(federation, snippetStrategy = 'density') {
   const root = document.querySelector('[data-search]');
   if (!root) return;
   const base = root.dataset.searchBase;
@@ -26,8 +27,6 @@ function attachSearch(federation) {
   input.setAttribute('aria-controls', list.id);
 
   empty.setAttribute('role', 'status');
-  // Use the same strategy to select a passage and to centre the visible text.
-  const snippetStrategy = 'density';
   let reader = null;
   let lib = null; // the reader module and its text-tools loader
   const textTools = new Map();

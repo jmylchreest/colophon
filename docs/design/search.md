@@ -30,13 +30,14 @@ search and history indexes are separate Indicis APIs.
 
 | Surface | Index and ranking |
 |---|---|
-| Public site | The v3 scoring plan depends on whether the site contains manual sections. The site can enable a trigram index for typos. |
+| Public site | The default scoring plan depends on whether the site contains manual sections. The site can enable a trigram index for typos. |
 | Manual | Each release has its own index of sections. The site index includes the latest release. |
 | Federated widget | Each source ranks independently. The widget takes each source’s first hit in configuration order, then each second hit, and so on. |
 | `colophon search` | Each invocation builds an in-memory index with typo matching enabled. A version filter restricts the corpus to one manual release. |
 | Persona exemplars | A separate Go scorer uses its own tokenization and BM25 with k1 = 1.5 and b = 0.75. With no topic terms it prefers newer documents. |
 
-Each snapshot uses the simple analyser. Whole pages use BM25F to combine
+[Site search settings](../site-search.md#tune-ranking) override the default plans per site.
+Each snapshot uses the simple analyser. By default, whole pages use BM25F to combine
 term frequencies across title and body with weights 4 and 1. The engine
 uses k1 = 2.4 and b = 0.75. Deploy the matching Indicis 0.3.2 reader with
 the snapshot so it recognises the scoring mode.
@@ -62,7 +63,8 @@ compare v3 BM25, field weights and fusion plans on the corpus.
 
 The CLI and site builder use `github.com/jmylchreest/indicis/go/search` with
 `github.com/jmylchreest/indicis/embed/go` at the same module version and cgo
-disabled. The builder calls `search.BuildCompact`, then uses
+disabled. The builder calls `search.BuildCompact` by default or
+`search.BuildPagedCollection` for paged v5, then uses
 `assets.FromManifests(engines.All, manifest)` to publish only matching browser
 modules. The federated widget keeps Indicis’s standalone bundle so remote
 collections can load independently. Indicis loads its bundled native library
@@ -99,7 +101,7 @@ to rerun the corpus comparison and keep its output with the benchmarks.
 
 ### Engine API
 
-The site builder passes `[]search.Doc` to `search.BuildCompact` with one
+By default, the site builder passes `[]search.Doc` to `search.BuildCompact` with one
 `search.Collection`. A writer with `Put(name string, data []byte) error`
 routes files to the selected publisher. Colophon publishes reader assets before
 the v3 manifest so a deployment can switch formats without racing the new reader.

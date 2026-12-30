@@ -44,7 +44,7 @@ type CLI struct {
 	Persona       PersonaCmd       `cmd:"" aliases:"personas" help:"List writing voices or emit write-as context"`
 	Sources       SourcesCmd       `cmd:"" aliases:"source" help:"Show where content lives and how posts are marked publishable"`
 	Posts         PostsCmd         `cmd:"" aliases:"post" help:"List content entries (for editing and cross-referencing)"`
-	Search        SearchCmd        `cmd:"" help:"Search content (lexical or semantic)"`
+	Search        SearchCmd        `cmd:"" help:"Search local content or benchmark static search profiles"`
 	Skills        SkillsCmd        `cmd:"" help:"Install colophon's authoring skills into a detected agent harness"`
 	Webmention    WebmentionCmd    `cmd:"" help:"Send webmentions to the sites your live posts link to (run after publish)"`
 	Syndicate     SyndicateCmd     `cmd:"" help:"Cross-post (POSSE) to the environment's configured syndicators"`

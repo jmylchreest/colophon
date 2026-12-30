@@ -133,35 +133,6 @@ func judgments(t *testing.T, docs []search.Doc) []relevanceCase {
 	return cases
 }
 
-// The first judgment is the preferred answer. Other relevant sections
-// receive partial credit, including when the preferred answer is missing.
-func relevanceScores(want, got []string) (rr, ndcg, recall float64) {
-	var ideal float64
-	gain := func(i int) float64 {
-		if i == 0 {
-			return 3
-		}
-		return 1
-	}
-	for i := 0; i < min(10, len(want)); i++ {
-		ideal += gain(i) / math.Log2(float64(i+2))
-	}
-	for i, id := range got[:min(10, len(got))] {
-		j := slices.Index(want, id)
-		if j < 0 {
-			continue
-		}
-		if rr == 0 {
-			rr = 1 / float64(i+1)
-		}
-		ndcg += gain(j) / math.Log2(float64(i+2))
-		if i < 5 {
-			recall += 1 / float64(len(want))
-		}
-	}
-	return rr, ndcg / ideal, recall
-}
-
 func TestRelevanceScores(t *testing.T) {
 	want := []string{"a", "b"}
 	r, n, c := relevanceScores(want, []string{"x", "b", "y", "z", "v", "a"})

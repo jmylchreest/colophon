@@ -2,6 +2,10 @@
 
 See the [documentation relevance suite](relevance/README.md) for ranked results on real documentation.
 
+To [benchmark your own project](../../docs/site-search.md#benchmark-your-site), run
+`colophon search benchmark --queries queries.tsv --profiles configured,auto,bm25f,rrf`.
+Use judgments for that project. The repository suite uses the source documentation corpus.
+
 Run `just bench-indicis` to measure the Go and embed modules pinned in
 `go.mod`. The benchmark includes the v1 reference, the v3 CLI and BM25, fields and
 fusion plans. Historical release samples remain available below; new runs
