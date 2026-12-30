@@ -73,11 +73,22 @@ type DocumentationConfig struct {
 	Git       *DocumentationGit `yaml:"git,omitempty"`
 }
 
+type DocumentationTagSelector struct {
+	Glob    string         `yaml:"glob,omitempty"`
+	Regex   string         `yaml:"regex,omitempty"`
+	Unknown map[string]any `yaml:",remain" json:"-"`
+}
+
 // DocumentationGit selects local release tags and named development branches.
 type DocumentationGit struct {
-	ImportsFrom string                `yaml:"imports_from,omitempty"`
-	TagPrefix   string                `yaml:"tag_prefix,omitempty"`
-	Branches    []DocumentationBranch `yaml:"branches,omitempty"`
+	Tags        []DocumentationTagSelector `yaml:"tags,omitempty"`
+	Exclude     []DocumentationTagSelector `yaml:"exclude,omitempty"`
+	Sort        string                     `yaml:"sort,omitempty"`
+	Latest      string                     `yaml:"latest,omitempty"`
+	Unknown     map[string]any             `yaml:",remain" json:"-"`
+	ImportsFrom string                     `yaml:"imports_from,omitempty"`
+	TagPrefix   string                     `yaml:"tag_prefix,omitempty"`
+	Branches    []DocumentationBranch      `yaml:"branches,omitempty"`
 }
 
 type DocumentationBranch struct {

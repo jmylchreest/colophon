@@ -32,9 +32,41 @@ List the branches that exist in your repository. The public name is independent 
 
 Write ordinary Markdown on the branch where the application change is made. For example, edit `manual/commands/import.md` in the same commit that changes `import`. An H1 can supply the title. Frontmatter is optional. The publisher derives the version boundaries and hashes from the committed files, so there is no `versions` list to advance and no per-page `since` field to edit.
 
+## Select custom release tags
+
+By default Colophon reads stable tags such as `v1.2.3`, removes the literal `v` prefix and sorts versions numerically. Set `tag_prefix: release/v` to do the same for `release/v1.2.3`. For other conventions, replace `tag_prefix` with a nonempty `tags` list under `documentation.git`.
+
+```yaml
+documentation:
+  directory: manual
+  git:
+    tags:
+      - regex: '^api-v(?P<version>.+)$'
+      - glob: 'release/api/**'
+    exclude:
+      - glob: '**/*-dev.*'
+      - regex: 'release/api/archive/.*'
+    sort: semver
+    latest: "1.2.3"
+```
+
+This example publishes `api-v1.2.3` at `/docs/v/1.2.3/` and `release/api/2.0.0-rc.1` at `/docs/v/2.0.0-rc.1/`. The pin keeps the manual landing page and site search on 1.2.3 while readers can choose the candidate. Remove `latest` for automatic selection.
+
+Each selector contains one `glob` or `regex` and matches the entire tag name without `refs/tags/`. Globs use `*` within a segment, `?` for one character, character classes such as `[0-9]` and `**` across path segments. Regular expressions use Go syntax. Exclusions apply to the original tag before the first matching include chooses the label. You can also use `exclude` with the default or a custom literal prefix.
+
+The label defaults to the last path component. For example, `v*` retains the leading `v`. Use a named `(?P<version>...)` capture to extract a different label. Labels must begin and end with an ASCII letter or digit and may contain dots, underscores and hyphens. Two releases or branches cannot share a label, even with different casing. Name imported directories under `.releases/` after the extracted labels. You can retain a directory for an explicitly excluded tag without publishing it. Run `colophon docs plan` to check URLs before changing existing selectors.
+
+| Sort | Release order from oldest to newest |
+| --- | --- |
+| `natural` | Custom selectors default to text order with numeric runs compared by value, so `nightly-2` precedes `nightly-10`. |
+| `semver` | Compare semantic versions with an optional leading `v`. Short versions such as `1.2` are accepted. A prerelease precedes its final release. Invalid version labels fail the build. |
+| `date` | Compare the tagged commits’ committer dates. Annotated and lightweight tags use the same rule. |
+
+Natural order breaks ties. The default edition is the last published tag in that order, falling back to the first configured branch. Set `latest` to an exact version or public branch label to override the choice without changing the menu order. A missing or excluded pin fails the build. Quote numeric labels in YAML.
+
 ## Inspect and backfill releases
 
-Run the following from the hosting site checkout. A fresh CI checkout needs the complete history, stable tags, and the configured branch refs. The workflow below obtains them using `fetch-depth: 0`. For an existing full clone, refresh the refs first and fast-forward any local configured branch to its reviewed upstream tip. A local branch with the configured name takes precedence over its remote-tracking ref.
+Run the following from the hosting site checkout. A fresh CI checkout needs the complete history, selected tags, and the configured branch refs. The workflow below obtains them using `fetch-depth: 0`. For an existing full clone, refresh the refs first and fast-forward any local configured branch to its reviewed upstream tip. A local branch with the configured name takes precedence over its remote-tracking ref.
 
 ```sh
 git fetch --prune --tags origin '+refs/heads/*:refs/remotes/origin/*'
@@ -51,6 +83,8 @@ Choose tags and branches whose authors you trust to publish on this website. Man
 A build discovers existing release tags in one pass. Tags from before the configured manual directory existed are skipped. To backfill an application that already shipped docs under `docs/docs/`, point `directory` at that historical path if it contains compatible Markdown. A new `manual/` directory added today first appears in commits that contain it. For releases that used another documentation system, import their snapshots in the same repository using the process below.
 
 ## Run on release and branch pushes
+
+CI decides when to run. Colophon selects editions from all matching local refs on every run. For the example above, change the GitHub Actions `on.push.tags` filter to `['api-v*', 'release/api/**']`. For a regular expression that has no equivalent Actions glob, use a broader trigger such as `['**']` and configure the exact match in Colophon. Protect the trigger patterns and keep the trusted checkout below.
 
 Copy `manual/hosting/ci/manual.yml` from this example to `.github/workflows/manual.yml` in the site repository. The setup step pins the installer by commit and selects the Colophon release with its `version` input. Update that input when upgrading the publishing engine. Enable GitHub Actions as the Pages source and allow the triggering protected branches and release tags in the `github-pages` environment. Change the trusted site branch, watched branches and working directory to match your project. The workflow below checks out the trusted site branch on each run. A branch or tag push selects when to run. The site configuration and executable come from the trusted checkout and pinned engine.
 

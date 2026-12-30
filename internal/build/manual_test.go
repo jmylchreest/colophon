@@ -508,3 +508,63 @@ func TestThemeHintsInTemplates(t *testing.T) {
 		}
 	}
 }
+
+func TestGitManualTagSelectors(t *testing.T) {
+	root := t.TempDir()
+	app := filepath.Join(root, "app")
+	manualFixture(t, filepath.Join(app, "manual/index.md"), "# Guide\n\nPinnedcontent.\n")
+	git := manualGit(t, app)
+	git("init", "-qb", "main")
+	git("add", "manual")
+	git("commit", "-qm", "Pinned edition")
+	git("tag", "-a", "app-v1.2.3-rc.1", "-m", "Candidate")
+	manualFixture(t, filepath.Join(app, "manual/index.md"), "# Guide\n\nNewercontent.\n")
+	git("commit", "-qam", "New edition")
+	git("tag", "release/api/2.0.0")
+	git("tag", "release/api/3.0.0-dev.1")
+	git("tag", "v9.0.0")
+	manualFixture(t, filepath.Join(root, "colophon.yaml"), `sites:
+  - id: docs
+    title: Guide
+    base_url: https://example.org/
+    search: lexical
+    documentation:
+      directory: app/manual
+      git:
+        tags:
+          - regex: '^app-v(?P<version>.+)$'
+          - glob: 'release/**'
+        exclude:
+          - glob: '**/*-dev.*'
+        sort: semver
+        latest: 1.2.3-rc.1
+`)
+	cfg, err := config.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanDocumentation(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Editions) != 2 || plan.Editions[0].Ref != "refs/tags/app-v1.2.3-rc.1" || plan.Editions[1].Version != "2.0.0" || plan.Default != "1.2.3-rc.1" {
+		t.Fatalf("%+v", plan)
+	}
+	opts := Options{OutDir: filepath.Join(root, "public")}
+	if _, err = Run(cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, filepath.Join(opts.OutDir, "docs/index.html")), "/docs/v/1.2.3-rc.1/") {
+		t.Fatal("wrong landing page")
+	}
+	var manifest struct {
+		Latest string `json:"latest"`
+	}
+	if err = json.Unmarshal([]byte(read(t, filepath.Join(opts.OutDir, "docs/manifest.json"))), &manifest); err != nil || manifest.Latest != plan.Default {
+		t.Fatal(manifest, err)
+	}
+	hits, err := SearchForVersion(cfg, opts, "", "pinnedcontent", 5)
+	if err != nil || len(hits) != 1 || hits[0].URL != "/docs/v/1.2.3-rc.1/" {
+		t.Fatal(hits, err)
+	}
+}

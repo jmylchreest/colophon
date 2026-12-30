@@ -25,6 +25,7 @@ import (
 
 // Release contains every visible page at a configured release boundary.
 type Release struct {
+	Pinned  bool
 	Version string
 	// Root contains the files and assets used to render this release. Git snapshots
 	// also record the full ref name, its peeled commit, and the configured branch.
