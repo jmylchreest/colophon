@@ -86,7 +86,7 @@ func (w *manifestLastWriter) Put(name string, data []byte) error {
 
 func (w *manifestLastWriter) publishManifest() error {
 	if w.data == nil {
-		return fmt.Errorf("Indicis did not emit manifest %q", w.manifest)
+		return fmt.Errorf("search build did not emit manifest %q", w.manifest)
 	}
 	return w.write(searchBase+"/"+w.manifest, w.data)
 }
