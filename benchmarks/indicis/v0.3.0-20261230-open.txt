@@ -1,0 +1,21 @@
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicisOpen/lazy 252 1262328 ns/op 128532 B/op 400 allocs/op
+BenchmarkIndicisOpen/lazy 200 1448385 ns/op 128531 B/op 400 allocs/op
+BenchmarkIndicisOpen/lazy 181 1630470 ns/op 128530 B/op 400 allocs/op
+BenchmarkIndicisOpen/lazy 198 1470664 ns/op 128532 B/op 400 allocs/op
+BenchmarkIndicisOpen/lazy 147 1988086 ns/op 128533 B/op 400 allocs/op
+BenchmarkIndicisOpen/budgeted 157 1881466 ns/op 128547 B/op 400 allocs/op
+BenchmarkIndicisOpen/budgeted 130 2447967 ns/op 128547 B/op 400 allocs/op
+BenchmarkIndicisOpen/budgeted 100 3025986 ns/op 128547 B/op 400 allocs/op
+BenchmarkIndicisOpen/budgeted 157 1888518 ns/op 128549 B/op 400 allocs/op
+BenchmarkIndicisOpen/budgeted 148 1966027 ns/op 128547 B/op 400 allocs/op
+BenchmarkIndicisOpen/auto 67 5003164 ns/op 191005 B/op 1376 allocs/op
+BenchmarkIndicisOpen/auto 64 4687805 ns/op 191002 B/op 1376 allocs/op
+BenchmarkIndicisOpen/auto 66 4492436 ns/op 191005 B/op 1376 allocs/op
+BenchmarkIndicisOpen/auto 55 4836508 ns/op 191006 B/op 1376 allocs/op
+BenchmarkIndicisOpen/auto 81 3578627 ns/op 191004 B/op 1376 allocs/op
+PASS
+ok github.com/jmylchreest/colophon/internal/build 4.700s

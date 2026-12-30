@@ -1,0 +1,55 @@
+install colophon	quickstart#1-install-colophon
+start a blog	quickstart	quickstart#2-create-your-blog
+set byline	quickstart#4-set-your-byline
+preview locally	quickstart#7-preview-locally	writing#read-the-draft-in-your-browser
+write first post	quickstart#6-write-your-first-post	writing
+add picture	writing#add-a-picture
+frontmatter	content#frontmatter-fields
+post series	content#post-series
+markdown support	content#markdown-support
+glossary	content#glossary	themes#glossary
+redirect aliases	content#redirects-aliases	publishing#redirects-aliases
+tag subscriptions	content#groups-and-tag-subscriptions
+release notes	groups#collect-release-notes-automatically
+hide group	groups#name-a-group-or-hide-it-from-the-directory
+theme hints	content#theme-hints-in-markdown
+custom theme	themes#supplying-your-own-theme	themes#build-a-theme-step-by-step
+template variables	themes#template-variables
+colour preference	themes#colour-preference
+microformats	themes#microformats2-indieweb
+audio player	themes#audio-player	text-to-speech
+run piper locally	text-to-speech#run-piper-locally
+speaking voice	text-to-speech#choose-the-speaking-voice
+attach recording	text-to-speech#attach-your-own-recording
+image generation	image-generation	image-generation#generating-images
+palette correction	image-generation#named-image-variants-and-palette-correction
+image cache	image-generation#cleaning-up-the-cache
+site search	site-search	site-search#enable-search
+enable searhc	site-search#enable-search
+search across sites	publishing#search-across-two-colophon-sites
+routing search index	publishing#routing-the-search-index
+versioned manual	manual-authoring
+add manual page	manual-authoring#add-a-page
+embedding inputs	manual-authoring#published-manifests-and-embedding-inputs
+api reference	manual-references#publish-an-api-reference
+show source declaration	manual-references#show-a-declaration-from-source
+indexnow	seo#notify-search-engines-with-indexnow
+structured data	seo#homepage-titles-and-structured-data
+site analytics	analytics#site-analytics-reader-beacon	themes#analytics
+opt out telemetry	analytics#opting-out	analytics#app-telemetry-colophons-own-usage
+publishing compatibility	publishing#check-publishing-compatibility
+publisher secrets	publishing#secrets-and-permissions
+environment overrides	publishing#per-environment-overrides
+local discovery	publishing#automatic-local-discovery
+websub	publishing#websub-real-time-feeds
+github pages	providers/github-pages	publishing#github-pages
+gitlab pages	publishing#gitlab-pages
+cloudflare r2	providers/cloudflare-r2
+cloudfl	providers/cloudflare-pages	providers/cloudflare-r2
+s3 storage	providers/s3	publishing#generic-s3--minio--backblaze--wasabi
+tigirs	providers/tigris
+deploy local directory	providers/local
+external command	providers/command
+mastodon	howto/syndicate-mastodon
+bluesky	howto/syndicate-bluesky
+webmentions	howto/webmentions	themes#webmentions-responses

@@ -6,12 +6,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	assets "github.com/jmylchreest/indicis/embed/go"
+	"github.com/jmylchreest/indicis/embed/go/engines"
 	"github.com/jmylchreest/indicis/go/search"
-	"github.com/jmylchreest/indicis/go/search/browser"
 
 	"github.com/jmylchreest/colophon/internal/clog"
 	"github.com/jmylchreest/colophon/internal/config"
@@ -40,20 +43,121 @@ func writeSearchDocuments(write func(string, []byte) error, pages []page, manual
 		return nil
 	}
 	docs := append(pagesToSearchDocs(pages, basePath), manual...)
-	man, err := search.Build(docs, searchWriter{write: write}, publicSearchOptions(searchManifestName(site.ID, env), site.Search.FuzzyEnabled()))
+	manifestName := searchManifestName(site.ID, env)
+	indexWriter := manifestLastWriter{write: write, manifest: manifestName}
+	man, err := buildSnapshot(docs, &indexWriter, publicSearchOptions(manifestName, site.Search.FuzzyEnabled()))
 	if err != nil {
 		return err
 	}
-	if err := write(searchBase+"/search.js", browser.Bytes()); err != nil {
+	modules, err := assets.FromManifests(engines.All, man)
+	if err != nil {
 		return err
 	}
-	log.Step("BUILD", "", "search", len(docs), "shards", len(man.Shards))
+	for name, data := range modules {
+		if err := write(searchBase+"/"+name, []byte(data)); err != nil {
+			return err
+		}
+	}
+	// Engine modules import reader.js themselves. Keep the public entry point
+	// as a re-export so they use the same module instance as the widget.
+	if err := write(searchBase+"/search.js", []byte("export * from './reader.js';\n")); err != nil {
+		return err
+	}
+	if err := indexWriter.publishManifest(); err != nil {
+		return err
+	}
+	log.Step("BUILD", "", "search", len(docs), "format", fmt.Sprintf("v%d", man.Version))
 	return nil
+}
+
+type manifestLastWriter struct {
+	write    func(string, []byte) error
+	manifest string
+	data     []byte
+}
+
+func (w *manifestLastWriter) Put(name string, data []byte) error {
+	if name == w.manifest {
+		w.data = append(w.data[:0], data...)
+		return nil
+	}
+	return w.write(searchBase+"/"+name, data)
+}
+
+func (w *manifestLastWriter) publishManifest() error {
+	if w.data == nil {
+		return fmt.Errorf("Indicis did not emit manifest %q", w.manifest)
+	}
+	return w.write(searchBase+"/"+w.manifest, w.data)
+}
+
+// Keep the CLI and every published release on the same static scoring plan.
+func buildSnapshot(docs []search.Doc, dst search.Writer, opts search.BuildOptions) (*search.Manifest, error) {
+	collection, params := snapshotPlan(docs)
+	opts.BM25 = params
+	return search.BuildCompact(docs, dst, opts, collection, search.CompactOptions{})
+}
+
+// Page titles are short, while bodies often repeat important terms. The
+// section plan below instead favours matches in short, specific headings.
+func snapshotPlan(docs []search.Doc) (search.Collection, search.Params) {
+	if !slices.ContainsFunc(docs, func(d search.Doc) bool { return strings.HasPrefix(d.ID, "manual:") }) {
+		return search.Collection{
+			Engines: map[string]search.Engine{
+				"fields": {Type: search.Fields, Fields: []search.Field{
+					{Name: "title", Weight: 2, Source: "title"},
+					{Name: "body", Weight: 1, Source: "body"},
+				}},
+				"bm25": {Type: search.BM25},
+			},
+			Plans: map[string]search.Plan{"default": {Engines: []string{"fields", "bm25"}, Fusion: search.Sum, Weights: []float64{1, 1}}},
+		}, search.Params{K1: 2.4, B: 0.75}
+	}
+	titles := make(map[string]string, len(docs))
+	headings := make(map[string]string, len(docs))
+	for _, doc := range docs {
+		titles[doc.ID] = doc.Title
+		headings[doc.ID] = ""
+		if strings.HasPrefix(doc.ID, "manual:") {
+			titles[doc.ID] = pageTitleFromSearchTitle(doc.Title)
+			headings[doc.ID] = headingFromSearchTitle(doc.Title)
+		}
+	}
+	// Both engines share physical projections. The full title catches queries
+	// spanning the page and heading, while each part can win independently.
+	fields := func(title, heading float64) search.Engine {
+		return search.Engine{Type: search.Fields, Fields: []search.Field{
+			{Name: "title", Weight: title, Source: "custom", Text: titles},
+			{Name: "heading", Weight: heading, Source: "custom", Text: headings},
+			{Name: "body", Weight: 1, Source: "body"},
+			{Name: "full", Weight: 4, Source: "title"},
+		}}
+	}
+	return search.Collection{
+		Engines: map[string]search.Engine{"page": fields(5, 4), "section": fields(3, 5)},
+		Plans:   map[string]search.Plan{"default": {Engines: []string{"page", "section"}, Fusion: search.RRF}},
+	}, search.Params{K1: 0.4, B: 0.25}
+}
+
+func pageTitleFromSearchTitle(title string) string {
+	if i := strings.LastIndex(title, " · "); i >= 0 {
+		return title[:i]
+	}
+	return title
+}
+
+func headingFromSearchTitle(title string) string {
+	if i := strings.LastIndex(title, " · "); i >= 0 {
+		return title[i+len(" · "):]
+	}
+	return ""
 }
 
 func publicSearchOptions(manifest string, fuzzy bool) search.BuildOptions {
 	return search.BuildOptions{ManifestName: manifest, Fuzzy: fuzzy, Passages: true, SkipOversizedPassages: true}
 }
+
+func standaloneSearchJS() []byte { return []byte(assets.Standalone()["search.js"]) }
 
 // writeSearchUI publishes the discoverable descriptor and configures the visitor UI. The
 // manifest name also identifies the unscoped index on pages that share the same UI module.
@@ -81,7 +185,7 @@ func writeSearchUI(write func(string, []byte) error, site core.Site, indexBase, 
 	configJSON := []byte("null")
 	if len(site.Search.Sources) > 0 {
 		// The reader belongs to this application. Federation never imports a script from a source's index host.
-		if err := write("search-reader.js", browser.Bytes()); err != nil {
+		if err := write("search-reader.js", standaloneSearchJS()); err != nil {
 			return err
 		}
 		configJSON, err = json.Marshal(struct {
@@ -160,12 +264,12 @@ func pagesToSearchDocs(pages []page, basePath string) []search.Doc {
 // SearchIndex builds the in-memory search index for the CLI surface (colophon search). It runs
 // the content pipeline but emits nothing, and ignores Site.Search — CLI search is always
 // available (PLAN §8), independent of whether the public site exposes a search box.
-func SearchIndex(cfg *config.Config, opts Options) (*search.Index, error) {
+func SearchIndex(cfg *config.Config, opts Options) (*search.Reader, error) {
 	return SearchIndexForVersion(cfg, opts, "")
 }
 
 // SearchIndexForVersion restricts ranking to one manual release when version is set.
-func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*search.Index, error) {
+func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*search.Reader, error) {
 	if len(cfg.Sites) == 0 {
 		return nil, fmt.Errorf("no sites configured")
 	}
@@ -188,7 +292,7 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if manuals != nil {
 		for _, r := range manuals.releases {
 			if r.version == version {
-				return search.NewIndex(r.searchDocs, search.BuildOptions{Fuzzy: true})
+				return newCLIIndex(r.searchDocs)
 			}
 		}
 		current = manuals.latest().searchDocs
@@ -200,7 +304,26 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if err != nil {
 		return nil, err
 	}
-	// CLI search is always typo-tolerant (the in-memory trigram map is cheap) — the agent surface
-	// should be forgiving regardless of whether the public site enables fuzzy.
-	return search.NewIndex(append(pagesToSearchDocs(pages, basePath), current...), search.BuildOptions{Fuzzy: true})
+	return newCLIIndex(append(pagesToSearchDocs(pages, basePath), current...))
+}
+
+// CLI queries tolerate typos independently of the site's public search settings.
+func newCLIIndex(docs []search.Doc) (*search.Reader, error) {
+	files := snapshotFiles{}
+	if _, err := buildSnapshot(docs, files, search.BuildOptions{Fuzzy: true}); err != nil {
+		return nil, err
+	}
+	// Each invocation runs one query. Only decode the objects it needs.
+	return search.OpenBudgetedSource(files.load, "manifest.json", 0)
+}
+
+type snapshotFiles map[string][]byte
+
+func (f snapshotFiles) Put(name string, data []byte) error { f[name] = data; return nil }
+func (f snapshotFiles) load(name string) ([]byte, error) {
+	data, ok := f[name]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return data, nil
 }

@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-// Test the same ES module that browser.Bytes embeds in the publisher.
-const dir = execFileSync('go', ['list', '-f', '{{.Dir}}', 'github.com/jmylchreest/indicis/go/search/browser'], {
+// Test the standalone ES module distributed by Indicis.
+const dir = execFileSync('go', ['list', '-f', '{{.Dir}}', 'github.com/jmylchreest/indicis/embed/go'], {
   cwd: new URL('.', import.meta.url), encoding: 'utf8',
 }).trim();
 const source = readFileSync(dir + '/search.js', 'base64');
@@ -65,4 +65,16 @@ test('a named remote manifest keeps site-relative links and isolates unavailable
   const {results, unavailable} = await multi.queryWithStatus('go', 1);
   assert.deepEqual(unavailable, ['Other']);
   assert.equal(results[0].url, 'https://docs.example/go/');
+});
+
+test('federation interleaves source ranks regardless of local BM25 scores', async () => {
+  const source = (name, scores) => ({
+    name,
+    reader: {query: async () => scores.map((score, i) => ({id: String(i), score}))},
+  });
+  const reader = createMultiReader([source('Manual', [2, 1]), source('Blog', [100, 90])]);
+  const {results} = await reader.queryWithStatus('go', 3);
+  assert.deepEqual(results.map(r => [r.source, r.id]), [
+    ['Manual', '0'], ['Blog', '0'], ['Manual', '1'],
+  ]);
 });

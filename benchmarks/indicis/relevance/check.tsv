@@ -1,0 +1,17 @@
+configure site	quickstart#3-configure-your-site
+writing assistant	quickstart#5-set-up-a-writing-assistant-optional
+build publish	quickstart#8-build-and-publish
+page types	content#page-types
+link environments	publishing#link-sites-across-environments
+object store assets	publishing#routing-assets-to-an-object-store
+eject themes	themes#inspecting-and-ejecting-themes
+theme selection	themes#selecting-a-theme
+source credits	themes#source-credits
+custom theme search	site-search#add-search-to-a-custom-theme
+publish search index	site-search#publish-the-index
+generate reading	text-to-speech#generate-a-reading
+local speech tool	text-to-speech#use-another-local-speech-tool
+manual navigation	manual-authoring#navigation-and-search
+change release page	manual-authoring#change-one-page-in-a-release
+missing pages seo	seo#missing-pages
+check build	seo#check-a-build-before-publishing

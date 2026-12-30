@@ -1,0 +1,44 @@
+indicis: v0.0.11-0.20261222230829-350c07b861e8
+colophon: 4cf9c16 (working tree)
+go: go1.27.5-X:nodwarf5
+cgo: 0
+goos: linux
+goarch: amd64
+pkg: github.com/jmylchreest/colophon/internal/build
+cpu: AMD Ryzen AI 5 340 w/ Radeon 840M
+BenchmarkIndicis/publish/fuzzy=false 24 14153608 ns/op 296563 output-B/op 1046748 B/op 2304 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 26 12602856 ns/op 296563 output-B/op 669628 B/op 2031 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 24 13377315 ns/op 296563 output-B/op 669571 B/op 2030 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 28 17496523 ns/op 296563 output-B/op 701662 B/op 2031 allocs/op
+BenchmarkIndicis/publish/fuzzy=false 30 12964622 ns/op 296563 output-B/op 699520 B/op 2031 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 30 15018108 ns/op 303476 output-B/op 693688 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 27 12850891 ns/op 303476 output-B/op 693690 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 30 11763194 ns/op 303476 output-B/op 693684 B/op 2239 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 27 16936187 ns/op 303476 output-B/op 726963 B/op 2240 allocs/op
+BenchmarkIndicis/publish/fuzzy=true 18 20164609 ns/op 303476 output-B/op 693694 B/op 2239 allocs/op
+BenchmarkIndicis/buildAndQuery 24 13426448 ns/op 692042 B/op 2205 allocs/op
+BenchmarkIndicis/buildAndQuery 36 13135427 ns/op 691127 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 30 10702033 ns/op 691128 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 33 10805366 ns/op 691128 B/op 2192 allocs/op
+BenchmarkIndicis/buildAndQuery 36 11064612 ns/op 691127 B/op 2192 allocs/op
+BenchmarkIndicis/cli/release 5619 61945 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 6562 53432 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 4834 66686 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 6680 51188 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/release 6267 51256 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7095 70821 ns/op 23203 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 6613 52864 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7688 62527 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7795 52255 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicis/cli/releaze 7293 52326 ns/op 23202 B/op 53 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 28 14000617 ns/op 308757 output-B/op 728996 B/op 2030 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 20 17106433 ns/op 308757 output-B/op 695483 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 30 15079657 ns/op 308757 output-B/op 695490 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 25 14071739 ns/op 308757 output-B/op 695488 B/op 2018 allocs/op
+BenchmarkIndicisV3/publish/fields-4-3-1 22 15778414 ns/op 308757 output-B/op 695490 B/op 2018 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 450 928297 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 630 618546 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 514 600140 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 687 699814 ns/op 71162 B/op 300 allocs/op
+BenchmarkIndicisV3/warmQuery/fields-4-3-1 655 540946 ns/op 71161 B/op 300 allocs/op
+PASS
