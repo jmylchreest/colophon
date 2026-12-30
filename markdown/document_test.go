@@ -112,3 +112,21 @@ func TestThemeHints(t *testing.T) {
 		t.Fatal("expected a mapping error")
 	}
 }
+
+func TestFrontmatterSourceLines(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"first field", "---\ndescription: Setup: first steps\n---\n", "line 2:"},
+		{"leading lines", "\ufeff\r\n \r\n---\r\ntitle: Guide\r\ndescription: Setup: first steps\r\n---\r\n", "line 5:"},
+		{"type error", "---\ntitle: Guide\ndraft: [yes]\n---\n", "line 3:"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Parse([]byte(tc.src))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+			if strings.Contains(tc.src, "draft:") && strings.Contains(err.Error(), "quote") {
+				t.Errorf("unrelated hint: %v", err)
+			}
+		})
+	}
+}

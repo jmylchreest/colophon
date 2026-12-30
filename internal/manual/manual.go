@@ -18,8 +18,8 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
-	"go.yaml.in/yaml/v3"
 
+	"github.com/jmylchreest/colophon/internal/frontmatter"
 	"github.com/jmylchreest/colophon/markdown"
 )
 
@@ -155,7 +155,8 @@ func load(root string, versions []string, fromGit bool) ([]Release, error) {
 	return releases, nil
 }
 
-// splitFrontmatter preserves the exact body after the closing delimiter line.
+// splitFrontmatter keeps the opening line for YAML diagnostics and preserves
+// the exact body after the closing delimiter line.
 // The blog codec drops a conventional blank line when round-tripping articles.
 func splitFrontmatter(raw []byte) ([]byte, []byte, error) {
 	trimBOM := bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf})
@@ -167,7 +168,7 @@ func splitFrontmatter(raw []byte) ([]byte, []byte, error) {
 		for tail := rest; len(tail) > 0; {
 			line, after, _ := bytes.Cut(tail, []byte("\n"))
 			if bytes.Equal(bytes.TrimRight(line, " \t\r"), []byte("---")) {
-				return rest[:len(rest)-len(tail)], after, nil
+				return trimBOM[:len(trimBOM)-len(tail)], after, nil
 			}
 			tail = after
 		}
@@ -181,7 +182,8 @@ func parsePage(file string, data []byte) (*revision, error) {
 		return nil, err
 	}
 	var fm markdown.Frontmatter
-	if err := yaml.Unmarshal(header, &fm); err != nil {
+	start := bytes.IndexByte(header, '\n') + 1
+	if err := frontmatter.Unmarshal(header, start, &fm); err != nil {
 		return nil, err
 	}
 	if fm.Draft || (fm.Publish != nil && !*fm.Publish) {
