@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/jmylchreest/colophon/internal/frontmatter"
 )
 
 // ThemeOptions keeps author hints separate from the site's renderer settings.
@@ -316,7 +318,8 @@ func ParseFrontmatter(raw []byte) (Frontmatter, []byte, error) {
 		return Frontmatter{}, raw, nil
 	}
 	var fm Frontmatter
-	if err := yaml.Unmarshal(rest[:end], &fm); err != nil {
+	start := len(raw) - len(rest)
+	if err := frontmatter.Unmarshal(raw[:start+end], start, &fm); err != nil {
 		return Frontmatter{}, nil, err
 	}
 	// Drop the closing fence's line terminator and a single conventional blank line

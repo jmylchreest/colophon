@@ -118,3 +118,20 @@ func TestRejectSymlink(t *testing.T) {
 		t.Fatalf("expected symlink error, got %v", err)
 	}
 }
+
+func TestManualFrontmatterDiagnostic(t *testing.T) {
+	const page = "architecture/flows.md"
+	for _, newline := range []string{"\n", "\r\n"} {
+		src := strings.Join([]string{"\ufeff---", "type: documentation", "title: Flows", "description: Sequences: adding a transfer", "---", "# Flows"}, newline)
+		root := sources(t, map[string]string{page: src})
+		_, err := Load(root, []string{"1"})
+		if err == nil || !strings.Contains(err.Error(), page+": yaml: line 4:") || !strings.Contains(err.Error(), "quote") {
+			t.Errorf("unexpected diagnostic: %v", err)
+		}
+		corrected := strings.Replace(src, "Sequences: adding a transfer", `"Sequences: adding a transfer"`, 1)
+		rev, err := parsePage(page, []byte(corrected))
+		if err != nil || rev.page.Description != "Sequences: adding a transfer" || rev.page.Body != "# Flows" {
+			t.Fatalf("quoted description: %+v, %v", rev, err)
+		}
+	}
+}
