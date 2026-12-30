@@ -152,13 +152,24 @@ func TestRelevanceScores(t *testing.T) {
 type rankings map[string][]string
 
 func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, baseline bool, inline uint32) rankings {
-	opts := publicSearchOptions("manifest.json", true)
 	docs = slices.Clone(docs)
 	if os.Getenv("COLOPHON_PAGES") == "" {
 		for i := range docs {
 			docs[i].ID = "manual:" + docs[i].ID
 		}
 	}
+	rows, _ := rankStaticSnapshot(t, docs, cases, baseline, inline, !baseline && inline == 0)
+	for _, ids := range rows {
+		for i := range ids {
+			ids[i] = strings.TrimPrefix(ids[i], "manual:")
+		}
+	}
+	return rows
+}
+
+// Keep full IDs here so mixed benchmarks can use the same tie-break as Indicis.
+func rankStaticSnapshot(t *testing.T, docs []search.Doc, cases []relevanceCase, baseline bool, inline uint32, checkCLI bool) (rankings, int64) {
+	opts := publicSearchOptions("manifest.json", true)
 	dir := t.TempDir()
 	start := time.Now()
 	var manifest *search.Manifest
@@ -204,13 +215,13 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		}
 		expected[q.query] = []hit{}
 		for _, h := range hits {
-			rows[q.query] = append(rows[q.query], strings.TrimPrefix(h.ID, "manual:"))
+			rows[q.query] = append(rows[q.query], h.ID)
 			expected[q.query] = append(expected[q.query], hit{h.ID, h.Score})
 		}
 	}
 	queryTime := time.Since(start)
 	// Keep the cost of rebuilding the CLI snapshot out of the warm reader timing.
-	if !baseline && inline == 0 {
+	if checkCLI {
 		for _, q := range cases {
 			hits := expected[q.query]
 			cli, err := queryCLI(docs, q.query, 10)
@@ -245,7 +256,7 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		t.Fatalf("%v: %s", err, out)
 	}
 	t.Logf("baseline=%t inline=%d index_bytes=%d publish=%s open=%s queries=%s %s", baseline, inline, size, buildTime, openTime, queryTime, out)
-	return rows
+	return rows, size
 }
 
 func TestSearchRelevance(t *testing.T) {
