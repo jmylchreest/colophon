@@ -43,7 +43,7 @@ type DocumentationPlan struct {
 }
 
 func edition(r manual.Release) manualRelease {
-	return manualRelease{version: r.Version, branch: r.Branch, ref: r.Ref, commit: r.Commit, importedFrom: r.ImportedFrom}
+	return manualRelease{pinned: r.Pinned, version: r.Version, branch: r.Branch, ref: r.Ref, commit: r.Commit, importedFrom: r.ImportedFrom}
 }
 
 // PlanDocumentation resolves the same committed pages as a build without writing site output.

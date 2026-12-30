@@ -41,7 +41,14 @@ sites:
     #   versions: ["1.0", "1.1", "2.0"]
     #   # Alternatively, replace versions with git:
     #   # git:
-    #   #   tag_prefix: v
+    #   #   tag_prefix: v       # default stable vX.Y.Z releases
+    #   #   # Replace tag_prefix with tags for custom releases.
+    #   #   # tags:
+    #   #   #   - regex: '^api-v(?P<version>.+)$'
+    #   #   #   - glob: 'release/**'
+    #   #   # exclude: [{glob: '**/*-dev.*'}]
+    #   #   # sort: natural     # natural, semver or date
+    #   #   # latest: "1.2.3"   # pin a published version or branch label
     #   #   branches: [{name: dev, ref: main}]
     #   #   imports_from: main   # optional migration archive at manual/.releases/<version>/
     lang: en                                   # [optional] site default BCP-47 language (default "en")

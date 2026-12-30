@@ -15,7 +15,7 @@ type history struct {
 }
 
 // Derive the start of the current run of equal bodies from release snapshots
-// on the commit graph. An earlier numeric tag on an unrelated release branch
+// on the commit graph. An earlier tag on an unrelated release branch
 // cannot establish when a page first shipped on this line of development.
 func deriveSince(repo *git.Repository, refs []candidate) error {
 	h := history{repo: repo, tags: make(map[plumbing.Hash]int), parents: make(map[plumbing.Hash][]plumbing.Hash), previousAlias: make(map[int]int)}
@@ -86,7 +86,7 @@ func (h *history) baseline(commit plumbing.Hash, index int, branch bool) (int, e
 	seen := map[plumbing.Hash]bool{commit: true}
 	for len(level) > 0 {
 		// When both parents of a merge are equally close releases, use the
-		// higher stable version. Discovery orders stable tags numerically.
+		// later tag in the configured release order.
 		match := -1
 		for _, parent := range level {
 			if i, ok := h.tags[parent]; ok && i > match {

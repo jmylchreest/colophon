@@ -11,6 +11,8 @@ theme:
 
 Keep the manual in its own source directory alongside the blog content. Git-backed manuals read the committed Markdown from release tags and selected branches. The [Git publishing guide](../examples/colophon-manual/manual/hosting/git-releases.md) includes a copyable CI workflow and a [same-repository Docusaurus migration](../examples/colophon-manual/manual/hosting/git-releases.md#replace-docusaurus-inside-the-application-repository).
 
+Git-backed sites default to stable `vX.Y.Z` tags. Use [custom release selectors](../examples/colophon-manual/manual/hosting/git-releases.md#select-custom-release-tags) for globs, regular expressions, excluded tags, version extraction, sorting and a pinned default edition. Check the resulting editions with `colophon docs plan`.
+
 For a curated collection, each Markdown file defines one page or one revision of a page. List the supported documentation versions in release order, oldest first. Quote the identifiers in YAML so values such as `"1.10"` retain their spelling.
 
 Add the collection to a site in `colophon.yaml`. The source directory is relative to the project root.

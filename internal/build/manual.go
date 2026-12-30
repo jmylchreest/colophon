@@ -39,6 +39,7 @@ type manualCollection struct {
 }
 
 type manualRelease struct {
+	pinned                       bool
 	importedFrom                 *manual.ImportSource
 	version, branch, ref, commit string
 	pages                        []manualPage
@@ -362,6 +363,11 @@ func (m *manualCollection) indexPage(r *manualRelease, p *manualPage, base strin
 }
 
 func (m *manualCollection) latest() *manualRelease {
+	for i := range m.releases {
+		if m.releases[i].pinned {
+			return &m.releases[i]
+		}
+	}
 	for i := len(m.releases) - 1; i >= 0; i-- {
 		if m.releases[i].branch == "" {
 			return &m.releases[i]

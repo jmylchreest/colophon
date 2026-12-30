@@ -1,7 +1,6 @@
 package manual
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -62,7 +61,7 @@ func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), err
 	if err != nil || !filepath.IsLocal(relative) {
 		return nil, nil, fmt.Errorf("manual directory %q is outside its Git worktree", dir)
 	}
-	refs, err := discover(repo, options.TagPrefix, options.Branches)
+	refs, err := discover(repo, options)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -77,6 +76,14 @@ func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), err
 	}
 	cleanup := func() { _ = os.RemoveAll(tmp) }
 	releases, err := readSnapshots(repo, refs, dirPath, tmp, imports)
+	if err == nil && options.Latest != "" {
+		i := slices.IndexFunc(releases, func(r Release) bool { return r.Version == options.Latest })
+		if i < 0 {
+			err = fmt.Errorf("documentation.git.latest %q is not a published edition", options.Latest)
+		} else {
+			releases[i].Pinned = true
+		}
+	}
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -84,13 +91,12 @@ func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), err
 	return releases, cleanup, nil
 }
 
-func discover(repo *git.Repository, prefix string, branches []core.DocumentationBranch) ([]candidate, error) {
-	if prefix == "" {
-		prefix = "v"
+func discover(repo *git.Repository, options core.DocumentationGit) ([]candidate, error) {
+	rules, err := compileTagRules(options)
+	if err != nil {
+		return nil, fmt.Errorf("documentation.git: %w", err)
 	}
-	if err := plumbing.NewTagReferenceName(prefix + "0.0.0").Validate(); err != nil {
-		return nil, fmt.Errorf("invalid documentation tag prefix %q: %w", prefix, err)
-	}
+	branches := options.Branches
 	iter, err := repo.Tags()
 	if err != nil {
 		return nil, err
@@ -98,9 +104,9 @@ func discover(repo *git.Repository, prefix string, branches []core.Documentation
 	var tags []candidate
 	err = iter.ForEach(func(ref *plumbing.Reference) error {
 		name := strings.TrimPrefix(ref.Name().String(), "refs/tags/")
-		label, ok := strings.CutPrefix(name, prefix)
-		if !ok || !stableTag.MatchString(label) {
-			return nil
+		label, err := rules.label(name)
+		if err != nil || label == "" {
+			return err
 		}
 		c, err := readCandidate(repo, ref, label, "")
 		if err != nil {
@@ -112,10 +118,14 @@ func discover(repo *git.Repository, prefix string, branches []core.Documentation
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(tags, func(a, b candidate) int { return compareVersions(a.Version, b.Version) })
+	slices.SortFunc(tags, rules.compare)
 	seen := make(map[string]bool, len(branches)+len(tags))
 	for _, tag := range tags {
-		seen[tag.Version] = true
+		key := strings.ToLower(tag.Version)
+		if seen[key] {
+			return nil, fmt.Errorf("duplicate documentation version %q from %s", tag.Version, tag.Ref)
+		}
+		seen[key] = true
 	}
 	refs := make([]candidate, 0, len(branches)+len(tags))
 	for _, branch := range branches {
@@ -138,7 +148,10 @@ func discover(repo *git.Repository, prefix string, branches []core.Documentation
 		refs = append(refs, c)
 	}
 	if len(refs)+len(tags) == 0 {
-		return nil, fmt.Errorf("no stable %q-prefixed documentation tags or configured branches", prefix)
+		if rules.prefix != "" {
+			return nil, fmt.Errorf("no stable %q-prefixed documentation tags or configured branches", rules.prefix)
+		}
+		return nil, fmt.Errorf("no matching documentation tags or configured branches")
 	}
 	return append(refs, tags...), nil
 }
@@ -156,18 +169,6 @@ func branchRef(repo *git.Repository, short string) (*plumbing.Reference, error) 
 		return nil, fmt.Errorf("documentation branch %q: %w", short, err)
 	}
 	return ref, nil
-}
-
-// Stable components have no leading zeroes. Compare decimal lengths before
-// digits so version ordering also works for values larger than a machine int.
-func compareVersions(a, b string) int {
-	aa, bb := strings.Split(a, "."), strings.Split(b, ".")
-	for i, n := range aa {
-		if c := cmp.Or(cmp.Compare(len(n), len(bb[i])), strings.Compare(n, bb[i])); c != 0 {
-			return c
-		}
-	}
-	return 0
 }
 
 func readCandidate(repo *git.Repository, ref *plumbing.Reference, label, branch string) (candidate, error) {

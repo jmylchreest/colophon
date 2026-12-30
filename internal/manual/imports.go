@@ -58,7 +58,7 @@ func loadImports(repo *git.Repository, branch, dir string, refs []candidate) (*r
 			continue
 		}
 		if e.Mode != filemode.Dir || !tags[e.Name] {
-			return nil, fmt.Errorf("%s/%s must be a directory named for an existing stable release (without its tag prefix)", location, e.Name)
+			return nil, fmt.Errorf("%s/%s must be a directory named for a selected documentation version", location, e.Name)
 		}
 		out.trees[e.Name] = e.Hash
 	}
