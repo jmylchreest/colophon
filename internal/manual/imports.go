@@ -26,7 +26,7 @@ type releaseImports struct {
 	trees  map[string]plumbing.Hash
 }
 
-func loadImports(repo *git.Repository, branch, dir string, refs []candidate) (*releaseImports, error) {
+func loadImports(repo *git.Repository, branch, dir string, tags map[string]bool) (*releaseImports, error) {
 	if branch == "" {
 		return nil, nil
 	}
@@ -46,19 +46,13 @@ func loadImports(repo *git.Repository, branch, dir string, refs []candidate) (*r
 	if archive == nil {
 		return nil, fmt.Errorf("documentation.git.imports_from: commit %s on %s has no %s directory", c.Hash, ref.Name(), location)
 	}
-	tags := make(map[string]bool)
-	for _, r := range refs {
-		if r.Branch == "" {
-			tags[r.Version] = true
-		}
-	}
 	out := &releaseImports{source: ImportSource{Ref: ref.Name().String(), Commit: c.Hash.String(), Directory: location}, trees: make(map[string]plumbing.Hash)}
 	for _, e := range archive.Entries {
 		if strings.HasPrefix(e.Name, ".") {
 			continue
 		}
 		if e.Mode != filemode.Dir || !tags[e.Name] {
-			return nil, fmt.Errorf("%s/%s must be a directory named for a selected documentation version", location, e.Name)
+			return nil, fmt.Errorf("%s/%s must be a directory named for a matching documentation tag label", location, e.Name)
 		}
 		out.trees[e.Name] = e.Hash
 	}

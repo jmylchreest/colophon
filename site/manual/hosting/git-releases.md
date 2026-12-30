@@ -54,7 +54,7 @@ This example publishes `api-v1.2.3` at `/docs/v/1.2.3/` and `release/api/2.0.0-r
 
 Each selector contains one `glob` or `regex` and matches the entire tag name without `refs/tags/`. Globs use `*` within a segment, `?` for one character, character classes such as `[0-9]` and `**` across path segments. Regular expressions use Go syntax. Exclusions apply to the original tag before the first matching include chooses the label. You can also use `exclude` with the default or a custom literal prefix.
 
-The label defaults to the last path component. For example, `v*` retains the leading `v`. Use a named `(?P<version>...)` capture to extract a different label. Labels must begin and end with an ASCII letter or digit and may contain dots, underscores and hyphens. Two releases or branches cannot share a label, even with different casing. Imported directories under `.releases/` must use the selected labels. Run `colophon docs plan` to check URLs before changing existing selectors.
+The label defaults to the last path component. For example, `v*` retains the leading `v`. Use a named `(?P<version>...)` capture to extract a different label. Labels must begin and end with an ASCII letter or digit and may contain dots, underscores and hyphens. Two releases or branches cannot share a label, even with different casing. Name imported directories under `.releases/` after the extracted labels. You can retain a directory for an explicitly excluded tag without publishing it. Run `colophon docs plan` to check URLs before changing existing selectors.
 
 | Sort | Release order from oldest to newest |
 | --- | --- |

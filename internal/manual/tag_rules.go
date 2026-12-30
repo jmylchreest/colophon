@@ -75,10 +75,13 @@ func compileMatcher(s core.DocumentationTagSelector) (tagMatcher, error) {
 		}
 		return func(name string) (string, bool) { return path.Base(name), doublestar.MatchUnvalidated(s.Glob, name) }, nil
 	}
-	re, err := regexp.Compile(`\A(?:` + s.Regex + `)\z`)
+	re, err := regexp.Compile(s.Regex)
 	if err != nil {
 		return nil, err
 	}
+	// Compile the user expression unchanged. Longest lets a later alternative
+	// match the complete tag even if an earlier one matches a prefix.
+	re.Longest()
 	capture := re.SubexpIndex("version")
 	for i, name := range re.SubexpNames() {
 		if name == "version" && i != capture {
@@ -87,7 +90,7 @@ func compileMatcher(s core.DocumentationTagSelector) (tagMatcher, error) {
 	}
 	return func(name string) (string, bool) {
 		m := re.FindStringSubmatch(name)
-		if m == nil {
+		if m == nil || m[0] != name {
 			return "", false
 		}
 		if capture >= 0 {
@@ -97,34 +100,38 @@ func compileMatcher(s core.DocumentationTagSelector) (tagMatcher, error) {
 	}, nil
 }
 
-// Exclusions always see the original tag. The first matching include owns
-// the label, so overlapping patterns cannot publish the same ref twice.
-func (r tagRules) label(name string) (string, error) {
+// The first matching include owns the label. Retain excluded labels for
+// archive validation without reading or publishing the excluded snapshots.
+func (r tagRules) match(name string) (label string, excluded bool, err error) {
+	if r.prefix != "" {
+		value, ok := strings.CutPrefix(name, r.prefix)
+		if !ok || !stableTag.MatchString(value) {
+			return "", false, nil
+		}
+		label = value
+	} else {
+		var matched bool
+		for _, include := range r.include {
+			if label, matched = include(name); matched {
+				break
+			}
+		}
+		if !matched {
+			return "", false, nil
+		}
+	}
 	for _, exclude := range r.exclude {
 		if _, ok := exclude(name); ok {
-			return "", nil
+			return label, true, nil
 		}
 	}
-	if r.prefix != "" {
-		if label, ok := strings.CutPrefix(name, r.prefix); ok && stableTag.MatchString(label) {
-			return label, nil
-		}
-		return "", nil
+	if !versionID.MatchString(label) {
+		return "", false, fmt.Errorf("documentation tag %q produced invalid version %q", name, label)
 	}
-	for _, include := range r.include {
-		label, ok := include(name)
-		if !ok {
-			continue
-		}
-		if !versionID.MatchString(label) {
-			return "", fmt.Errorf("documentation tag %q produced invalid version %q", name, label)
-		}
-		if r.order == "semver" && !semver.IsValid(semanticLabel(label)) {
-			return "", fmt.Errorf("documentation tag %q produced non-semver version %q", name, label)
-		}
-		return label, nil
+	if r.order == "semver" && !semver.IsValid(semanticLabel(label)) {
+		return "", false, fmt.Errorf("documentation tag %q produced non-semver version %q", name, label)
 	}
-	return "", nil
+	return label, false, nil
 }
 
 func semanticLabel(s string) string { return "v" + strings.TrimPrefix(s, "v") }

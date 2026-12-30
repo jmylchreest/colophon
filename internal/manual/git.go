@@ -61,12 +61,13 @@ func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), err
 	if err != nil || !filepath.IsLocal(relative) {
 		return nil, nil, fmt.Errorf("manual directory %q is outside its Git worktree", dir)
 	}
-	refs, err := discover(repo, options)
+	knownTags := make(map[string]bool)
+	refs, err := discover(repo, options, knownTags)
 	if err != nil {
 		return nil, nil, err
 	}
 	dirPath := filepath.ToSlash(relative)
-	imports, err := loadImports(repo, options.ImportsFrom, dirPath, refs)
+	imports, err := loadImports(repo, options.ImportsFrom, dirPath, knownTags)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -91,7 +92,7 @@ func LoadGit(root string, options core.DocumentationGit) ([]Release, func(), err
 	return releases, cleanup, nil
 }
 
-func discover(repo *git.Repository, options core.DocumentationGit) ([]candidate, error) {
+func discover(repo *git.Repository, options core.DocumentationGit, knownTags map[string]bool) ([]candidate, error) {
 	rules, err := compileTagRules(options)
 	if err != nil {
 		return nil, fmt.Errorf("documentation.git: %w", err)
@@ -104,9 +105,13 @@ func discover(repo *git.Repository, options core.DocumentationGit) ([]candidate,
 	var tags []candidate
 	err = iter.ForEach(func(ref *plumbing.Reference) error {
 		name := strings.TrimPrefix(ref.Name().String(), "refs/tags/")
-		label, err := rules.label(name)
+		label, excluded, err := rules.match(name)
 		if err != nil || label == "" {
 			return err
+		}
+		knownTags[label] = true
+		if excluded {
+			return nil
 		}
 		c, err := readCandidate(repo, ref, label, "")
 		if err != nil {

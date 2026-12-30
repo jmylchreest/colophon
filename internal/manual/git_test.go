@@ -278,6 +278,13 @@ func TestSameRepositoryImportedReleases(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(got[1].Root, "spec.yaml")); err != nil || string(data) != "old spec" {
 		t.Fatalf("wrong historical asset: %s, %v", data, err)
 	}
+	// A retained archive for an explicitly excluded tag must not be published
+	// or mistaken for a typo. Unrelated archive directories still fail below.
+	options.Tags = []core.DocumentationTagSelector{{Regex: `v(?P<version>.+)`}}
+	options.Exclude = []core.DocumentationTagSelector{{Glob: "v1.*"}}
+	if got := read(); len(got) != 2 || got[0].Version != "dev" || got[1].Version != "2.0.0" {
+		t.Fatalf("unexpected filtered imports: %+v", got)
+	}
 	options.ImportsFrom = "main"
 	putSource(t, root, ".releases/1.0.1/index.md", "# Mislabelled")
 	commitSources(t, repo, "bad release label")
