@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -168,27 +169,37 @@ func TestSnapshotPlans(t *testing.T) {
 		docs   []search.Doc
 		fusion string
 	}{
-		{"pages", []search.Doc{pageDoc}, search.Sum},
+		{"pages", []search.Doc{pageDoc}, ""},
 		{"manual", []search.Doc{section}, search.RRF},
 		{"mixed", []search.Doc{pageDoc, section}, search.RRF},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			collection, _ := snapshotPlan(tc.docs)
-			if plan := collection.Plans["default"]; plan.Fusion != tc.fusion || len(plan.Engines) != 2 {
+			plan := collection.Plans["default"]
+			if tc.fusion == "" {
+				if plan.Fusion != "" || len(plan.Engines) != 1 || collection.Engines[plan.Engines[0]].Type != search.BM25F {
+					t.Fatalf("whole-page plan = %+v", collection)
+				}
+			} else if plan.Fusion != tc.fusion || len(plan.Engines) != 2 {
 				t.Fatalf("plan = %+v", plan)
 			}
 			if tc.name == "mixed" && collection.Engines["page"].Fields[0].Text["post"] != pageDoc.Title {
 				t.Fatal("ordinary title was split")
 			}
-			idx, err := newCLIIndex(tc.docs)
+			hits, err := queryCLI(tc.docs, "previow", 10)
+			if err != nil || len(hits) != len(tc.docs) {
+				t.Fatalf("typo results: %v, %v", hits, err)
+			}
+			reader, err := openMemorySnapshot(tc.docs)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer idx.Close()
-			if hits, err := idx.Search("previow", 10); err != nil || len(hits) != len(tc.docs) {
-				t.Fatalf("typo results: %v, %v", hits, err)
+			defer reader.Close()
+			want, err := reader.Search("previow", 10)
+			if err != nil || !reflect.DeepEqual(hits, want) {
+				t.Fatalf("CLI results %+v differ from snapshot %+v, err %v", hits, want, err)
 			}
-			if _, err := idx.Search(strings.Repeat("a", 4097), 10); !errors.Is(err, search.ErrLimit) {
+			if _, err := queryCLI(tc.docs, strings.Repeat("a", 4097), 10); !errors.Is(err, search.ErrLimit) {
 				t.Fatalf("oversized query: %v", err)
 			}
 		})

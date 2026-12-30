@@ -213,12 +213,7 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		t.Fatal(err)
 	}
 	start = time.Now()
-	var idx *search.Reader
-	if baseline {
-		idx, err = search.OpenLazy(os.DirFS(dir))
-	} else {
-		idx, err = newCLIIndex(docs)
-	}
+	idx, err := search.OpenLazy(os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,6 +238,21 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 		}
 	}
 	queryTime := time.Since(start)
+	// Keep the cost of rebuilding the CLI snapshot out of the warm reader timing.
+	if !baseline && inline == 0 {
+		for _, q := range cases {
+			hits := expected[q.query]
+			cli, err := queryCLI(docs, q.query, 10)
+			if err != nil || len(hits) != len(cli) {
+				t.Fatalf("CLI %q: got %d results, expected %d: %v", q.query, len(cli), len(hits), err)
+			}
+			for i, h := range hits {
+				if cli[i].ID != h.ID || math.Abs(cli[i].Score-h.Score) > 1e-9 {
+					t.Fatalf("CLI %q rank %d differs from the published snapshot", q.query, i+1)
+				}
+			}
+		}
+	}
 	data, err := json.Marshal(expected)
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +273,7 @@ func staticRankings(t *testing.T, docs []search.Doc, cases []relevanceCase, base
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	t.Logf("baseline=%t inline=%d index_bytes=%d publish=%s newIndex=%s queries=%s %s", baseline, inline, size, buildTime, openTime, queryTime, out)
+	t.Logf("baseline=%t inline=%d index_bytes=%d publish=%s open=%s queries=%s %s", baseline, inline, size, buildTime, openTime, queryTime, out)
 	return rows
 }
 

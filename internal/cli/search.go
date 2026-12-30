@@ -29,16 +29,11 @@ func (c *SearchCmd) Run() error {
 	// A discard logger: indexing is a query-time means, not a build — its progress/warnings
 	// shouldn't print (and must never pollute --json on stdout).
 	quiet := clog.Discard()
-	ix, err := build.SearchIndexForVersion(cfg, build.Options{Log: quiet}, c.DocsVersion)
-	if err != nil {
-		return err
-	}
-	defer ix.Close()
 	limit := c.Limit
 	if limit <= 0 {
 		limit = 20
 	}
-	results, err := ix.Search(c.Query, limit)
+	results, err := build.SearchForVersion(cfg, build.Options{Log: quiet}, c.DocsVersion, c.Query, limit)
 	if err != nil {
 		return err
 	}

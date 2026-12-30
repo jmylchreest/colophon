@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net/url"
 	"slices"
 	"strings"
@@ -98,19 +97,18 @@ func buildSnapshot(docs []search.Doc, dst search.Writer, opts search.BuildOption
 	return search.BuildCompact(docs, dst, opts, collection, search.CompactOptions{})
 }
 
-// Page titles are short, while bodies often repeat important terms. The
-// section plan below instead favours matches in short, specific headings.
+// Whole pages benefit from combining term frequencies across title and body.
+// For manual sections the relevance suite favours two rankings over shared fields.
 func snapshotPlan(docs []search.Doc) (search.Collection, search.Params) {
 	if !slices.ContainsFunc(docs, func(d search.Doc) bool { return strings.HasPrefix(d.ID, "manual:") }) {
 		return search.Collection{
 			Engines: map[string]search.Engine{
-				"fields": {Type: search.Fields, Fields: []search.Field{
-					{Name: "title", Weight: 2, Source: "title"},
+				"fields": {Type: search.BM25F, Fields: []search.Field{
+					{Name: "title", Weight: 4, Source: "title"},
 					{Name: "body", Weight: 1, Source: "body"},
 				}},
-				"bm25": {Type: search.BM25},
 			},
-			Plans: map[string]search.Plan{"default": {Engines: []string{"fields", "bm25"}, Fusion: search.Sum, Weights: []float64{1, 1}}},
+			Plans: map[string]search.Plan{"default": {Engines: []string{"fields"}}},
 		}, search.Params{K1: 2.4, B: 0.75}
 	}
 	titles := make(map[string]string, len(docs))
@@ -261,15 +259,9 @@ func pagesToSearchDocs(pages []page, basePath string) []search.Doc {
 	return docs
 }
 
-// SearchIndex builds the in-memory search index for the CLI surface (colophon search). It runs
-// the content pipeline but emits nothing, and ignores Site.Search — CLI search is always
-// available (PLAN §8), independent of whether the public site exposes a search box.
-func SearchIndex(cfg *config.Config, opts Options) (*search.Reader, error) {
-	return SearchIndexForVersion(cfg, opts, "")
-}
-
-// SearchIndexForVersion restricts ranking to one manual release when version is set.
-func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*search.Reader, error) {
+// SearchForVersion runs one CLI query, independently of public search settings.
+// An empty version selects site pages and the current manual.
+func SearchForVersion(cfg *config.Config, opts Options, version, query string, limit int) ([]search.Result, error) {
 	if len(cfg.Sites) == 0 {
 		return nil, fmt.Errorf("no sites configured")
 	}
@@ -292,7 +284,7 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if manuals != nil {
 		for _, r := range manuals.releases {
 			if r.version == version {
-				return newCLIIndex(r.searchDocs)
+				return queryCLI(r.searchDocs, query, limit)
 			}
 		}
 		current = manuals.latest().searchDocs
@@ -304,26 +296,13 @@ func SearchIndexForVersion(cfg *config.Config, opts Options, version string) (*s
 	if err != nil {
 		return nil, err
 	}
-	return newCLIIndex(append(pagesToSearchDocs(pages, basePath), current...))
+	return queryCLI(append(pagesToSearchDocs(pages, basePath), current...), query, limit)
 }
 
-// CLI queries tolerate typos independently of the site's public search settings.
-func newCLIIndex(docs []search.Doc) (*search.Reader, error) {
-	files := snapshotFiles{}
-	if _, err := buildSnapshot(docs, files, search.BuildOptions{Fuzzy: true}); err != nil {
-		return nil, err
-	}
-	// Each invocation runs one query. Only decode the objects it needs.
-	return search.OpenBudgetedSource(files.load, "manifest.json", 0)
-}
-
-type snapshotFiles map[string][]byte
-
-func (f snapshotFiles) Put(name string, data []byte) error { f[name] = data; return nil }
-func (f snapshotFiles) load(name string) ([]byte, error) {
-	data, ok := f[name]
-	if !ok {
-		return nil, fs.ErrNotExist
-	}
-	return data, nil
+// QueryCompact keeps the single-use snapshot inside Indicis and avoids
+// copying every encoded object into Go before scoring one query.
+func queryCLI(docs []search.Doc, query string, limit int) ([]search.Result, error) {
+	collection, params := snapshotPlan(docs)
+	opts := search.BuildOptions{Fuzzy: true, BM25: params}
+	return search.QueryCompact(docs, opts, collection, search.CompactOptions{}, query, limit, "default")
 }

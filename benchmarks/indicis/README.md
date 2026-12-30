@@ -16,6 +16,16 @@ compare the initial runs with [benchstat](https://pkg.go.dev/golang.org/x/perf/c
 benchstat -col indicis benchmarks/indicis/v0.0.{5,8}-*.txt
 ```
 
+## Indicis 0.3.2
+
+The [CLI comparison](v0.3.2-cli.txt) uses the same BM25F page plan for
+both paths. With the native library loaded, eight 500 ms samples on CPU 4
+gave median build-and-query times of 11.79 ms with `QueryCompact` and
+14.44 ms with the previous Go map and reader. Median Go allocations fell
+from 1,184 to 167 per operation. These numbers exclude native allocations,
+content rendering and process startup. The release benchmark runs
+`TestSnapshotPlans` before timing to load the library for both cases.
+
 ## December 30 comparison
 
 Medians from five rounds on CPU 4 with one Go scheduler thread, cgo disabled,
@@ -53,7 +63,7 @@ same budget. The CLI only issues one query per process.
   with the default limit of 20, checks that the most relevant page wins and
   releases the index. This excludes process startup and content rendering.
   Only the third run of each initial release includes this case.
-- Warm queries under `cli` request five hits from an already built index. The exact
+- Warm queries under `reusedReader` request five hits from an already built index. The exact
   query is `release` and the typo is `releaze`. These timings exclude
   startup, indexing and browser rendering.
 - `IndicisV3` measures publication bytes and time for BM25, field-weight and

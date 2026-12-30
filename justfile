@@ -44,7 +44,7 @@ bench-indicis:
         echo "go: $(go env GOVERSION)"
         echo "cgo: 0"
         go test -modfile="$modfile" -run '^TestIndicisRanking$' -count=1 ./internal/build
-        go test -modfile="$modfile" -run '^$' -bench '^(BenchmarkIndicis|BenchmarkIndicisV3|BenchmarkIndicisOpen)$' -benchmem -count=6 -benchtime=300ms -cpu=1 ./internal/build
+        go test -modfile="$modfile" -run '^TestSnapshotPlans$' -bench '^(BenchmarkIndicis|BenchmarkIndicisV3|BenchmarkIndicisOpen)$' -benchmem -count=6 -benchtime=300ms -cpu=1 ./internal/build
     } | awk '{$1=$1; print}' | tee "$scratch/result"
     grep -q '^BenchmarkIndicis/' "$scratch/result"
     (set -C; cat "$scratch/result" > "$result")
