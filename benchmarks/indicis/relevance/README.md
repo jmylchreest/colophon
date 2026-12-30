@@ -4,6 +4,24 @@ Run `just relevance` to rebuild the comparison with the pinned Go and embed/go
 modules. Set `COLOPHON_STORAGE=1` to compare metadata placement with the embedded
 reader, or `COLOPHON_GRID=1` to repeat the wider field and BM25 sweep.
 
+## Indicis 0.3.1 release check
+
+On the Colophon v0.0.54 documentation tree, Indicis 0.3.0 and 0.3.1 returned
+identical top-ten IDs in order for both query lists on both corpora. Each
+release's embedded JavaScript reader matched its Go reader within 1e-9.
+The release branch includes three more sections than the initial tuning run.
+
+| Corpus | Relevant first | MRR@10 | nDCG@10 | Recall@5 |
+|---|---:|---:|---:|---:|
+| 245 sections | 66/72 | 0.9444 | 0.9422 | 0.9653 |
+| 34 whole pages | 46/72 | 0.7440 | 0.7888 | 0.9167 |
+
+The 0.3.1 paged-store optimisation targets a different query path. Colophon
+continues to use compact static snapshots. Upstream requests cover
+[cross-field scoring](https://github.com/jmylchreest/indicis/issues/248),
+[single-use CLI queries](https://github.com/jmylchreest/indicis/issues/249)
+and [streaming with fusion](https://github.com/jmylchreest/indicis/issues/250).
+
 ## Indicis 0.3.0
 
 The [December 30 results](v0.3.0-20261230T020220Z.tsv) include top-ten rankings

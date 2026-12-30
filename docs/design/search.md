@@ -1,6 +1,6 @@
 # Design: static search
 
-> Colophon builds public search with [Indicis static v3](https://github.com/jmylchreest/indicis/tree/v0.3.0/go/search).
+> Colophon builds public search with [Indicis static v3](https://github.com/jmylchreest/indicis/tree/v0.3.1/go/search).
 > Earlier Colophon search releases remain available through their existing Go module tags.
 > The v3 collection shares document metadata and projections while retaining the static v1 shard and card formats.
 
@@ -47,7 +47,7 @@ Their weights for page title, heading, body and full display title are
 allows terms from the page and section to match together. Both engines reuse
 the same four stored projections. Non-manual titles stay intact.
 
-Indicis 0.3.0 adds [paged v4 snapshots](https://github.com/jmylchreest/indicis/blob/v0.3.0/docs/static-pages.md)
+Indicis 0.3.0 adds [paged v4 snapshots](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-pages.md)
 for large single-engine BM25 publications. Colophon uses compact v3 because
 both plans need fusion. The default 64 KiB per-column threshold keeps small
 metadata columns inline. Larger ones use separate objects.
@@ -68,7 +68,7 @@ collections can load independently. Indicis loads its bundled native library
 from a temporary directory.
 
 Colophon extracts text from rendered HTML, assigns stable IDs and resolves manual versions.
-Indicis builds the index and ranks queries. The [v3 specification](https://github.com/jmylchreest/indicis/blob/v0.3.0/docs/static-v3.md)
+Indicis builds the index and ranks queries. The [v3 specification](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md)
 defines the collection manifest and metadata columns. The browser loads only
 the shards it needs and fetches result cards after ranking.
 
@@ -109,7 +109,7 @@ Use `search.OpenLazyManifest` to query a named deployment on disk.
 
 ## The analyzer (the contract)
 
-The v3 `simple` analyser preserves the [simple-1 behaviour](https://github.com/jmylchreest/indicis/blob/v0.3.0/docs/static-format.md#the-analyser-simple-1).
+The v3 `simple` analyser preserves the [simple-1 behaviour](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-format.md#the-analyser-simple-1).
 
 1. Apply Unicode simple lowercase per code point. The browser maps `Σ` to `σ` and `İ` to `i`
    before calling `toLowerCase()` to match Go's `unicode.ToLower`.
@@ -357,7 +357,7 @@ MiniLM stays the higher-quality opt-in fallback.
 The last standalone release remains available with
 `go get github.com/jmylchreest/colophon/search@v0.0.40`.
 New integrations should use the
-[Indicis v3 static search guide](https://github.com/jmylchreest/indicis/blob/v0.3.0/docs/static-v3.md).
+[Indicis v3 static search guide](https://github.com/jmylchreest/indicis/blob/v0.3.1/docs/static-v3.md).
 Go callers migrating custom code should use `Analyse`, `Analyser` and
 `SimpleAnalyserID`. Colophon’s public site uses the v3 compact collection format.
 
